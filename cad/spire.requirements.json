@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "assembly": "Rain Spire",
+  "rules": [
+    { "id": "shell", "type": "present", "instances": ["Keel", "Mantle 1", "Mantle 2", "Mantle 3", "Mantle 4", "Crown", "Sensor"] },
+    { "id": "sockets", "type": "present", "instances": ["M1 Base", "M2 Base", "M3 Base", "M4 Base", "M5 Base"] },
+    { "id": "turrets", "type": "present", "instances": ["M1 Pivot", "M2 Pivot", "M3 Pivot", "M4 Pivot", "M5 Pivot"] },
+    { "id": "emitters", "type": "present", "instances": ["M1 Tip", "M2 Tip", "M3 Tip", "M4 Tip", "M5 Tip"] }
+  ]
+}

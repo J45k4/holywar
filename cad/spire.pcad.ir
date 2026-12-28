@@ -1,0 +1,2624 @@
+pcad-ir 1 {
+  version = 4
+  revision = 0
+  items = [
+    id "rain-spire" {
+      type = "assembly"
+      name = "Rain Spire"
+      data = {
+        id = "rain-spire"
+        name = "Rain Spire"
+        instances = [
+          id "occ-keel" {
+            partId = "part-keel-shell"
+            name = "Keel"
+            transform = {
+              translation = {"x":0.0,"y":0.0,"z":0}
+              rotation = {"x":0,"y":0,"z":0}
+            }
+          }
+          id "occ-mantle-1" {
+            partId = "part-mantle-1-shell"
+            name = "Mantle 1"
+            transform = {
+              translation = {"x":0.0,"y":0.0,"z":0}
+              rotation = {"x":0,"y":0,"z":0}
+            }
+          }
+          id "occ-band-1" {
+            partId = "part-band-1"
+            name = "Band 1"
+            transform = {
+              translation = {"x":0.0,"y":0.0,"z":75.45}
+              rotation = {"x":0,"y":0,"z":0}
+            }
+          }
+          id "occ-mantle-2" {
+            partId = "part-mantle-2-shell"
+            name = "Mantle 2"
+            transform = {
+              translation = {"x":0.0,"y":0.0,"z":0}
+              rotation = {"x":0,"y":0,"z":0}
+            }
+          }
+          id "occ-band-2" {
+            partId = "part-band-2"
+            name = "Band 2"
+            transform = {
+              translation = {"x":0.0,"y":0.0,"z":157.45}
+              rotation = {"x":0,"y":0,"z":0}
+            }
+          }
+          id "occ-mantle-3" {
+            partId = "part-mantle-3-shell"
+            name = "Mantle 3"
+            transform = {
+              translation = {"x":0.0,"y":0.0,"z":0}
+              rotation = {"x":0,"y":0,"z":0}
+            }
+          }
+          id "occ-band-3" {
+            partId = "part-band-3"
+            name = "Band 3"
+            transform = {
+              translation = {"x":0.0,"y":0.0,"z":246.45}
+              rotation = {"x":0,"y":0,"z":0}
+            }
+          }
+          id "occ-mantle-4" {
+            partId = "part-mantle-4-shell"
+            name = "Mantle 4"
+            transform = {
+              translation = {"x":0.0,"y":0.0,"z":0}
+              rotation = {"x":0,"y":0,"z":0}
+            }
+          }
+          id "occ-band-4" {
+            partId = "part-band-4"
+            name = "Band 4"
+            transform = {
+              translation = {"x":0.0,"y":0.0,"z":327.45}
+              rotation = {"x":0,"y":0,"z":0}
+            }
+          }
+          id "occ-crown" {
+            partId = "part-crown-shell"
+            name = "Crown"
+            transform = {
+              translation = {"x":0.0,"y":0.0,"z":0}
+              rotation = {"x":0,"y":0,"z":0}
+            }
+          }
+          id "occ-band-5" {
+            partId = "part-band-5"
+            name = "Band 5"
+            transform = {
+              translation = {"x":0.0,"y":0.0,"z":415.45}
+              rotation = {"x":0,"y":0,"z":0}
+            }
+          }
+          id "occ-m1-base" {
+            partId = "part-mount-flange"
+            name = "M1 Base"
+            transform = {
+              translation = {"x":-24.512995,"y":-26.286969,"z":451}
+              rotation = {"x":90,"y":-43,"z":0}
+            }
+          }
+          id "occ-m1-ring" {
+            partId = "part-retaining-ring"
+            name = "M1 Ring"
+            transform = {
+              translation = {"x":-24.512995,"y":-26.286969,"z":451}
+              rotation = {"x":90,"y":-43,"z":0}
+            }
+          }
+          id "occ-m1-pivot" {
+            partId = "part-swivel"
+            name = "M1 Pivot"
+            transform = {
+              translation = {"x":-29.218784,"y":-31.333309,"z":451}
+              rotation = {"x":90,"y":-43,"z":0}
+            }
+          }
+          id "occ-m1-sleeve" {
+            partId = "part-sleeve"
+            name = "M1 Sleeve"
+            transform = {
+              translation = {"x":-29.218784,"y":-31.333309,"z":451}
+              rotation = {"x":90,"y":-43,"z":0}
+            }
+          }
+          id "occ-m1-cuff" {
+            partId = "part-thermal-cuff"
+            name = "M1 Cuff"
+            transform = {
+              translation = {"x":-29.218784,"y":-31.333309,"z":451}
+              rotation = {"x":90,"y":-43,"z":0}
+            }
+          }
+          id "occ-m1-rim" {
+            partId = "part-emitter-rim"
+            name = "M1 Rim"
+            transform = {
+              translation = {"x":-29.218784,"y":-31.333309,"z":451}
+              rotation = {"x":90,"y":-43,"z":0}
+            }
+          }
+          id "occ-m1-tip" {
+            partId = "part-emitter-lens"
+            name = "M1 Tip"
+            transform = {
+              translation = {"x":-29.218784,"y":-31.333309,"z":451}
+              rotation = {"x":90,"y":-43,"z":0}
+            }
+          }
+          id "occ-m2-base" {
+            partId = "part-mount-flange"
+            name = "M2 Base"
+            transform = {
+              translation = {"x":29.224177,"y":-28.22146,"z":377}
+              rotation = {"x":90,"y":46,"z":0}
+            }
+          }
+          id "occ-m2-ring" {
+            partId = "part-retaining-ring"
+            name = "M2 Ring"
+            transform = {
+              translation = {"x":29.224177,"y":-28.22146,"z":377}
+              rotation = {"x":90,"y":46,"z":0}
+            }
+          }
+          id "occ-m2-pivot" {
+            partId = "part-swivel"
+            name = "M2 Pivot"
+            transform = {
+              translation = {"x":34.187622,"y":-33.014603,"z":377}
+              rotation = {"x":90,"y":46,"z":0}
+            }
+          }
+          id "occ-m2-sleeve" {
+            partId = "part-sleeve"
+            name = "M2 Sleeve"
+            transform = {
+              translation = {"x":34.187622,"y":-33.014603,"z":377}
+              rotation = {"x":90,"y":46,"z":0}
+            }
+          }
+          id "occ-m2-cuff" {
+            partId = "part-thermal-cuff"
+            name = "M2 Cuff"
+            transform = {
+              translation = {"x":34.187622,"y":-33.014603,"z":377}
+              rotation = {"x":90,"y":46,"z":0}
+            }
+          }
+          id "occ-m2-rim" {
+            partId = "part-emitter-rim"
+            name = "M2 Rim"
+            transform = {
+              translation = {"x":34.187622,"y":-33.014603,"z":377}
+              rotation = {"x":90,"y":46,"z":0}
+            }
+          }
+          id "occ-m2-tip" {
+            partId = "part-emitter-lens"
+            name = "M2 Tip"
+            transform = {
+              translation = {"x":34.187622,"y":-33.014603,"z":377}
+              rotation = {"x":90,"y":46,"z":0}
+            }
+          }
+          id "occ-m3-base" {
+            partId = "part-mount-flange"
+            name = "M3 Base"
+            transform = {
+              translation = {"x":-13.345726,"y":-38.758804,"z":277}
+              rotation = {"x":90,"y":-19,"z":0}
+            }
+          }
+          id "occ-m3-ring" {
+            partId = "part-retaining-ring"
+            name = "M3 Ring"
+            transform = {
+              translation = {"x":-13.345726,"y":-38.758804,"z":277}
+              rotation = {"x":90,"y":-19,"z":0}
+            }
+          }
+          id "occ-m3-pivot" {
+            partId = "part-swivel"
+            name = "M3 Pivot"
+            transform = {
+              translation = {"x":-15.592147,"y":-45.282882,"z":277}
+              rotation = {"x":90,"y":-19,"z":0}
+            }
+          }
+          id "occ-m3-sleeve" {
+            partId = "part-sleeve"
+            name = "M3 Sleeve"
+            transform = {
+              translation = {"x":-15.592147,"y":-45.282882,"z":277}
+              rotation = {"x":90,"y":-19,"z":0}
+            }
+          }
+          id "occ-m3-cuff" {
+            partId = "part-thermal-cuff"
+            name = "M3 Cuff"
+            transform = {
+              translation = {"x":-15.592147,"y":-45.282882,"z":277}
+              rotation = {"x":90,"y":-19,"z":0}
+            }
+          }
+          id "occ-m3-rim" {
+            partId = "part-emitter-rim"
+            name = "M3 Rim"
+            transform = {
+              translation = {"x":-15.592147,"y":-45.282882,"z":277}
+              rotation = {"x":90,"y":-19,"z":0}
+            }
+          }
+          id "occ-m3-tip" {
+            partId = "part-emitter-lens"
+            name = "M3 Tip"
+            transform = {
+              translation = {"x":-15.592147,"y":-45.282882,"z":277}
+              rotation = {"x":90,"y":-19,"z":0}
+            }
+          }
+          id "occ-m4-base" {
+            partId = "part-mount-flange"
+            name = "M4 Base"
+            transform = {
+              translation = {"x":-32.679489,"y":-23.743039,"z":111}
+              rotation = {"x":90,"y":-54,"z":0}
+            }
+          }
+          id "occ-m4-ring" {
+            partId = "part-retaining-ring"
+            name = "M4 Ring"
+            transform = {
+              translation = {"x":-32.679489,"y":-23.743039,"z":111}
+              rotation = {"x":90,"y":-54,"z":0}
+            }
+          }
+          id "occ-m4-pivot" {
+            partId = "part-swivel"
+            name = "M4 Pivot"
+            transform = {
+              translation = {"x":-38.261707,"y":-27.798757,"z":111}
+              rotation = {"x":90,"y":-54,"z":0}
+            }
+          }
+          id "occ-m4-sleeve" {
+            partId = "part-sleeve"
+            name = "M4 Sleeve"
+            transform = {
+              translation = {"x":-38.261707,"y":-27.798757,"z":111}
+              rotation = {"x":90,"y":-54,"z":0}
+            }
+          }
+          id "occ-m4-cuff" {
+            partId = "part-thermal-cuff"
+            name = "M4 Cuff"
+            transform = {
+              translation = {"x":-38.261707,"y":-27.798757,"z":111}
+              rotation = {"x":90,"y":-54,"z":0}
+            }
+          }
+          id "occ-m4-rim" {
+            partId = "part-emitter-rim"
+            name = "M4 Rim"
+            transform = {
+              translation = {"x":-38.261707,"y":-27.798757,"z":111}
+              rotation = {"x":90,"y":-54,"z":0}
+            }
+          }
+          id "occ-m4-tip" {
+            partId = "part-emitter-lens"
+            name = "M4 Tip"
+            transform = {
+              translation = {"x":-38.261707,"y":-27.798757,"z":111}
+              rotation = {"x":90,"y":-54,"z":0}
+            }
+          }
+          id "occ-m5-base" {
+            partId = "part-mount-flange"
+            name = "M5 Base"
+            transform = {
+              translation = {"x":32.679489,"y":-23.743039,"z":111}
+              rotation = {"x":90,"y":54,"z":0}
+            }
+          }
+          id "occ-m5-ring" {
+            partId = "part-retaining-ring"
+            name = "M5 Ring"
+            transform = {
+              translation = {"x":32.679489,"y":-23.743039,"z":111}
+              rotation = {"x":90,"y":54,"z":0}
+            }
+          }
+          id "occ-m5-pivot" {
+            partId = "part-swivel"
+            name = "M5 Pivot"
+            transform = {
+              translation = {"x":38.261707,"y":-27.798757,"z":111}
+              rotation = {"x":90,"y":54,"z":0}
+            }
+          }
+          id "occ-m5-sleeve" {
+            partId = "part-sleeve"
+            name = "M5 Sleeve"
+            transform = {
+              translation = {"x":38.261707,"y":-27.798757,"z":111}
+              rotation = {"x":90,"y":54,"z":0}
+            }
+          }
+          id "occ-m5-cuff" {
+            partId = "part-thermal-cuff"
+            name = "M5 Cuff"
+            transform = {
+              translation = {"x":38.261707,"y":-27.798757,"z":111}
+              rotation = {"x":90,"y":54,"z":0}
+            }
+          }
+          id "occ-m5-rim" {
+            partId = "part-emitter-rim"
+            name = "M5 Rim"
+            transform = {
+              translation = {"x":38.261707,"y":-27.798757,"z":111}
+              rotation = {"x":90,"y":54,"z":0}
+            }
+          }
+          id "occ-m5-tip" {
+            partId = "part-emitter-lens"
+            name = "M5 Tip"
+            transform = {
+              translation = {"x":38.261707,"y":-27.798757,"z":111}
+              rotation = {"x":90,"y":54,"z":0}
+            }
+          }
+          id "occ-optic" {
+            partId = "part-optic-bezel"
+            name = "Optic"
+            transform = {
+              translation = {"x":0.0,"y":-23.428958,"z":496}
+              rotation = {"x":90,"y":0,"z":0}
+            }
+          }
+          id "occ-sensor" {
+            partId = "part-beacon-lens"
+            name = "Sensor"
+            transform = {
+              translation = {"x":0.0,"y":-23.428958,"z":496}
+              rotation = {"x":90,"y":0,"z":0}
+            }
+          }
+          id "occ-light-1a" {
+            partId = "part-status-lens"
+            name = "Light 1A"
+            transform = {
+              translation = {"x":-1.308563,"y":-37.472336,"z":76}
+              rotation = {"x":90,"y":-2,"z":0}
+            }
+          }
+          id "occ-light-1b" {
+            partId = "part-status-lens"
+            name = "Light 1B"
+            transform = {
+              translation = {"x":1.308563,"y":-37.472336,"z":76}
+              rotation = {"x":90,"y":2,"z":0}
+            }
+          }
+          id "occ-light-2a" {
+            partId = "part-status-lens"
+            name = "Light 2A"
+            transform = {
+              translation = {"x":-1.39654,"y":-39.991668,"z":158}
+              rotation = {"x":90,"y":-2,"z":0}
+            }
+          }
+          id "occ-light-2b" {
+            partId = "part-status-lens"
+            name = "Light 2B"
+            transform = {
+              translation = {"x":1.39654,"y":-39.991668,"z":158}
+              rotation = {"x":90,"y":2,"z":0}
+            }
+          }
+          id "occ-light-3a" {
+            partId = "part-status-lens"
+            name = "Light 3A"
+            transform = {
+              translation = {"x":-1.406289,"y":-40.270841,"z":247}
+              rotation = {"x":90,"y":-2,"z":0}
+            }
+          }
+          id "occ-light-3b" {
+            partId = "part-status-lens"
+            name = "Light 3B"
+            transform = {
+              translation = {"x":1.406289,"y":-40.270841,"z":247}
+              rotation = {"x":90,"y":2,"z":0}
+            }
+          }
+          id "occ-light-4a" {
+            partId = "part-status-lens"
+            name = "Light 4A"
+            transform = {
+              translation = {"x":-1.402045,"y":-40.149325,"z":328}
+              rotation = {"x":90,"y":-2,"z":0}
+            }
+          }
+          id "occ-light-4b" {
+            partId = "part-status-lens"
+            name = "Light 4B"
+            transform = {
+              translation = {"x":1.402045,"y":-40.149325,"z":328}
+              rotation = {"x":90,"y":2,"z":0}
+            }
+          }
+          id "occ-light-5a" {
+            partId = "part-status-lens"
+            name = "Light 5A"
+            transform = {
+              translation = {"x":-1.366373,"y":-39.127809,"z":416}
+              rotation = {"x":90,"y":-2,"z":0}
+            }
+          }
+          id "occ-light-5b" {
+            partId = "part-status-lens"
+            name = "Light 5B"
+            transform = {
+              translation = {"x":1.366373,"y":-39.127809,"z":416}
+              rotation = {"x":90,"y":2,"z":0}
+            }
+          }
+        ]
+        meshBudget = "large"
+        connectors = []
+        mates = []
+        actuators = []
+      }
+    }
+    id "part-keel-shell" {
+      type = "part"
+      name = "Keel shell"
+      color = "#4c535d"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":0}
+              p1 = {"x":4.2707,"y":0.65}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":4.2707,"y":0.65}
+              p1 = {"x":8.17837,"y":2.4}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":8.17837,"y":2.4}
+              p1 = {"x":11.74395,"y":5}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":11.74395,"y":5}
+              p1 = {"x":15.6295,"y":9}
+            }
+            id "native-entity-5" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":15.6295,"y":9}
+              p1 = {"x":19.92698,"y":15}
+            }
+            id "native-entity-6" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":19.92698,"y":15}
+              p1 = {"x":24.24871,"y":23}
+            }
+            id "native-entity-7" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":24.24871,"y":23}
+              p1 = {"x":28.38191,"y":33}
+            }
+            id "native-entity-8" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":28.38191,"y":33}
+              p1 = {"x":32.16718,"y":45}
+            }
+            id "native-entity-9" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":32.16718,"y":45}
+              p1 = {"x":35.4521,"y":59}
+            }
+            id "native-entity-10" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":35.4521,"y":59}
+              p1 = {"x":38.05381,"y":74.9}
+            }
+            id "native-entity-11" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":38.05381,"y":74.9}
+              p1 = {"x":37.49518,"y":75.45}
+            }
+            id "native-entity-12" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":37.49518,"y":75.45}
+              p1 = {"x":0,"y":75.45}
+            }
+            id "native-entity-13" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":75.45}
+              p1 = {"x":0,"y":0}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-mantle-1-shell" {
+      type = "part"
+      name = "Mantle 1 shell"
+      color = "#525963"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":76.55}
+              p1 = {"x":37.49518,"y":76.55}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":37.49518,"y":76.55}
+              p1 = {"x":38.33183,"y":77.1}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":38.33183,"y":77.1}
+              p1 = {"x":39.66828,"y":91}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":39.66828,"y":91}
+              p1 = {"x":40.29334,"y":104}
+            }
+            id "native-entity-5" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.29334,"y":104}
+              p1 = {"x":40.47267,"y":121}
+            }
+            id "native-entity-6" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.47267,"y":121}
+              p1 = {"x":40.70989,"y":156.9}
+            }
+            id "native-entity-7" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.70989,"y":156.9}
+              p1 = {"x":40.01604,"y":157.45}
+            }
+            id "native-entity-8" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.01604,"y":157.45}
+              p1 = {"x":0,"y":157.45}
+            }
+            id "native-entity-9" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":157.45}
+              p1 = {"x":0,"y":76.55}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-band-1" {
+      type = "part"
+      name = "Band 1"
+      color = "#191f29"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":0}
+              p1 = {"x":37.39518,"y":0}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":37.39518,"y":0}
+              p1 = {"x":37.39518,"y":1.1}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":37.39518,"y":1.1}
+              p1 = {"x":0,"y":1.1}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":1.1}
+              p1 = {"x":0,"y":0}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-mantle-2-shell" {
+      type = "part"
+      name = "Mantle 2 shell"
+      color = "#4c535d"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":158.55}
+              p1 = {"x":40.01604,"y":158.55}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.01604,"y":158.55}
+              p1 = {"x":40.72214,"y":159.1}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.72214,"y":159.1}
+              p1 = {"x":40.91441,"y":204}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.91441,"y":204}
+              p1 = {"x":40.99457,"y":245.9}
+            }
+            id "native-entity-5" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.99457,"y":245.9}
+              p1 = {"x":40.29539,"y":246.45}
+            }
+            id "native-entity-6" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.29539,"y":246.45}
+              p1 = {"x":0,"y":246.45}
+            }
+            id "native-entity-7" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":246.45}
+              p1 = {"x":0,"y":158.55}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-band-2" {
+      type = "part"
+      name = "Band 2"
+      color = "#191f29"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":0}
+              p1 = {"x":39.91604,"y":0}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":39.91604,"y":0}
+              p1 = {"x":39.91604,"y":1.1}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":39.91604,"y":1.1}
+              p1 = {"x":0,"y":1.1}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":1.1}
+              p1 = {"x":0,"y":0}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-mantle-3-shell" {
+      type = "part"
+      name = "Mantle 3 shell"
+      color = "#525963"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":247.55}
+              p1 = {"x":40.29539,"y":247.55}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.29539,"y":247.55}
+              p1 = {"x":40.99614,"y":248.1}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.99614,"y":248.1}
+              p1 = {"x":40.97544,"y":290}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.97544,"y":290}
+              p1 = {"x":40.87785,"y":326.9}
+            }
+            id "native-entity-5" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.87785,"y":326.9}
+              p1 = {"x":40.1738,"y":327.45}
+            }
+            id "native-entity-6" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.1738,"y":327.45}
+              p1 = {"x":0,"y":327.45}
+            }
+            id "native-entity-7" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":327.45}
+              p1 = {"x":0,"y":247.55}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-band-3" {
+      type = "part"
+      name = "Band 3"
+      color = "#191f29"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":0}
+              p1 = {"x":40.19539,"y":0}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.19539,"y":0}
+              p1 = {"x":40.19539,"y":1.1}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.19539,"y":1.1}
+              p1 = {"x":0,"y":1.1}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":1.1}
+              p1 = {"x":0,"y":0}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-mantle-4-shell" {
+      type = "part"
+      name = "Mantle 4 shell"
+      color = "#4c535d"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":328.55}
+              p1 = {"x":40.1738,"y":328.55}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.1738,"y":328.55}
+              p1 = {"x":40.86968,"y":329.1}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.86968,"y":329.1}
+              p1 = {"x":40.68166,"y":368}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.68166,"y":368}
+              p1 = {"x":40.48774,"y":397}
+            }
+            id "native-entity-5" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.48774,"y":397}
+              p1 = {"x":39.91562,"y":414.9}
+            }
+            id "native-entity-6" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":39.91562,"y":414.9}
+              p1 = {"x":39.15166,"y":415.45}
+            }
+            id "native-entity-7" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":39.15166,"y":415.45}
+              p1 = {"x":0,"y":415.45}
+            }
+            id "native-entity-8" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":415.45}
+              p1 = {"x":0,"y":328.55}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-band-4" {
+      type = "part"
+      name = "Band 4"
+      color = "#191f29"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":0}
+              p1 = {"x":40.0738,"y":0}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.0738,"y":0}
+              p1 = {"x":40.0738,"y":1.1}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":40.0738,"y":1.1}
+              p1 = {"x":0,"y":1.1}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":1.1}
+              p1 = {"x":0,"y":0}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-crown-shell" {
+      type = "part"
+      name = "Crown shell"
+      color = "#525963"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":416.55}
+              p1 = {"x":39.15166,"y":416.55}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":39.15166,"y":416.55}
+              p1 = {"x":39.78431,"y":417.1}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":39.78431,"y":417.1}
+              p1 = {"x":37.03482,"y":444}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":37.03482,"y":444}
+              p1 = {"x":34.67361,"y":458}
+            }
+            id "native-entity-5" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":34.67361,"y":458}
+              p1 = {"x":32.0296,"y":470}
+            }
+            id "native-entity-6" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":32.0296,"y":470}
+              p1 = {"x":28.97621,"y":481}
+            }
+            id "native-entity-7" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":28.97621,"y":481}
+              p1 = {"x":25.50353,"y":491}
+            }
+            id "native-entity-8" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":25.50353,"y":491}
+              p1 = {"x":22.04163,"y":499}
+            }
+            id "native-entity-9" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":22.04163,"y":499}
+              p1 = {"x":18.23179,"y":506}
+            }
+            id "native-entity-10" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":18.23179,"y":506}
+              p1 = {"x":14.74917,"y":511}
+            }
+            id "native-entity-11" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":14.74917,"y":511}
+              p1 = {"x":11.07017,"y":515}
+            }
+            id "native-entity-12" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":11.07017,"y":515}
+              p1 = {"x":7.03729,"y":518}
+            }
+            id "native-entity-13" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":7.03729,"y":518}
+              p1 = {"x":3.52754,"y":519.5}
+            }
+            id "native-entity-14" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":3.52754,"y":519.5}
+              p1 = {"x":0,"y":520}
+            }
+            id "native-entity-15" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":520}
+              p1 = {"x":0,"y":416.55}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-band-5" {
+      type = "part"
+      name = "Band 5"
+      color = "#191f29"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":0}
+              p1 = {"x":39.05166,"y":0}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":39.05166,"y":0}
+              p1 = {"x":39.05166,"y":1.1}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":39.05166,"y":1.1}
+              p1 = {"x":0,"y":1.1}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":1.1}
+              p1 = {"x":0,"y":0}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-mount-flange" {
+      type = "part"
+      name = "Mount flange"
+      color = "#303844"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":-4}
+              p1 = {"x":9.8,"y":-4}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":9.8,"y":-4}
+              p1 = {"x":9.8,"y":1}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":9.8,"y":1}
+              p1 = {"x":9.0,"y":1.7}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":9.0,"y":1.7}
+              p1 = {"x":8,"y":1.7}
+            }
+            id "native-entity-5" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":8,"y":1.7}
+              p1 = {"x":8,"y":2.7}
+            }
+            id "native-entity-6" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":8,"y":2.7}
+              p1 = {"x":6.1,"y":3.8}
+            }
+            id "native-entity-7" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":6.1,"y":3.8}
+              p1 = {"x":0,"y":3.8}
+            }
+            id "native-entity-8" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":3.8}
+              p1 = {"x":0,"y":-4}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-retaining-ring" {
+      type = "part"
+      name = "Retaining ring"
+      color = "#b07c4d"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":8.05,"y":1.75}
+              p1 = {"x":8.85,"y":1.75}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":8.85,"y":1.75}
+              p1 = {"x":8.85,"y":2.25}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":8.85,"y":2.25}
+              p1 = {"x":8.05,"y":2.25}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":8.05,"y":2.25}
+              p1 = {"x":8.05,"y":1.75}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-swivel" {
+      type = "part"
+      name = "Swivel"
+      color = "#91999e"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":-6.2}
+              p1 = {"x":3.9,"y":-4.8}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":3.9,"y":-4.8}
+              p1 = {"x":5.4,"y":-3}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":5.4,"y":-3}
+              p1 = {"x":6.2,"y":0}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":6.2,"y":0}
+              p1 = {"x":5.4,"y":3}
+            }
+            id "native-entity-5" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":5.4,"y":3}
+              p1 = {"x":3.9,"y":4.8}
+            }
+            id "native-entity-6" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":3.9,"y":4.8}
+              p1 = {"x":0,"y":6.2}
+            }
+            id "native-entity-7" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":6.2}
+              p1 = {"x":0,"y":-6.2}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-sleeve" {
+      type = "part"
+      name = "Sleeve"
+      color = "#191f29"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":3.8}
+              p1 = {"x":4.9,"y":3.8}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":4.9,"y":3.8}
+              p1 = {"x":5.4,"y":4.4}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":5.4,"y":4.4}
+              p1 = {"x":5.4,"y":7}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":5.4,"y":7}
+              p1 = {"x":4.2,"y":8}
+            }
+            id "native-entity-5" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":4.2,"y":8}
+              p1 = {"x":4.2,"y":13}
+            }
+            id "native-entity-6" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":4.2,"y":13}
+              p1 = {"x":3.9,"y":13.4}
+            }
+            id "native-entity-7" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":3.9,"y":13.4}
+              p1 = {"x":2.8,"y":13.4}
+            }
+            id "native-entity-8" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":2.8,"y":13.4}
+              p1 = {"x":2.8,"y":18.4}
+            }
+            id "native-entity-9" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":2.8,"y":18.4}
+              p1 = {"x":0,"y":18.4}
+            }
+            id "native-entity-10" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":18.4}
+              p1 = {"x":0,"y":3.8}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-thermal-cuff" {
+      type = "part"
+      name = "Thermal cuff"
+      color = "#91999e"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":4.25,"y":8.5}
+              p1 = {"x":4.75,"y":8.5}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":4.75,"y":8.5}
+              p1 = {"x":4.75,"y":9.3}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":4.75,"y":9.3}
+              p1 = {"x":4.45,"y":9.3}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":4.45,"y":9.3}
+              p1 = {"x":4.45,"y":11.3}
+            }
+            id "native-entity-5" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":4.45,"y":11.3}
+              p1 = {"x":4.75,"y":11.3}
+            }
+            id "native-entity-6" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":4.75,"y":11.3}
+              p1 = {"x":4.75,"y":12.1}
+            }
+            id "native-entity-7" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":4.75,"y":12.1}
+              p1 = {"x":4.25,"y":12.1}
+            }
+            id "native-entity-8" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":4.25,"y":12.1}
+              p1 = {"x":4.25,"y":8.5}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-emitter-rim" {
+      type = "part"
+      name = "Emitter rim"
+      color = "#b07c4d"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":2.82,"y":16.3}
+              p1 = {"x":3.7,"y":16.3}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":3.7,"y":16.3}
+              p1 = {"x":3.7,"y":18.7}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":3.7,"y":18.7}
+              p1 = {"x":3.1,"y":19.3}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":3.1,"y":19.3}
+              p1 = {"x":2.5,"y":19.3}
+            }
+            id "native-entity-5" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":2.5,"y":19.3}
+              p1 = {"x":2.5,"y":18.45}
+            }
+            id "native-entity-6" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":2.5,"y":18.45}
+              p1 = {"x":2.82,"y":18.45}
+            }
+            id "native-entity-7" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":2.82,"y":18.45}
+              p1 = {"x":2.82,"y":16.3}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-emitter-lens" {
+      type = "part"
+      name = "Emitter lens"
+      color = "#ffae4e"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":18.5}
+              p1 = {"x":2.37,"y":18.5}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":2.37,"y":18.5}
+              p1 = {"x":2.37,"y":19.0}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":2.37,"y":19.0}
+              p1 = {"x":0,"y":19.0}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":19.0}
+              p1 = {"x":0,"y":18.5}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-optic-bezel" {
+      type = "part"
+      name = "Optic bezel"
+      color = "#191f29"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":-6}
+              p1 = {"x":5,"y":-6}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":5,"y":-6}
+              p1 = {"x":5,"y":0.5}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":5,"y":0.5}
+              p1 = {"x":4,"y":1.3}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":4,"y":1.3}
+              p1 = {"x":2.6,"y":1.3}
+            }
+            id "native-entity-5" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":2.6,"y":1.3}
+              p1 = {"x":2.6,"y":0.6}
+            }
+            id "native-entity-6" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":2.6,"y":0.6}
+              p1 = {"x":0,"y":0.6}
+            }
+            id "native-entity-7" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":0.6}
+              p1 = {"x":0,"y":-6}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-beacon-lens" {
+      type = "part"
+      name = "Beacon lens"
+      color = "#ff3524"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":0.6}
+              p1 = {"x":2.55,"y":0.6}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":2.55,"y":0.6}
+              p1 = {"x":2.55,"y":1.3}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":2.55,"y":1.3}
+              p1 = {"x":1.6,"y":2.25}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":1.6,"y":2.25}
+              p1 = {"x":0,"y":2.5}
+            }
+            id "native-entity-5" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":2.5}
+              p1 = {"x":0,"y":0.6}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+    id "part-status-lens" {
+      type = "part"
+      name = "Status lens"
+      color = "#ffae4e"
+      data = {
+        features = []
+        cad = {
+          nodes = [
+            id "plane-top" {
+              type = "referencePlane"
+              name = "Top"
+              plane = "XY"
+            }
+            id "plane-front" {
+              type = "referencePlane"
+              name = "Front"
+              plane = "XZ"
+            }
+            id "plane-right" {
+              type = "referencePlane"
+              name = "Right"
+              plane = "YZ"
+            }
+            id "native-sketch-1" {
+              type = "sketch"
+              name = "Meridian"
+              targetId = "plane-right"
+              relations = []
+              variables = []
+              dimensions = []
+            }
+            id "native-entity-1" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":-0.8}
+              p1 = {"x":0.65,"y":-0.8}
+            }
+            id "native-entity-2" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0.65,"y":-0.8}
+              p1 = {"x":0.65,"y":0.22}
+            }
+            id "native-entity-3" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0.65,"y":0.22}
+              p1 = {"x":0,"y":0.22}
+            }
+            id "native-entity-4" {
+              type = "sketchLine"
+              sketchId = "native-sketch-1"
+              p0 = {"x":0,"y":0.22}
+              p1 = {"x":0,"y":-0.8}
+            }
+            id "native-revolve-1" {
+              name = "Full turn"
+              type = "revolve"
+              sketchId = "native-sketch-1"
+              angle = 360
+              operation = "newBody"
+              profileId = "native-sketch-1-profile-1"
+              axis = {
+                a = {"x":0,"y":0}
+                b = {"x":0,"y":1}
+              }
+            }
+          ]
+          rootNodeIds = [
+            "plane-top"
+            "plane-front"
+            "plane-right"
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+        }
+        tree = {
+          orderedNodeIds = [
+            "native-sketch-1"
+            "native-revolve-1"
+          ]
+          dirtySketchIds = []
+        }
+      }
+    }
+  ]
+  selectedPath = [0]
+}

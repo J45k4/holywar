@@ -1,0 +1,26 @@
+Built-in imagegen, starting from invasion-spire.png.
+
+1. Initial atmospheric study using invasion-spire.png
+
+Use case: lighting-weather
+Edit the supplied widescreen first-person sci-fi game concept. Keep this exact camera angle, composition and scene. Make just two changes.
+
+1. Make the central hovering machine's solid hull slightly thicker, increasing its diameter by about 15–20 percent along its length, expanding the left and right sides equally. Keep its exact height, same crown and bottom locations, same hover gap, same slim elongated rounded silhouette. It should still be approximately ten times taller than it is wide. Preserve the five existing small mounted cannons and their locations on the surface, red light near the crown, and the narrow blue force field extending vertically to the ground. Keep the little gap of air between the hull and the field.
+
+2. Add substantial, cinematic, layered storm FOG. A low bank of dense silver-grey mist rolls over the wet plain, swallowing the distant horizon and almost hiding the far figures. Higher drifting veils of grey fog pass in front of portions of the towering structure, especially the middle and upper third, so it looms as a mysterious, softened but readable dark silhouette in the rain. The five warm points of light and existing broken red streaks glow softly into the mist, the delicate blue field glimmers through it. Keep the atmospheric depth convincing: foreground stays crisp and dark with wet reflections and raindrops, then contrast falls off strongly with distance. Keep the heavy slanted downpour clearly visible as well. Fog should vary in density with the wind, no uniform blur, no opaque whiteout, no smoke plumes.
+
+Keep the rest of the picture as it is, including the flat flooded mud, foreground characters, equipment, small white reticle and existing lighting layout. Preserve all five distinct mounts. No new objects, text or UI. One full-bleed photorealistic 16:9 frame.
+
+2. Fog and silhouette refinement using invasion-spire.png and the atmospheric study
+
+Use case: precise-object-edit
+Image 1 is the actual base frame and geometry to preserve. Image 2 is a reference for the addition of fog, but its central hull became too thick, and too many distant silhouettes disappeared. Make a refined edit of Image 1. Single widescreen 16:9 atmospheric realistic sci-fi game still.
+
+The central hovering hull should be just a touch thicker than Image 1, remaining very tall and slender. At this framing the diameter of the metal body halfway up should be about 70 pixels in a 1672-pixel-wide frame (4.2 percent of the picture width, just 6 to 8 extra pixels on each side compared to image 1). The body itself, excluding its small side fittings, should still be approximately TEN times as tall as it is wide. This is much closer to the THIN first example. Keep the top and bottom at exactly the same heights as image 1. There must be a clear visible band of empty misty air between the rounded bottom of the structure and the earth. Keep the narrow vertical blue field extending down to the wet surface as in image 1. Preserve all five small mounted fixtures, dots of warm light, the five broken red trails and reflections unchanged.
+
+Bring the storm fog of Image 2 into the first image, but with smoother, more diffuse atmospheric depth and some thinner patches. A distinctly visible silvery curtain of rain mist veils the distant horizon and wisps wrap around the tall spire, causing a soft halo around the light sources and partially obscuring the dark metal as it rises through the haze. No repeated hard stripes in the sky. Show several distant figures as ghostly silhouettes through the ground fog like in Image 1, still legible for scale. Keep the rain streaks, low clouds, flat puddled plain, the clear dark foreground including the gloved hands, rifle, nearest person on the left, the first person camera and aiming reticle of Image 1. No reframing, no added objects or text.
+
+3. Final thickness adjustment using the second result
+
+Use case: precise-object-edit
+Make one local geometry change to this exact foggy first-person still. Thicken the dark elongated metal body of the central hovering machine just slightly. Use the existing two vertical blue lines as a visual ruler. The dark hull is currently a bit less than HALF the width between the blue lines. Expand the hull evenly to fill about THREE FIFTHS (60 percent) of that space, leaving the other 40 percent as a clear visible border of fog, 20 percent on each side inside the blue field. Keep the two blue boundaries fixed. The resulting long narrow solid body should be about nine to ten times taller than wide and slightly more substantial in silhouette than the source. Keep its exact height and elevation, matching the original tip and base. Maintain the five existing fittings on its surface, the single tiny red light, all five red trails, and the same blue light at the ground. Do not thicken the forcefield, alter the camera, zoom in or extend the hull vertically. Preserve the layers of soft grey fog rolling across the tower and wet plain, slanting rain, misty distant silhouettes, sharp foreground, reticle, and all other details of this wide 16:9 image unchanged. No text.

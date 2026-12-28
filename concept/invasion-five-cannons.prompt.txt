@@ -1,0 +1,27 @@
+Built-in imagegen, starting from invasion-tower.png.
+Each edit uses the image produced by the previous step.
+
+1. Five autocannons
+
+Use case: precise-object-edit
+Edit the supplied 16:9 first-person storm gameplay still. Make one precise change to the floating machine: it must carry EXACTLY FIVE visible compact autocannons IN TOTAL, spread over the surface of the elongated egg. It already has two guns near its bottom. Keep those two, and install ONLY THREE additional guns above them. Match the existing compact dark gimballed mechanical autocannons, each with a short visible metal barrel cluster, a single muzzle and a small socket set into the hull.
+
+Use the three tiny amber service lights that are staggered up the front of the hull as placement guides for the three new guns. All five mounts must be easy to count:
+1. One new upper LEFT shoulder cannon at the topmost amber seam below the little red sensor, firing diagonally out to the far left.
+2. One new upper RIGHT cannon on the next seam down, firing diagonally out to the far right.
+3. One new FRONT-FACING cannon on the middle of the visible front surface, at the third amber seam, clearly between the higher guns and the original lower ones, angled down and toward the near left foreground, firing a foreshortened burst.
+4 and 5. Retain the two original lower-side guns, left and right, in their current locations and orientations.
+This is a staggered arrangement of one, one, one, then two on the lower level. No extra guns. No mirrored copies of the three additions. The small red sensor light at the top remains unchanged.
+
+Show all five weapons firing simultaneously with exactly five distinct, small, hot white-orange muzzle flashes, casting localized warm light onto the damp shell and diffusing into the fog. Give each muzzle one separate burst of distinct red tracer shells with dark gaps between them in a straight line. Keep each barrel and mounting visible next to its flash. Different trajectories and subtle variations of burst length so the tracer paths are readable against the dense rain. No solid lasers. No digits, labels, or annotations.
+
+Keep everything else unchanged. Preserve precisely the same tall narrow machine silhouette and size, six-storey height, clear air gap below it, same narrow vertical translucent BLUE force field following the hull down to the wet ground, no dome or bubble. Retain the grey low-visibility fog, very heavy slanting rain, flat wet mud and reflections, squad of dark soldiers advancing inland, player's first-person rifle and gloves, tiny white reticle, the exact same framing and photorealistic lighting. No new elements other than the three added cannons and their fire. Single widescreen frame.
+
+2. Upper cannon angles
+
+Use case: precise-object-edit
+Edit the angles of fire of ONLY THE TWO UPPERMOST cannons in this exact 16:9 first-person still. Keep all FIVE compact autocannons exactly where they are, no more and no fewer. The two highest cannons are currently firing up into the empty sky. Pivot those two little barrels downward on their existing mounts so that they shoot down and outward towards infantry flanking the player, outside the picture. Change only these two upper trajectories and barrel angles:
+
+The highest cannon, on the left shoulder, fires a straight broken trail of red tracer shells diagonally DOWN AND LEFT from its existing muzzle to the LEFT edge of the frame at about 40% of the image height, far above the lower left tracer stream. The second-highest cannon, on the right, fires straight diagonally DOWN AND RIGHT from its existing muzzle, to the RIGHT edge of frame at about 53% of the image height, clearly above the lower right stream. Give the tracer fire convincing foreshortening and slightly irregular spacing to the individual superheated red dashes. Remove the two old upward trails completely. Leave the entire upper sky above the highest muzzle free of tracers. Keep the warm muzzle flashes and their soft glow through the heavy driving rain.
+
+Preserve each of the other three mounts and their tracer bursts, leaving exactly FIVE individually visible muzzle flashes and FIVE separate well-spaced bursts of RED tracer shells altogether. Keep precisely the same location, scale and design of the tall, slim hovering machine, little red sensor at its crown, clear space underneath, narrow translucent blue force curtain reaching the ground, storm-grey heavy fog, dark soldiers, rain, wet flat muddy ground, reflections, player's rifle and crosshair. Do not recrop or change the camera. No extra weapons, continuous lasers, new objects, text or labels.
