@@ -50,7 +50,9 @@ fn hingeRider(w,a,v,flexion){
     let p=pieceAt(a,0);let q=p+24;let at=fallScratch;
     let first=load64(w+8);
     offsetPose(at,p,q,0,90,23);
-    riderBody(w,at,q,riderMass(a,1),307,413,255,v);
+    // The folded arms and rain plate form a 600 mm shoulder span.
+    // Keep the back just outside the fitted pack (187 mm aft of centre).
+    riderBody(w,at,q,riderMass(a,1),300,413,192,v);
     let leg=0;
     while leg<2 {
         let offset=216*leg-108;

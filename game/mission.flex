@@ -1,4 +1,4 @@
-// The only win condition is a planted charge. Distances are horizontal in mm.
+// Only a planted charge can destroy the tower. Distances are horizontal in mm.
 global PLANT=8192;
 global plantRadius=3000;
 global plantDuration=90;
@@ -28,7 +28,7 @@ fn spireDistance(){
 }
 fn resetMission(){
     planting=0;fuse=0;blastTicks=0;collapsed=0;caught=0;shake=0;restoreAim=0;
-    craterView=0;
+    craterView=0;resetMarch();
     if !charge {charge=alloc(24);}
     game_vector(charge,0,0,0);
 }
@@ -38,13 +38,13 @@ fn toggleCraterView(){
 }
 fn inCraterView(){return craterView;}
 fn wound(i,amount){
-    if state!=LIVE {return 0;}
+    if state!=LIVE || inCollapse() {return 0;}
     if i==sweepGun {sweepHit=1;}
     hp=game_max(0,hp-amount);
     // A graze gives a small pulse. Successive hits build up the vignette.
     hurtFlash=game_min(1000,hurtFlash+amount*45);
     shake=game_max(560+amount*24,shake);
-    if !hp {state=LOST;age=0;planting=0;game_input_clear(input);}
+    if !hp {state=LOST;if !blastTicks {age=0;}planting=0;game_input_clear(input);}
     return 1;
 }
 fn blastHeight(){
@@ -60,6 +60,13 @@ fn plumeHeight(){
     // The luminous gas follows the faster pressure front through the hull.
     return game_min(blastHeight()+500,game_y(charge)+1000+age*2200);
 }
+// Both hosts report input changes, so a held key may have no further
+// event until it is released. Keep WASD through both camera handoffs
+// while discarding any queued shot, jump or attempt to plant again.
+fn keepMovement(){
+    game_input_pressed(input);
+    game_input_sample(input,game_input_held(input)&15);
+}
 fn detonateCharge(){
     age=0;
     // Measure the path to the underside from the case's final position,
@@ -69,18 +76,18 @@ fn detonateCharge(){
     beginExcavation(game_x(charge),game_z(charge));
     disturbPieces(charge,pitRadius);
     kickGround(game_x(charge),game_z(charge),5100,5300);
-    sweepGun=-1;game_input_clear(input);
+    sweepGun=-1;keepMovement();
     let i=0;
     while i<5 {stopFeed(i);i=i+1;}
     stopMachine();worldSound(6,charge,1650,645);
     if state==LIVE {
         if planarDistance(player,charge)<dangerRadius {
-            hp=0;hurtFlash=1000;caught=1;state=LOST;
-        }else {state=WON;}
+            hp=0;hurtFlash=1000;caught=1;state=LOST;game_input_clear(input);
+        }else {speedX=0;speedZ=0;rallySquad();}
     }
 }
 fn plantView(held){
-    if state!=LIVE {return 0;}
+    if state!=LIVE || inCollapse() {return 0;}
     let pitch=game_freecam_pitch(sight);
     if planting==1 {previousPitch=pitch;restoreAim=1;}
     if planting {

@@ -44,5 +44,5 @@ void main(){
     float fade=smoothstep(.86,2.1,d)*(1.-smoothstep(.41,.545,d/depth));
     c.xy+=side*uv.y*mix(1.3,2.4,h*h)/viewport*c.w;
     gl_Position=c;
-    glow=mix(vec3(.815,.893,1.),vec3(1.,.55,.47),film*fieldLoad)*fade*(.025+hash(561.+j)*.059)*(.6+.61*h);
+    glow=(1.+calm*.47)*mix(vec3(.815,.893,1.),vec3(1.,.55,.47),film*fieldLoad)*fade*(.025+hash(561.+j)*.059)*(.6+.61*h);
 }

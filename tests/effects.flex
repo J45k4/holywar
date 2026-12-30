@@ -158,6 +158,10 @@ fn checkPile(){
                       load64(remote+48)<restTicks) {walkTicks(0,1);}
     if load64(top+48)!=restTicks || load64(base+48)!=restTicks || load64(remote+48)!=restTicks {return 189;}
     let w=debrisWorld;let p=pieceAt(base,0);
+    // Match the resting plate's orientation as well as its centre.
+    // The animation at release can leave the other plate on an edge.
+    let rotation=pieceBody(base,0)+32;
+    ph_body_set_quat_raw(w,load64(top+40),game_x(rotation),game_y(rotation),game_z(rotation),load64(rotation+24));
     metreVector(pieceBody(top,0)+8,game_x(p)+5,1300,game_z(p));
     store64(top+48,0);
     let first=0;let contact=0;

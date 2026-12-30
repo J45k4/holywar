@@ -36,6 +36,7 @@ vec3 landscape(vec3 ray,vec3 p,float d) {
     float dirt=churn.x;
     float pool=(1.-smoothstep(-.999,-.51,p.y))*smoothstep(.82,.99,soilNormal.y);
     float earth=mix(smoothstep(.439,.504,level),1.-.86*pool,dirt);
+    earth*=1.-calm*.87;
     float water=1.-earth;
     vec2 flow=texture(storm,xz*vec2(.1,.26)+vec2(-.04,.018)*seconds).gb-.5;
     vec2 wave=(flow+texture(storm,xz*.31+seconds*.018).rg-.5)*.10;
@@ -231,11 +232,85 @@ vec3 landscape(vec3 ray,vec3 p,float d) {
     spark*=wet*(.17+1.94*smoothstep(.427,.68,flick+wave.x));
     float haze=(1.-exp(-d*.027))*(1.-.81*shelter);
     vec3 fog=fogTint+(lo.r-.5)*.12+(wr.r-.5)*.037;
-    return mix(col,fog,haze)+spark*(1.03-.42*haze);
+    vec3 land=mix(col,fog,haze)+spark*(1.03-.42*haze);
+    if(calm>0.){
+        float footprints=0.,reflection=0.,ringsAtFeet=0.;
+        vec2 viewer=normalize(xz-eye.xz);
+        float skyLight=pow(1.-sat(-ray.y),1.81);
+        float sheen=.39+.61*water;
+        vec3 ground=col*vec3(.56,.669,.782);
+        float rippled=rings(xz*4.25,44.).y+rings(xz*3.47,23.).y;
+        ground+=vec3(.318,.426,.55)*sheen*rippled*(1.-smoothstep(4.,13.,d));
+        ground+=vec3(.29,.375,.457)*sheen*skyLight*(.45+flow.x+flick*.27);
+        ground+=vec3(.43,.204,.059)*sheen*pow(sat(dot(viewer,-line[1].xy*.67+line[1].zw*.74)),19.)*flick;
+        // The soft body reflection is broad. At close range add a
+        // narrow contact only beneath a grounded heel or forefoot.
+        if(d<9.){
+            float contact=0.;
+            for(int i=0;i<22;i++){
+                if(i<10 && line[5].x<.5)continue;
+                if(i>=10+int(line[5].y)*2)break;
+                // Rings stay behind in the puddle, even after the
+                // walker has lifted this foot and set the next one down.
+                vec4 mark=line[975+i];
+                if(mark.w<.67){
+                    vec2 offset=xz-mark.xz;
+                    float r2=dot(offset,offset);
+                    if(r2<.39){
+                        float wavelet=(sqrt(r2)-.067-mark.w*.80)*94.;
+                        float fade=smoothstep(.0,.05,mark.w)*(1.-smoothstep(.10,.67,mark.w));
+                        ringsAtFeet+=cos(wavelet)*exp(-abs(wavelet)*.17)*fade;
+                    }
+                }
+                vec4 sole=line[953+i];
+                vec2 delta=xz-sole.xz;
+                float r2=dot(delta,delta);
+                if(r2>.145 || sole.w>.5)continue;
+                float weight=1.-smoothstep(.012,.139,sole.y-p.y);
+                contact=max(contact,weight*exp(-r2*62.));
+            }
+            ground*=1.-.77*contact;
+        }
+        if(line[5].x>.5){
+            for(int i=0;i<5;i++){
+                vec3 root=line[8+i*2].xyz;
+                vec2 rel=root.xz-eye.xz;
+                float r=distance(root.xz,xz);
+                float forward=dot(viewer,rel);
+                float across=abs(dot(vec2(viewer.y,-viewer.x),rel)+wave.x*.59+.26*(flick-.45));
+                float echo=1.-smoothstep(.071,.339,across);
+                echo*=smoothstep(.44,.67,d/max(.02,forward))*(1.-smoothstep(forward,forward+.21,d));
+                reflection=max(reflection,echo);
+                footprints=max(footprints,exp(-r*r*5.2));
+            }
+            if(line[4].z>0.){
+                for(int i=921;i<=922;i++){
+                    vec4 spot=line[i];
+                    if(spot.w>=1.)continue;
+                    float r=distance(spot.xz,xz);
+                    float pulse=(r-spot.w*.91)*64.;
+                    ringsAtFeet+=cos(pulse)*exp(-abs(pulse)*.19)*(1.-spot.w);
+                }
+            }
+            ground*=1.-fogLift*max(.78*footprints,.53*sheen*reflection);
+            for(int i=0;i<12;i++){
+                vec4 hit=line[420+3*i];
+                if(hit.w<.31){
+                    vec3 source=line[456+i].xyz;
+                    float falloff=1./(1.+.054*distance(eye,source));
+                    ground+=vec3(.085,.42,.83)*exp(-hit.w*12.)*sheen*falloff*sparkle(ray,xz,source,.26);
+                }
+            }
+        }
+        ground+=vec3(.185,.222,.259)*ringsAtFeet*sheen;
+        ground+=vec3(.394,.523,.654)*(.4+sheen)*smoothstep(.044,.144,length(wave));
+        land=mix(land,roadMist(p,d,ground),calm);
+    }
+    return land;
 }
 void main(){
     float d=distance(surface,eye);
     vec3 ray=normalize(surface-eye);
     vec3 c=landscape(ray,surface,d);
-    color=vec4(mix(c,fogTint,smoothstep(83.,188.,d)),1.);
+    color=vec4(mix(c,fogTint,(1.-calm)*smoothstep(83.,188.,d)),1.);
 }

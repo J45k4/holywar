@@ -31,6 +31,10 @@ function renderer(g, assets) {
     gl.useProgram(p)
     const block=gl.getUniformBlockIndex(p,"Frame")
     if (block!==gl.INVALID_INDEX) gl.uniformBlockBinding(p,block,0)
+    const bones=gl.getUniformBlockIndex(p,"Bones")
+    if (bones!==gl.INVALID_INDEX) gl.uniformBlockBinding(p,bones,7)
+    const line=gl.getUniformBlockIndex(p,"Line")
+    if (line!==gl.INVALID_INDEX) gl.uniformBlockBinding(p,line,6)
     const soil=gl.getUniformBlockIndex(p,"Mud")
     if (soil!==gl.INVALID_INDEX) gl.uniformBlockBinding(p,soil,1)
     const air=gl.getUniformBlockIndex(p,"Air")
@@ -41,7 +45,7 @@ function renderer(g, assets) {
       const block=gl.getUniformBlockIndex(p,name)
       if(block!==gl.INVALID_INDEX) gl.uniformBlockBinding(p,block,4+i)
     }
-    for (const [i,key] of ["storm","mud","passColor","font","heights","tremors"].entries()) {
+    for (const [i,key] of ["storm","mud","passColor","font","heights","tremors","portraits"].entries()) {
       gl.uniform1i(gl.getUniformLocation(p,key),i)
     }
     return p
@@ -95,6 +99,8 @@ function renderer(g, assets) {
   const spray=program("spray.vert","spray.frag")
   const splashes=program("splash.vert","splash.frag")
   const meshes=program("mesh.vert","mesh.frag")
+  const swords=program("guard.vert","guard.frag")
+  const glances=program("glance.vert","glance.frag")
   const interior=program("transport.vert","transport.frag")
   const dust=program("cabin_fx.vert","fire.frag")
   const airframe=program("airframe.vert","airframe.frag")
@@ -109,8 +115,11 @@ function renderer(g, assets) {
   texture(0,"storm.rgba",512,512,gl.RGBA)
   texture(1,"mud.rgba",1024,1024,gl.RGBA)
   texture(3,"type.r8",1024,512,gl.RED,false)
+  texture(6,"fremen.rgba",1254,1254,gl.RGBA,false)
   const spire=mesh("spire.mesh"), squad=mesh("squad.mesh"), weapon=mesh("rifle.mesh"), charge=mesh("charge.mesh")
   const bay=mesh("bay.mesh",interior),wall=mesh("bulkhead.mesh",interior),crew=mesh("crew.mesh",interior)
+  const warden=mesh("warden.mesh",swords),rank=mesh("rank.mesh",swords)
+  const knife=mesh("knife.mesh",swords),glove=mesh("gauntlet.mesh",swords)
   const lander=mesh("lander.mesh",airframe),missile=mesh("missile.mesh",airframe)
   const smallBay=mesh("bay-far.mesh",interior),smallWall=mesh("bulkhead-far.mesh",interior),smallCrew=mesh("crew-far.mesh",interior)
   function drawTeams(far,frames,doors,suits) {
@@ -201,6 +210,10 @@ function renderer(g, assets) {
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+  const boneFrame=gl.createBuffer()
+  gl.bindBufferBase(gl.UNIFORM_BUFFER,7,boneFrame)
+  const lineFrame=gl.createBuffer()
+  gl.bindBufferBase(gl.UNIFORM_BUFFER,6,lineFrame)
   const mudFrame=gl.createBuffer()
   const airFrame=gl.createBuffer(),damageFrame=gl.createBuffer()
   gl.bindBufferBase(gl.UNIFORM_BUFFER,2,airFrame)
@@ -238,6 +251,12 @@ function renderer(g, assets) {
       gl.bindBuffer(gl.UNIFORM_BUFFER,bank)
       gl.bufferData(gl.UNIFORM_BUFFER,new Uint8Array(g.memory.buffer,Number(g.riderPacket(group)),Number(g.riderBytes(group))),gl.DYNAMIC_DRAW)
     }
+    if(g.frontCount() || g.rearCount() || g.handBlade()) {
+      gl.bindBuffer(gl.UNIFORM_BUFFER,boneFrame)
+      gl.bufferData(gl.UNIFORM_BUFFER,new Uint8Array(g.memory.buffer,Number(g.bonePacket()),Number(g.boneBytes())),gl.DYNAMIC_DRAW)
+    }
+    gl.bindBuffer(gl.UNIFORM_BUFFER,lineFrame)
+    gl.bufferData(gl.UNIFORM_BUFFER,new Uint8Array(g.memory.buffer,Number(g.linePacket()),Number(g.lineBytes())),gl.DYNAMIC_DRAW)
     gl.bindBuffer(gl.UNIFORM_BUFFER,damageFrame)
     gl.bufferData(gl.UNIFORM_BUFFER,new Uint8Array(g.memory.buffer,Number(g.damagePacket()),Number(g.damageBytes())),gl.DYNAMIC_DRAW)
     gl.bindBuffer(gl.UNIFORM_BUFFER,airFrame)
@@ -254,8 +273,8 @@ function renderer(g, assets) {
       drawTerrain()
       pass(earth,18,152*152)
       pass(debris,Number(g.clodVertices()))
-      spire(0,1)
-      drawWreck()
+      if(!g.inDrill())spire(0,1)
+      if(g.wreckBodyCount())drawWreck()
       squad(1,12)
       const count=Number(g.fleetSize())
       if(count) {
@@ -266,6 +285,10 @@ function renderer(g, assets) {
         drawTeams(1n,smallBay,smallWall,smallCrew)
         gl.disable(gl.CULL_FACE)
       }
+      const front=Number(g.frontCount()),rear=Number(g.rearCount()),files=Number(g.knifeFiles())
+      if(front)warden(0,front)
+      if(rear)rank(1,rear)
+      if(files)knife(2,files)
       if (g.showCharge()) charge(3,1)
       gl.enable(gl.BLEND)
       gl.depthMask(false)
@@ -284,6 +307,8 @@ function renderer(g, assets) {
       pass(curtain,Number(g.fieldVertices()))
       gl.blendFunc(gl.ONE,gl.ONE)
       pass(fire,6,Number(g.lightQuads()))
+      const flashes=Number(g.glanceQuads())
+      if(flashes) pass(glances,6,flashes)
       pass(rain,6,86500)
       gl.disable(gl.BLEND)
       gl.depthMask(true)
@@ -311,7 +336,8 @@ function renderer(g, assets) {
     }
     if(g.showWeapon()) {
       gl.clear(gl.DEPTH_BUFFER_BIT)
-      weapon(2,1)
+      if (g.handBlade()) {knife(3,1);glove(3,1)}
+      else weapon(2,1)
     }
     gl.disable(gl.DEPTH_TEST)
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
@@ -384,7 +410,11 @@ function play(game,draw) {
   function freeLook() {
     if(mode===1 && !locked)canvas.classList.add("free-look")
   }
-  function start(event) {
+  function overDrill(event) {
+    return Boolean(game.drillHit(BigInt(Math.floor(event.offsetX)),BigInt(Math.floor(event.offsetY)),
+                                 BigInt(canvas.clientWidth),BigInt(canvas.clientHeight)))
+  }
+  function start(event,drill=false) {
     if(mode===1)return
     if(mode!==2) {
       discardAudio()
@@ -392,7 +422,8 @@ function play(game,draw) {
     }
     held.clear()
     buttons=0
-    mode=Number(game.beginPlay())
+    canvas.style.cursor=""
+    mode=Number(drill?game.beginVanguard():game.beginPlay())
     resetPointer(event)
     canvas.focus()
     try {
@@ -443,7 +474,7 @@ function play(game,draw) {
   canvas.addEventListener("mousedown",event=>{
     event.preventDefault()
     if(mode!==1) {
-      if(event.button===0)start(event)
+      if(event.button===0)start(event,overDrill(event))
       return
     }
     if(!locked)canvas.focus()
@@ -465,7 +496,10 @@ function play(game,draw) {
     }
   })
   canvas.addEventListener("mousemove",event=>{
-    if(mode!==1)return
+    if(mode!==1) {
+      canvas.style.cursor=overDrill(event)?"pointer":""
+      return
+    }
     let dx=event.movementX,dy=event.movementY
     if(!locked) {
       if(document.activeElement!==canvas)return
@@ -490,6 +524,7 @@ function play(game,draw) {
       if(mode===1)game.leaveTransport()
       else start()
     }
+    if(code==="KeyK" && mode!==1 && mode!==2)start(null,true)
     if(code==="Escape")pause()
     if(code==="KeyH")game.toggleHud()
     if(code==="KeyV")game.toggleCraterView()
@@ -572,7 +607,7 @@ async function main() {
   new Uint8Array(game.memory.buffer,Number(game.landerHeader()),256).set(assets["lander.mesh"].subarray(0,256))
   if (!game.startEngine()) throw Error("The spire assembly failed validation")
   for(const [name,init] of [["ballistics.wav",game.initSound],["spire.wav",game.initMachine],["transport.wav",game.initTransport],
-                            ["helmet.wav",game.initHelmet]]) {
+                            ["helmet.wav",game.initHelmet],["blades.wav",game.initBlades]]) {
     const bank=assets[name], size=BigInt(bank.length)
     const samples=game.__flex_alloc(size)
     new Uint8Array(game.memory.buffer,Number(samples),bank.length).set(bank)

@@ -81,6 +81,9 @@ async function rendered() {
     const hulls=new Float32Array(1022*4)
     gl.bindBuffer(gl.UNIFORM_BUFFER,gl.getIndexedParameter(gl.UNIFORM_BUFFER_BINDING,3))
     gl.getBufferSubData(gl.UNIFORM_BUFFER,0,hulls)
+    const line=new Float32Array(997*4)
+    gl.bindBuffer(gl.UNIFORM_BUFFER,gl.getIndexedParameter(gl.UNIFORM_BUFFER_BINDING,6))
+    gl.getBufferSubData(gl.UNIFORM_BUFFER,0,line)
     gl.bindBuffer(gl.UNIFORM_BUFFER,primary)
     const [lost,cannonHits,shardHits,airDents]=hulls
     const [deck,thrown,offboard,riderHits]=hulls.subarray(607*4,608*4)
@@ -125,6 +128,9 @@ async function rendered() {
     }
     const torso=4*384, rifle=4*(384+2*12)
     const spread=Math.hypot(...[0,1,2].map(k=>frame[torso+k]-frame[rifle+k]))
+    // Absolute dot product of the two pose quaternions. A rifle still
+    // fixed to its carrier cannot turn independently through this angle.
+    const alignment=Math.abs([4,5,6,7].reduce((sum,k)=>sum+frame[torso+k]*frame[rifle+k],0))
     const [plates,bodies,peak,landed]=frame.subarray(360*4,361*4)
     const [wave,pitch,roll,dents]=frame.subarray(367*4,368*4)
     const [plumes,impacts,foot,neck]=frame.subarray(368*4,369*4)
@@ -138,6 +144,17 @@ async function rendered() {
       poses.push(Array.from(frame.subarray(start,start+8)))
     }
     return {locked:document.pointerLockElement===gl.canvas, tick:Math.round(frame[3]*60), aimX:frame[12], aimY:frame[13],
+            aimZ:frame[14], calm:line[0],visibility:line[1],engagement:line[2],approachTicks:Math.round(line[3]*60),
+            knife:line[12],thrust:line[13],reach:line[14],rebound:line[11],parry:line[15],counter:line[16],
+            clash:line[31],touch:Array.from(line.subarray(889*4,890*4)),
+            flankHits:Array.from({length:12},(_,i)=>line[(422+i*3)*4+3]).filter(k=>k===3).length,
+            pierced:line[18],guards:line[20],squad:line[21],contacts:line[22],
+            leader:Array.from(line.subarray(32,35)),limbs:Array.from(line.subarray(517*4,547*4)),
+            drawn:Array.from({length:6},(_,j)=>line[4*(397+4*j)+3]).filter(t=>t===1).length,
+            files:Array.from({length:2},(_,j)=>Array.from(line.subarray(1584+16*j,1587+16*j))),
+            rank:Array.from(line.subarray(72,75)),
+            steps:Array.from({length:4},(_,j)=>Array.from(line.subarray((985+j)*4,(986+j)*4))),
+            legs:Array.from({length:6},(_,j)=>Array.from(line.subarray((923+j)*4,(924+j)*4))),
             plates,bodies,peak,landed,poses,age:frame[22],eye:frame[1],
             aboard,hatch,runOut,altitude,hit,side,ships,missiles,deflections,strikes,
             lost,cannonHits,shardHits,airDents,aircraft,deck,thrown,offboard,riderHits,bores,losses,deckHoles,
@@ -151,13 +168,13 @@ async function rendered() {
             tip,radius,floor,overhead,roof:frame[32]+frame[33],
             hullHeight:frame[33],hullRadius:frame[34],fieldRadius:frame[35],
             wave,pitch,roll,dents,plumes,impacts,foot,neck,transit,front,speed,lifted,
-            pressure:frame[126], tilt:frame[124], broken:frame[4*372+3]<0, spread,
+            pressure:frame[126], tilt:frame[124], broken:frame[4*372+3]<0, spread, alignment,
             state:frame[21], hp:frame[26], x:frame[0], z:frame[2], ads:frame[15], alive:frame[31],
             planting:frame[130], fuse:frame[159], sweep:frame[36], dodged:frame[37], heads, splashes}
   })()`)
 }
 const key=(code,down)=>command("Input.dispatchKeyEvent",{type:down?"keyDown":"keyUp",code,key:code})
-const mouse=(type,button,buttons)=>command("Input.dispatchMouseEvent",{type,button,buttons,x:220,y:280,clickCount:1})
+const mouse=(type,button,buttons,x=220,y=280)=>command("Input.dispatchMouseEvent",{type,button,buttons,x,y,clickCount:1})
 const move=(x,y)=>command("Input.dispatchMouseEvent",{type:"mouseMoved",x,y,button:"none",buttons:0})
 async function checkLook(lock) {
   await mouse("mousePressed","left",1)
@@ -208,14 +225,18 @@ async function audioLevels(windows) {
 }
 // Run the unmodified offline game inside the file viewer's sandbox. Input
 // goes to the outer page. Read the actual camera from the child renderer.
-async function checkEmbeddedLook(clock) {
+async function openEmbedded(clock) {
+  // Release the previous WebGL game before resizing. Resizing a live
+  // software-rendered canvas can stall the next iframe's attachment.
+  await command("Page.navigate",{url:"about:blank"})
+  embedded=undefined
   const host=resolve(profile,"embedded.html")
   await writeFile(host,`<!doctype html><style>body{margin:0}iframe{display:block;width:100vw;height:100vh;border:0}</style>
     <iframe sandbox="allow-scripts allow-forms allow-popups allow-downloads" src="../Rain-Spire.html#mute"></iframe>`)
   await command("Emulation.setDeviceMetricsOverride",{width:520,height:340,deviceScaleFactor:1,mobile:false})
   await command("Target.setAutoAttach",{autoAttach:true,waitForDebuggerOnStart:true,flatten:true})
   await command("Page.navigate",{url:pathToFileURL(host).href})
-  const timeout=Date.now()+10000
+  const timeout=Date.now()+(hardware?10000:60000)
   while(!embedded && Date.now()<timeout)await new Promise(r=>setTimeout(r,25))
   assert.ok(embedded,"The sandboxed game frame did not load")
   await command("Page.enable",{},embedded)
@@ -223,6 +244,9 @@ async function checkEmbeddedLook(clock) {
   await command("Runtime.runIfWaitingForDebugger",{},embedded)
   await waitForCanvas(520)
   assert.equal(await evaluate("window.testNow"),1000)
+}
+async function checkEmbeddedLook(clock) {
+  await openEmbedded(clock)
   await checkLook(false)
   await move(518,170)
   await frames(2)
@@ -289,6 +313,43 @@ async function checkEmbeddedLook(clock) {
   await snapshot("reboard")
   console.log("Backed up the ramp onto the raised deck after skipping the descent")
   console.log("Sandboxed mouse look, edge turning and pause passed without pointer lock")
+}
+async function checkEmbeddedDrill(clock) {
+  await openEmbedded(clock)
+  // The viewer starts without keyboard focus. Use the actual button at
+  // this aspect ratio, then leave the mouse still for the entire duel.
+  const press=(type,button,buttons)=>mouse(type,button,buttons,149,205)
+  async function clickDrill() {
+    await move(149,205)
+    await frames(2)
+    assert.equal(await evaluate('document.querySelector("canvas").style.cursor'),"pointer")
+    await press("mousePressed","left",1)
+    await press("mouseReleased","left",0)
+    await frames(2)
+    const drill=await rendered()
+    assert.ok(drill.state===1 && !drill.locked && !drill.aboard && drill.calm===1 && drill.squad===6 && drill.hp===100)
+  }
+  await clickDrill()
+  await key("KeyW",true)
+  await frames(92,133.334)
+  const wind=await rendered()
+  assert.ok(wind.counter>0 && wind.counter<44 && wind.hp===100)
+  await press("mousePressed","right",2)
+  // Leave the block up for a second after the spark, then press through.
+  await frames(12,133.334)
+  const block=await rendered()
+  assert.ok(block.parry===1 && block.clash>.9 && block.clash<1.1 && block.hp===100,
+            `Parry after ${wind.counter}, clash ${block.clash}, health ${block.hp}`)
+  await press("mouseReleased","right",0)
+  await press("mousePressed","left",1)
+  await frames(13,133.334)
+  await press("mouseReleased","left",0)
+  await frames(19,133.334)
+  await key("KeyW",false)
+  const won=await rendered()
+  assert.ok(won.state===3 && won.hp===100 && !won.locked)
+  await clickDrill()
+  console.log("Clicked Blade Drill, parried, broke the line at full health and restarted without pointer lock")
 }
 async function snapshot(name) {
   const {data}=await command("Page.captureScreenshot",{format:"png"})
@@ -514,7 +575,7 @@ try {
   assert.ok(rising.floor<flash.floor && rising.tip<rising.roof && rising.impacts===rising.airDents)
   await frames(1,133.334)
   const finished=await rendered()
-  assert.ok(finished.state===3 && !finished.alive && !finished.fuse,JSON.stringify(finished))
+  assert.ok(finished.state===1 && !finished.alive && !finished.fuse,JSON.stringify(finished))
   assert.ok(finished.plates>=56 && finished.plates<=74 && finished.bodies===finished.plates+5)
   await frames(6,133.334)
   const crown=await rendered()
@@ -554,6 +615,111 @@ try {
   await frames(1,17)
   assert.equal((await rendered()).overhead,1)
   console.log("Crossed the field, planted with E, escaped and watched",flying.bodies,"bodies fall")
+  await key("KeyV",true);await key("KeyV",false)
+  await frames(20,133.334)
+  const quiet=await rendered()
+  assert.equal(quiet.state,1)
+  const rangeToLeader=p=>Math.hypot(p.leader[0]-p.x,p.leader[2]-p.z)
+  assert.ok(quiet.calm===1 && quiet.squad===6 && quiet.guards===194 && !quiet.engagement)
+  assert.ok(Math.abs(rangeToLeader(quiet)-28)<.1 && quiet.visibility>.3 && !quiet.contacts)
+  assert.ok(quiet.knife===1 && quiet.drawn===quiet.squad && !quiet.ads, "Arrived with rifles out")
+  await snapshot("rally")
+  await frames(26,133.334)
+  const stand=await rendered()
+  assert.ok(!stand.engagement && !stand.contacts,"The encounter advanced while we were standing still")
+  assert.deepEqual(stand.leader,quiet.leader)
+  assert.deepEqual(stand.rank,quiet.rank)
+  const lane=(pose,j)=>{
+    const [x,,z]=pose.files[j],dx=x-stand.x,dz=z-stand.z
+    return [dx*stand.aimX+dz*stand.aimZ,dz*stand.aimX-dx*stand.aimZ]
+  }
+  assert.ok(lane(stand,0)[0]>2 && lane(stand,1)[0]>1.8 && lane(stand,0)[1]<-1 && lane(stand,1)[1]>1,
+            "The two guides should already be ahead on opposite sides")
+  await key("KeyW",true)
+  await frames(18,133.334)
+  const advance=await rendered()
+  assert.equal(advance.guards,quiet.guards)
+  assert.deepEqual(advance.leader,quiet.leader)
+  assert.ok(!advance.engagement && advance.visibility>stand.visibility)
+  for(const j of [0,1]){
+    const [from,side]=lane(stand,j),[to,end]=lane(advance,j)
+    assert.ok(to-from>3 && Math.abs(end-side)<.12,"A guide cut sideways instead of walking up the lane")
+    const [x,,z,age]=advance.steps[2*j],[px,,pz,previous]=advance.steps[2*j+1]
+    const stride=(x-px)*stand.aimX+(z-pz)*stand.aimZ
+    assert.ok(age>=0 && age<.55 && previous-age>.24 && stride>.35 && stride<.93,
+              "The guide's last two footfalls should mark distinct steps in the water")
+  }
+  await frames(12,133.334)
+  const shapes=await rendered()
+  assert.ok(shapes.engagement>0 && shapes.visibility>advance.visibility && !shapes.contacts)
+  assert.deepEqual(shapes.leader,quiet.leader)
+  await snapshot("mist")
+  // Block and ready a thrust at range. Neither action should aim or
+  // shoot the stowed rifle. Keep advancing without a scripted pause.
+  await key("AltLeft",true)
+  await frames(2,133.334)
+  const earlyBlock=await rendered()
+  assert.ok(earlyBlock.parry===1 && !earlyBlock.ads && !earlyBlock.contacts)
+  await key("AltLeft",false)
+  await frames(2,133.334)
+  await key("ControlLeft",true)
+  await frames(2,133.334)
+  await key("ControlLeft",false)
+  const reach=await rendered()
+  assert.ok(reach.reach===.5 && !reach.contacts && !reach.thrust && reach.shot===quiet.shot)
+  await frames(15,133.334)
+  const atMark=await rendered()
+  assert.ok(!atMark.contacts && atMark.drawn===6 && atMark.approachTicks>0 && atMark.approachTicks<55)
+  assert.deepEqual(atMark.leader,quiet.leader,"The commander charged before the patrol closed in")
+  await frames(19,133.334)
+  const figures=await rendered()
+  assert.ok(figures.visibility>shapes.visibility)
+  assert.deepEqual(figures.rank,quiet.rank,"A waiting rank moved with the fog")
+  assert.notDeepEqual(figures.leader,shapes.leader,"The commander never broke ranks")
+  for(const q of figures.legs)assert.ok(Math.abs(Math.hypot(...q)-1)<.001,"Invalid leg rotation in WebGL")
+  assert.notDeepEqual(figures.legs,shapes.legs,"The front guard never stepped forward")
+  assert.notDeepEqual(figures.legs[0],figures.legs[1],"The guard's knee stayed locked")
+  await frames(18,133.334)
+  const knives=await rendered()
+  assert.ok(knives.knife===1 && knives.approachTicks>300 && !knives.pierced)
+  await snapshot("knife")
+  // Keep walking. Terrain can change which step brings the sword into reach.
+  let close=knives
+  for(let i=0;i<60 && close.counter<16;i++){
+    await frames(1,133.334)
+    close=await rendered()
+  }
+  await key("KeyW",false)
+  assert.ok(close.counter>0 && close.counter<40,`No wind-up at ${close.approachTicks}, counter ${close.counter}`)
+  await key("ControlLeft",true)
+  await frames(1,100)
+  const windup=await rendered()
+  assert.ok(windup.reach>.4 && windup.reach<1 && !windup.thrust && !windup.rebound)
+  await key("ControlLeft",false)
+  await frames(1,100)
+  const fast=await rendered()
+  assert.ok(fast.rebound>.6 && !fast.thrust && !fast.pierced,`Missed the quick blade at ${fast.counter}`)
+  assert.ok(fast.shot===quiet.shot && fast.contacts && fast.limbs[3]>.1 && fast.limbs[15]<0)
+  await snapshot("personal")
+  await key("AltLeft",true)
+  await frames(6,133.334)
+  const defended=await rendered()
+  assert.ok(defended.clash<.8 && defended.parry===1 && defended.hp===quiet.hp,
+    `Block after ${fast.counter}, clash ${defended.clash}, health ${defended.hp}`)
+  await key("AltLeft",false)
+  await frames(2,100)
+  await key("ControlLeft",true)
+  await frames(6,133.334)
+  const slow=await rendered()
+  assert.ok(slow.thrust>.5 && slow.thrust<1 && slow.state===1 && slow.reach===1 && slow.touch[3]>=0)
+  await snapshot("thrust")
+  await frames(4,133.334)
+  await key("ControlLeft",false)
+  await frames(19,133.334)
+  const victory=await rendered()
+  assert.ok(victory.pierced>=141 && victory.state===3 && victory.hp===quiet.hp)
+  assert.ok(victory.flankHits>=2,"The squad never reached the flanking shields")
+  console.log("Walked out after the collapse, saw",victory.guards,"guards, drew blades, deflected a quick cut, parried and broke the line alongside the squad")
   await offlineAudio(80400)
   await key("Enter",true)
   await key("Enter",false)
@@ -580,12 +746,17 @@ try {
   // stream and watch the same rounds continue down the abandoned route.
   const incoming=await rendered()
   assert.equal(incoming.tick,118)
-  assert.ok(!incoming.broken && incoming.spread<.55 && !incoming.pressure,JSON.stringify(incoming))
+  assert.ok(!incoming.broken && incoming.spread<.55 && incoming.alignment>.97 && !incoming.pressure,JSON.stringify(incoming))
   assert.ok(incoming.sweep===2 && incoming.hp===100 && incoming.heads.length>=14 &&
             incoming.heads.every(s=>Math.abs(s)===1) && incoming.splashes.length>=1,JSON.stringify(incoming))
   await key("KeyD",true)
   await key("ArrowDown",true)
-  await frames(12,1000/30)
+  // Sample the free flight as well as the landing. The last attitude
+  // of a loose rifle depends on which edge hits the crater first.
+  await frames(9,1000/30)
+  const tumble=await rendered()
+  assert.ok(tumble.broken && tumble.spread>2*incoming.spread && tumble.alignment<.5,JSON.stringify(tumble))
+  await frames(3,1000/30)
   await key("ArrowDown",false)
   const splash=await rendered()
   assert.equal(splash.tick,142)
@@ -598,8 +769,10 @@ try {
   await frames(9,1000/30)
   const shock=await rendered()
   assert.ok(shock.pressure>.7 && shock.hp===100 && shock.tilt<0,JSON.stringify(shock))
-  // The rifle tumbles back towards the torso as both fall into the trench.
-  assert.ok(shock.broken && shock.spread>incoming.spread+.25 && shock.spread<splash.spread)
+  // Distances close as the torso follows the rifle into the trench.
+  // Their relative rotation must keep changing after the first bounce.
+  assert.ok(shock.broken && shock.spread>2*incoming.spread && shock.spread<splash.spread &&
+            splash.alignment<.7 && Math.abs(shock.alignment-splash.alignment)>.16,JSON.stringify(shock))
   console.log("The tracer broke the suit apart and the nearby burst kicked the view without damage")
   await key("KeyD",false)
   await key("ArrowUp",true)
@@ -641,7 +814,36 @@ try {
   assert.equal((await rendered()).state,2)
   await snapshot("pause")
   assert.equal(await evaluate('document.querySelector("canvas").getContext("webgl2").getError()'),0)
+  // Start the blade drill from a fresh title screen with real input.
+  // Listen to the draw command and footfalls with a silent output
+  // device, even though no spire was loaded in the drill.
+  await command("Page.navigate",{url:"about:blank"})
+  await command("Page.navigate",{url})
+  await waitForCanvas(960)
+  await frames(2)
+  await offlineAudio(360000)
+  await key("KeyK",true);await key("KeyK",false)
+  await frames(2)
+  const drill=await rendered()
+  assert.ok(drill.state===1 && !drill.aboard && drill.guards===194 && !drill.bodies &&
+            drill.calm===1 && drill.squad===6 && drill.hp===100)
+  assert.ok(Math.abs(rangeToLeader(drill)-28)<.1 && !drill.contacts && drill.knife===1 && drill.drawn===6)
+  await snapshot("line")
+  await key("KeyW",true)
+  await frames(145,1000/30)
+  await key("KeyW",false)
+  await frames(283,1000/30)
+  const ready=await rendered()
+  assert.ok(ready.engagement>0 && !ready.approachTicks && ready.knife===1 && !ready.contacts && !ready.shot)
+  assert.deepEqual(ready.leader,drill.leader,"The guard advanced while the patrol waited at range")
+  await key("KeyM",true);await key("KeyM",false)
+  const marchMix=await audioLevels([[4000,18800],[48600,100800],[122400,164400],[259200,329000]])
+  for(const [command,warning,walk,rest] of marchMix){
+    assert.ok(walk>.0004 && command>walk && warning>walk && walk>rest,JSON.stringify(marchMix))
+  }
+  console.log("K started with blades drawn. Heard both radio cues and footsteps, then a quiet halt")
   await checkEmbeddedLook(clock)
+  await checkEmbeddedDrill(clock)
   assert.deepEqual(errors,[])
   console.log("Offline WebGL2 rendered with no WebGL or script errors")
 } finally {

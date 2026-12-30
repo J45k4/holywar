@@ -23,7 +23,10 @@ void main(){
             vec4 c=clipPoint(vec3(xz.x,groundAt(xz)+.016,xz.y));
             c.z-=.000016*c.w;
             gl_Position=c;
-            tint=vec4(.023,.026,.031,exp(-h*.33)*(overheadView?.46:.84));
+            // The shadow is blended after the ground. Attenuate it on
+            // the same side of the fog bank as the casting fragment.
+            float mask=1.-calm*smoothstep(1.8,5.7,length(body.xz-eye.xz));
+            tint=vec4(.023,.026,.031,mask*exp(-h*.33)*(overheadView?.46:.84));
             seed=vec2(-1.);
             return;
         }
@@ -59,7 +62,7 @@ void main(){
         vec4 c=clipPoint(vec3(xz.x,groundAt(xz)+.008,xz.y));
         c.z-=.000016*c.w;
         gl_Position=c;
-        tint=vec4(.023,.026,.031,fade*.82);
+        tint=vec4(.023,.026,.031,fade*.82*(1.-calm*smoothstep(1.8,5.7,distance(body.xyz,eye))));
         seed=vec2(-1.);
         return;
     }

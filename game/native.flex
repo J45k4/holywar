@@ -36,8 +36,11 @@ fn capture(argc,argv,record) {
         if wl_equal(path,"assault") {name="assault";count=810;w=1920;h=1080;}
         if wl_equal(path,"boarding") {name="boarding";count=660;w=1920;h=1080;}
         if wl_equal(path,"crossing") {name="crossing";count=crossingLead+18*60;w=1920;h=1080;}
+        if wl_equal(path,"blades") {name="blades";count=bladeTake;w=1920;h=1080;}
         if wl_equal(path,"mud") {name="mud";count=3*mudTake;}
     }
+    let blades=wl_equal(name,"blades");let portrait=wl_equal(name,"enfeil");
+    let drill=wl_equal(name,"drill") || portrait;
     let demo=wl_equal(name,"demo");
     let crossing=wl_equal(name,"crossing");
     // A still's tick is measured from the ramp. The full mission film
@@ -60,7 +63,9 @@ fn capture(argc,argv,record) {
     let flyby=wl_equal(name,"flyby");
     let dodge=wl_equal(name,"dodge");
     if record && !tracer && !nativeSound() {return 1;}
-    if demo {
+    if blades {if !startLineReplay() {return 6;}}
+    else if drill {if beginVanguard()!=LIVE {return 6;}hud= -1;}
+    else if demo {
         seedWreck(360746);
         if record {beginPlay();}else {resetGame(LIVE);}
     }
@@ -87,6 +92,7 @@ fn capture(argc,argv,record) {
     if wl_equal(name,"forward") {setInput(33);}
     let pixels=0;
     if record {pixels=alloc(w*h*3);}
+    let assaultShots= -1;
     let i=0;
     while i<count {
         if record && wreck && i==wreckTake {
@@ -97,7 +103,11 @@ fn capture(argc,argv,record) {
         }
         if drop || (demo && aboard) {
             dropTick();
-        }else if crossing {
+        }else if blades || drill {
+            if assaultShots<0 && blastTicks {assaultShots=fired;}
+            bladeDemoTick();
+        }
+        else if crossing {
             crossingTick();
         }else if boarding {
             demoTick();boardingView();
@@ -126,7 +136,7 @@ fn capture(argc,argv,record) {
                 let sound=soundBlock(400);
                 if visible && !recordBytes(3,sound,1600) {return 3;}
             }
-            if visible && (crossing || tracer || breakup || mud || distant || drop || assault || boarding || demo || i%2==1) {
+            if visible && (blades || crossing || tracer || breakup || mud || distant || drop || assault || boarding || demo || i%2==1) {
                 if !paint(w,h) || !render_read_rgb8(d,0,0,w,h,pixels,w*h*3) {return 4;}
                 if !recordBytes(1,pixels,w*h*3) {return 5;}
             }
@@ -138,7 +148,9 @@ fn capture(argc,argv,record) {
         if demo && (hp!=100 || rifleBlocks!=5 || lostShips<3 || !shardHits || airFaults || missileHits!=firedMissiles) {
             note("Incomplete battle replay\n");return 6;
         }
-        if crossing && (hp!=100 || state!=WON || !collapsed || airFaults ||
+        if blades && (state!=WON || fired!=assaultShots || personalBlocks || !flankBlocks || !cuts ||
+                      !counterBlocks || !breached) {note("The line held\n");return 6;}
+        if crossing && (hp!=100 || state!=LIVE || !collapsed || airFaults ||
                         age!=count-crossingPlant-plantDuration-fuseDuration) {
             note("Shield crossing failed\n");return 6;
         }
@@ -164,6 +176,8 @@ fn capture(argc,argv,record) {
         if breakup && (rifleBreaks || !down(trooper(0)) || debrisFaults || hp!=100) {note("Expected cannon hit\n");return 6;}
     }else{
         if wl_equal(name,"pause") {togglePause();}
+        if (drill || blades) && state==WON {hud=1;}
+        if portrait {enfeilPortrait();}
         if !paint(w,h) || !render_capture_png(d,path,w,h,0) {return 2;}
     }
     render_close(d);
@@ -175,7 +189,7 @@ fn main(argc,argv) {
         if wl_equal(flag,"--mute") {silent=1;return interactive();}
         if wl_equal(flag,"--capture") {return capture(argc,argv,0);}
         if wl_equal(flag,"--record") {return capture(argc,argv,1);}
-        note("Usage: ./run.sh [--mute | --record [drop|assault|boarding|crossing|tracer|burst|flyby|dodge|compare|breakup|wreck|distant|mud] | --capture path [drop|assault|boarding|clean|play|title|aim|forward|pause|demo|crossing|crater|tracer|burst|flyby|dodge|compare|breakup|wreck|wreck2|pit|distant|mud|mud2|crash [ticks [width height]]]]\n");
+        note("Usage: ./run.sh [--mute | --record [drop|assault|boarding|crossing|blades|tracer|burst|flyby|dodge|compare|breakup|wreck|distant|mud] | --capture path [drop|assault|boarding|clean|play|title|aim|forward|pause|demo|crossing|blades|drill|enfeil|crater|tracer|burst|flyby|dodge|compare|breakup|wreck|wreck2|pit|distant|mud|mud2|crash [ticks [width height]]]]\n");
         return 2;
     }
     return interactive();

@@ -72,6 +72,42 @@ fn resetPassengers(){
         i=i+1;
     }
 }
+// Blend from the actual previous deck or running pose during a change
+// of gait. Translate it by the same root travel to keep up with the ship.
+fn changeGait(a,dx,dy,dz,age){
+    let t=game_min(1000,118+age*102);
+    let j=0;
+    while j<kitParts {
+        let p=pieceAt(a,j);let prev=p+56;
+        game_vector(p,gaitMix(game_x(prev)-dx,game_x(p),t),
+                    gaitMix(game_y(prev)-dy,game_y(p),t),gaitMix(game_z(prev)-dz,game_z(p),t));
+        loosen(p+24,prev+24,t);j=j+1;
+    }
+}
+// The last few metres at the pad are a walk. Step through the turn
+// into overwatch instead of freezing mid-run and snapping both boots.
+fn coverPad(a,j,angle,turn,height){
+    let g=suitWalk(a);
+    let contact=strideFeet(g,a,angle,j,1000,-1,167,159);
+    let balance=load64(g+168);
+    let pace=game_min(1000,load64(g+160)*48);
+    let hip=poseScratch+128;let shoulder=hip+24;let neck=shoulder+24;
+    let h=poseScratch;let spine=h+32;let head=spine+32;let tmp=head+32;
+    axisQ(h,1,angle);
+    let pelvis=placePelvis(g,-1,balance/28,height+pace*load64(g+344)/41000,0);
+    offsetPose(hip,a,h,game_x(pelvis),game_y(pelvis),game_z(pelvis));
+    composeQ(spine,h,axisQ(tmp,0,-6820-pace*3));
+    composeQ(spine,spine,axisQ(tmp,1,turn/6-load64(g+184)*pace*5/1000));
+    attachPiece(a,0,hip,spine,0,980,0);attachPiece(a,13,hip,spine,0,980,0);
+    offsetPose(neck,hip,spine,0,549,-14);
+    composeQ(head,h,axisQ(tmp,1,turn/3));
+    attachPiece(a,1,neck,head,0,1529,-14);
+    offsetPose(shoulder,hip,spine,0,410,0);
+    carryRifle(a,shoulder,spine,8950-pace*26,pace*13,pace*5,42-pace/19,0,0);
+    rifleArms(a,shoulder,spine,416);
+    walkLeg(a,g,-1,hip,h);walkLeg(a,g,1,hip,h);
+    if contact {wetStep(a,g+128);}
+}
 // The rear pair hold the bay. The other three pairs turn into two lanes,
 // accelerate down the central track and split beyond the end of the ramp.
 fn marchPassenger(i,j,a,r,elapsed){
@@ -107,45 +143,36 @@ fn marchPassenger(i,j,a,r,elapsed){
     dx=dx-game_x(a);dz=dz-game_z(a);
     let strideLength=fixed3_root(dx*dx+dz*dz);
     let facing=load64(r+80);
-    if strideLength>2 {
-        let aim=fixed3_atan2_mdeg(dx,dz);
-        if elapsed==1 {facing=aim;}
-        facing=facing+game_clamp((aim-facing+540000)%360000-180000,-6000,6000);
-        store64(r+88,0);
+    let aim=fixed3_atan2_mdeg(game_x(a)-spireX,game_z(a)-spireZ);
+    if strideLength>2 {aim=fixed3_atan2_mdeg(dx,dz);}
+    if elapsed==1 {facing=aim;}
+    let turn=shortTurn(aim-facing);
+    if strideLength>2 || game_abs(turn)>1700 {
+        facing=facing+game_clamp(turn,-4650,4650);
+    }
+    if strideLength>39 || load64(r)==ON_DECK {
         let before=load64(a+24);
+        if elapsed==1 {before=j%2*180000+j*3720;}
         let phase=(before+strideLength*175)%360000;
         store64(a+24,phase);runningPose(a,facing,phase);
-        // The leg entering its stance phase plants a boot. Keep the
-        // splash at that contact even as the soldier takes the next step.
-        if before/180000!=phase/180000 && load64(r)==DEPLOYED {
-            let foot=pieceAt(a,4+3*(phase/180000));
-            let x=game_x(foot);let z=game_z(foot);
-            game_vector(a+80,x,terrainAt(x,z)+17,z);store64(a+104,tick);
-            if distance(listenerPoint(),a)<14000 {worldSound(4,a+80,114,887+(j*73+i*19)%215);}
-        }
+        store64(r+88,0);
+        if elapsed<9 {changeGait(a,dx,dy-game_y(a),dz,elapsed);}
     }else{
-        // Cover the advance from the pad, facing the moving spire.
-        let target=fixed3_atan2_mdeg(game_x(a)-spireX,game_z(a)-spireZ);
-        facing=facing+game_clamp((target-facing+540000)%360000-180000,-4400,4400);
-        let height=886+fixed3_sin(tick*391+j*46108)/135000;
-        // A planted stance is fully determined by position, heading and
-        // hip height. After one stationary tick both swept endpoints are
-        // identical. Resume the solve on even a 1 mm change in the mud.
-        let previous=load64(r+88);
-        if !dx && !dz && dy==game_y(a) && facing==load64(r+80) && game_abs(previous)==height {
+        let height=913+fixed3_sin(tick*391+j*46108)/135000;
+        let previous=load64(r+88);let g=suitWalk(a);
+        // Keep the solver awake through the final transfer of weight.
+        if !dx && !dz && dy==game_y(a) && facing==load64(r+80) && game_abs(previous)==height &&
+           !load64(g+40) && !load64(g+160) && tick-load64(g+152)>12 {
             if previous>0 {syncPoseHistory(a);store64(r+88,-height);}
             return 0;
         }
-        store64(r+88,height);
-        let heading=poseScratch;let hip=heading+128;let q=heading+32;
-        axisQ(heading,1,facing);offsetPose(hip,a,heading,0,height,0);
-        braceLeg(a,-1,hip,heading,height,164);
-        braceLeg(a,1,hip,heading,height,164);
-        composeQ(q,heading,axisQ(heading+64,0,-5800));
-        attachPiece(a,0,hip,q,0,980,0);attachPiece(a,13,hip,q,0,980,0);
-        attachPiece(a,1,hip,heading,0,980,0);
-        let k=8;
-        while k<13 {attachPiece(a,k,hip,heading,0,980,0);k=k+1;}
+        let settle=game_abs(previous);
+        if settle<9 {store64(r+88,settle+1);}else {store64(r+88,height);}
+        coverPad(a,j,facing,game_clamp(turn,-41000,41000),height);
+        if settle<9 {changeGait(a,dx,dy-game_y(a),dz,settle+1);}
+    }
+    if load64(a+104)==tick && load64(r)==DEPLOYED && distance(listenerPoint(),a)<14000 {
+        worldSound(4,a+80,114,887+(j*73+i*19)%215);
     }
     store64(r+80,(facing+360000)%360000);
 }
@@ -179,7 +206,7 @@ fn stepPassengers(){
                 else if status==THROWN {stepThrown(i,j,a,r);}
                 else if status==DEPLOYED || (elapsed>0 && j<6) {
                     if elapsed==1 && cabinLosses {wakeDeck(i);}
-                    marchPassenger(i,j,a,r,elapsed);
+                    if !marchEscort(unitCount+i*crewCount+j,a) {marchPassenger(i,j,a,r,elapsed);}
                 }else{
                     offsetPose(a,s,s+24,-seatX(j),180,seatZ(j));
                     braceAt(a,j,clock,hit,0,-hit/24,signal,s);

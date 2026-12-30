@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infantry · Wizards &amp; Sand</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#ffffff26;--muted:#a8b7c3;--sand:#f5c69c}
+body{margin:0;color:#edf0f3;background:#141a21;font:15px/1.45 system-ui,sans-serif}
+main{min-height:100vh;height:100dvh;display:grid;grid-template-columns:clamp(242px,27%,374px) 1fr}
+aside{display:flex;flex-direction:column;gap:26px;padding:clamp(24px,4vw,60px) clamp(20px,3vw,48px);overflow:auto;border-right:1px solid var(--line)}
+header,section{display:grid;gap:10px}
+h1,h2,p{margin:0}
+h1{font:400 clamp(36px,4.4vw,64px)/1.1 Georgia,serif;letter-spacing:-.04em}
+h2,.folio{font:600 11px/1.25 system-ui,sans-serif;letter-spacing:.145em;text-transform:uppercase}
+.folio{color:var(--sand)}
+h2,p,small{color:var(--muted)}
+section div{display:grid}
+button{color:inherit;background:transparent;font:inherit;border:0;cursor:pointer;touch-action:manipulation}
+section button{padding:10px 0;border-bottom:1px solid var(--line);display:flex;align-items:center;text-align:left;gap:10px}
+section button::before{content:"";width:6px;height:6px;border:1px solid #91a1ab;transform:rotate(45deg);flex:none}
+section button[aria-pressed=true]::before{background:var(--sand);border-color:var(--sand)}
+section button[aria-pressed=true],button:hover{color:var(--sand)}
+button:focus-visible,canvas:focus-visible{outline:2px solid var(--sand);outline-offset:-2px}
+aside p{margin-top:auto;font-size:13px;max-width:29ch}
+article{position:relative;min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;
+background:radial-gradient(ellipse at 54% 37%,#475460 0%,#29353f 46%,#141c25 87%)}
+#bar,footer{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:18px 24px}
+#bar{position:absolute;inset:0 0 auto;z-index:1;pointer-events:none}
+#name{font:normal clamp(18px,2.1vw,30px) Georgia,serif}
+#count{font-variant-numeric:tabular-nums;color:#c0cbd2;font-size:13px}
+#model{grid-row:2;min-height:0;position:relative}
+canvas{display:block;width:100%;height:100%;position:absolute;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+#shade{position:absolute;left:29%;bottom:6%;width:42%;height:6%;border-radius:50%;
+background:radial-gradient(ellipse,#06090d8c,transparent 71%);pointer-events:none}
+#part{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);width:max-content;max-width:95%;
+padding:6px 12px;text-align:center;pointer-events:none;color:var(--sand);background:#101820e6;border-radius:4px;font-size:14px}
+#part:empty{display:none}
+footer{grid-row:3;justify-content:center;flex-wrap:wrap;border-top:1px solid var(--line);background:#10182055;padding:11px 8px;gap:3px}
+footer button{padding:8px 13px;border-radius:4px;font-size:14px;font-weight:500;min-width:41px}
+footer button:hover{background:#ffffff0b}
+footer button[aria-pressed=true]{color:var(--sand);background:#f5c69c1a}
+footer span{padding:0 4px;color:#b1bfcb;font:13px ui-monospace,monospace}
+#loading{position:absolute;top:43%;inset-inline:5%;text-align:center;pointer-events:none}
+@media (max-width:760px),(max-height:535px){
+ main{grid-template-columns:1fr;grid-template-rows:auto minmax(345px,1fr);height:100dvh}
+ aside{padding:12px 16px;gap:11px;border:0;border-bottom:1px solid var(--line)}
+ header,aside p{display:none}
+ section{gap:4px}
+ section div{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+ section button{padding:6px 0;gap:6px;font-size:13px}
+ section button::before{width:5px;height:5px}
+ #bar{padding:10px 12px}#count,#part{font-size:12px}
+ footer{gap:0;padding:5px 0}footer button{padding:9px 7px;font-size:13px;min-width:34px}
+}
+@media (max-height:535px) and (min-width:660px){
+ main{grid-template-columns:210px 1fr;grid-template-rows:minmax(320px,1fr)}
+ aside{padding:20px;gap:18px}section div{display:grid;grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<main>
+<aside>
+  <header><span class="folio">Wizards &amp; Sand</span><h1>Infantry</h1></header>
+  <section><h2>Battle of Enfeil</h2><div id="field"></div></section>
+  <section><h2>Desert study · CAD only</h2><div id="desert"></div></section>
+  <p>Drag to rotate. Shift-drag to pan. Scroll or pinch to zoom. Select a part to see its PuppyCAD name.</p>
+</aside>
+<article>
+  <div id="bar"><span id="name"></span><span id="count"></span></div>
+  <div id="model">
+    <div id="shade"></div>
+    <canvas tabindex="0" aria-label="CAD figure. Arrow keys rotate. Plus and minus zoom. Home resets the view."></canvas>
+    <div id="part" role="status"></div><div id="loading">Opening the assemblies…</div>
+  </div>
+  <footer>
+    <button data-view="full">Full</button><button data-view="head">Head</button>
+    <button data-view="plate">Chest</button><button data-view="back">Back</button>
+    <button id="minus" aria-label="Zoom out">−</button><span id="level"></span><button id="plus" aria-label="Zoom in">+</button>
+  </footer>
+</article>
+</main>
+<script type="text/plain" id="vert">#version 300 es
+layout(location=0) in vec3 point;
+layout(location=1) in vec3 normal;
+layout(location=2) in vec4 paint;
+layout(location=3) in float tag;
+uniform int kit;
+uniform vec2 angles, scale, shift;
+uniform float height;
+out vec3 n, dye;
+flat out int surface, part;
+void main(){
+    if ((int(paint.a)&kit)==0) {gl_Position=vec4(3.,3.,3.,1.);return;}
+    vec2 c=cos(angles),s=sin(angles);
+    mat3 r=mat3(1.,0.,0.,0.,c.y,s.y,0.,-s.y,c.y)*mat3(c.x,0.,-s.x,0.,1.,0.,s.x,0.,c.x);
+    vec3 q=r*(point-vec3(0.,height,0.));
+    gl_Position=vec4(q.xy*scale+shift,-q.z*.38,1.);
+    n=r*normal;
+    dye=paint.rgb/255.;
+    surface=int(tag)&31;
+    part=int(tag)>>5;
+}
+</script>
+<script type="text/plain" id="frag">#version 300 es
+precision highp float;
+precision highp int;
+in vec3 n,dye;
+flat in int surface,part;
+out vec4 color;
+uniform int picking,selected;
+void main(){
+    if(picking!=0){color=vec4(float(part&255),float(part>>8),0.,255.)/255.;return;}
+    vec3 N=normalize(n),V=vec3(0.,0.,1.);
+    vec3 key=normalize(vec3(-.75,.9,.72)),rim=normalize(vec3(.96,.41,-.49));
+    bool hard=surface==13||surface==14||surface==1||surface==19;
+    float gloss=surface==20?1.:hard?.81:.23;
+    vec3 reflection=reflect(-V,N);
+    float shine=pow(max(0.,dot(N,normalize(key+V))),mix(11.,98.,gloss));
+    float edge=pow(1.-clamp(N.z,0.,1.),3.);
+    vec3 base=dye*dye*(.28+vec3(1.11,1.02,.91)*max(0.,dot(N,key))+.18*N.y);
+    base+=dye*vec3(.31,.38,.48)*max(0.,dot(N,rim));
+    base+=gloss*(.30*shine+.051*max(0.,reflection.y)+.18*edge*vec3(.67,.81,1.));
+    base+=vec3(.2,.3,.49)*pow(max(0.,dot(reflection,rim)),15.)*gloss;
+    if(surface==12)base=dye*dye;
+    if(selected==part)base=mix(base,vec3(.94,.38,.10),.54+.34*edge);
+    color=vec4(sqrt(max(base,vec3(0.))),1.);
+}
+</script>
+<script>
+"use strict"
+const table=/*MODEL*/
+const byId=id=>document.getElementById(id)
+async function openModel(){
+  const canvas=document.querySelector("canvas")
+  const gl=canvas.getContext("webgl2",{alpha:true,antialias:true})
+  if(!gl)throw Error("Enable WebGL 2 to inspect these assemblies.")
+  const program=gl.createProgram()
+  for(const [kind,id] of [[gl.VERTEX_SHADER,"vert"],[gl.FRAGMENT_SHADER,"frag"]]){
+    const shader=gl.createShader(kind)
+    gl.shaderSource(shader,byId(id).textContent)
+    gl.compileShader(shader)
+    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader))
+    gl.attachShader(program,shader)
+  }
+  gl.linkProgram(program)
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+  gl.useProgram(program)
+  const raw=Uint8Array.from(atob(table.mesh),c=>c.charCodeAt(0))
+  const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream("gzip"))
+  const buf=await new Response(stream).arrayBuffer()
+  const [,vertices,indices,stride]=new Uint32Array(buf,0,4)
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
+  gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(buf,256,vertices*stride),gl.STATIC_DRAW)
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(buf,256+stride*vertices),gl.STATIC_DRAW)
+  for(const [i,n,type,offset] of [[0,3,gl.FLOAT,0],[1,3,gl.FLOAT,12],[2,4,gl.UNSIGNED_BYTE,24],[3,1,gl.FLOAT,28]]){
+    gl.enableVertexAttribArray(i)
+    gl.vertexAttribPointer(i,n,type,false,stride,offset)
+  }
+  gl.enable(gl.DEPTH_TEST)
+  gl.enable(gl.CULL_FACE)
+  gl.disable(gl.DITHER)
+  const u={}
+  for(const name of ["shift","height","scale","angles","kit","picking","selected"])
+    u[name]=gl.getUniformLocation(program,name)
+  let active=0,selected=0,x=0,y=0,yaw,pitch,height,zoom,preset
+  const views={full:[-.37,.07,.9,1],head:[-.27,.045,1.595,4.1],plate:[-.19,.06,1.325,1.98],back:[2.78,.10,1.325,1.98]}
+  const buttons=[]
+  for(const [i,[name,count,id]] of table.kits.entries()){
+    const btn=document.createElement("button")
+    btn.textContent=name
+    byId([1,3,4].includes(id)?"desert":"field").append(btn)
+    btn.onclick=()=>{
+      active=i
+      selected=0
+      byId("name").textContent=name
+      byId("count").textContent=count+" solids"
+      buttons.forEach((b,j)=>b.setAttribute("aria-pressed",j===i))
+      draw()
+    }
+    buttons.push(btn)
+  }
+  function draw(pick=false){
+    const ratio=canvas.width/canvas.height
+    const scale=Math.min(.91,1.8*ratio)*zoom
+    gl.viewport(0,0,canvas.width,canvas.height)
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+    gl.uniform2f(u.angles,yaw,pitch)
+    gl.uniform2f(u.scale,scale/ratio,scale)
+    gl.uniform2f(u.shift,x,y)
+    gl.uniform1f(u.height,height)
+    gl.uniform1i(u.kit,1<<active)
+    gl.uniform1i(u.selected,selected)
+    gl.uniform1i(u.picking,+pick)
+    gl.drawElements(gl.TRIANGLES,indices,gl.UNSIGNED_INT,0)
+    if(pick)return
+    byId("shade").hidden=preset!=="full"||y!==0||Math.abs(pitch)>.23
+    byId("part").textContent=table.names[selected]||""
+    byId("level").textContent=Math.round(100*zoom)+"%"
+    for(const b of document.querySelectorAll("[data-view]"))
+      b.setAttribute("aria-pressed",b.dataset.view===preset)
+  }
+  function frame(view){
+    preset=view
+    x=y=0
+    ;[yaw,pitch,height,zoom]=views[view]
+    draw()
+  }
+  for(const b of document.querySelectorAll("[data-view]"))b.onclick=()=>frame(b.dataset.view)
+  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(n,hi))
+  function scaleBy(f,s=0,t=0){
+    const old=zoom
+    zoom=clamp(zoom*f,.65,12)
+    x=s+(x-s)*zoom/old
+    y=t+(y-t)*zoom/old
+    preset=""
+    draw()
+  }
+  byId("minus").onclick=()=>scaleBy(.8)
+  byId("plus").onclick=()=>scaleBy(1.25)
+  function local(e){
+    const rect=canvas.getBoundingClientRect()
+    return [(e.clientX-rect.left)/rect.width,1-(e.clientY-rect.top)/rect.height]
+  }
+  canvas.onwheel=e=>{
+    e.preventDefault()
+    const [s,t]=local(e)
+    scaleBy(Math.exp(clamp(-e.deltaY*.0018,-.4,.4)),2*s-1,2*t-1)
+  }
+  canvas.onkeydown=e=>{
+    switch(e.key){
+      case "Home":frame("full");break
+      case "ArrowLeft":yaw-=.14;break
+      case "ArrowRight":yaw+=.14;break
+      case "ArrowUp":pitch-=.12;break
+      case "ArrowDown":pitch+=.12;break
+      case "-":scaleBy(.8);break
+      case "+":case "=":scaleBy(1.25);break
+      case "Escape":selected=0;break
+      default:return
+    }
+    e.preventDefault()
+    draw()
+  }
+  const points=new Map()
+  let dragged=false
+  function span(){
+    const [a,b]=points.values()
+    return Math.hypot(a.x-b.x,a.y-b.y)
+  }
+  canvas.onpointerdown=e=>{
+    canvas.setPointerCapture(e.pointerId)
+    points.set(e.pointerId,e)
+    dragged=points.size>1
+  }
+  canvas.oncontextmenu=e=>e.preventDefault()
+  canvas.onpointermove=e=>{
+    const last=points.get(e.pointerId)
+    if(!last)return
+    const dx=e.x-last.x,dy=e.y-last.y
+    if(!dragged&&Math.abs(dx)+Math.abs(dy)<4)return
+    dragged=true
+    const previous=points.size===2?span():0
+    points.set(e.pointerId,e)
+    if(previous>0){
+      const [a,b]=[...points.values()].map(local)
+      x+=dx/canvas.clientWidth
+      y-=dy/canvas.clientHeight
+      scaleBy(span()/previous,a[0]+b[0]-1,a[1]+b[1]-1)
+    }else if(e.shiftKey||e.buttons===2){
+      x+=2*dx/canvas.clientWidth
+      y-=2*dy/canvas.clientHeight
+      preset=""
+      draw()
+    }else{
+      yaw+=dx*.009
+      pitch=clamp(pitch+dy*.007,-1.56,1.56)
+      draw()
+    }
+  }
+  canvas.onlostpointercapture=e=>points.delete(e.pointerId)
+  canvas.onpointerup=e=>{
+    points.delete(e.pointerId)
+    if(dragged||e.button!==0)return
+    // Pick from exactly the same geometry, including the depth test.
+    const [s,t]=local(e)
+    if(s<0||s>=1||t<0||t>=1)return
+    const rgba=new Uint8Array(4)
+    draw(true)
+    gl.readPixels(Math.floor(s*canvas.width),Math.floor(t*canvas.height),1,1,gl.RGBA,gl.UNSIGNED_BYTE,rgba)
+    const id=rgba[0]+256*rgba[1]
+    selected=rgba[3]===255&&id!==selected&&id<table.names.length?id:0
+    draw()
+  }
+  function resize(){
+    const dpr=Math.min(devicePixelRatio,2.5)
+    canvas.width=Math.max(1,Math.round(canvas.clientWidth*dpr))
+    canvas.height=Math.max(1,Math.round(canvas.clientHeight*dpr))
+    draw()
+  }
+  byId("loading").hidden=true
+  frame("full")
+  buttons[0].click()
+  new ResizeObserver(resize).observe(canvas)
+  resize()
+}
+openModel().catch(e=>{byId("loading").textContent=e.message;console.error(e)})
+</script>
+</body>
+</html>

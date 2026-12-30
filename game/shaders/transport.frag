@@ -6,6 +6,7 @@ in vec3 worldPos;
 in vec3 surfaceNormal;
 in vec3 pigment;
 flat in int kind;
+flat in int kit;
 flat in int group;
 flat in int bay;
 flat in int carrier;
@@ -64,7 +65,8 @@ vec3 fieldLight(vec3 n,vec3 v,float d,bool suit,bool wreck){
     c+=vec3(.133,.161,.189)*sat(r.y+.1)*(.51+.4*grain.b);
     c+=vec3(.148,.178,.211)*edge;
     if(suit){
-        c*=mix(.82,1.,hash(float(carrier*8+bay)));
+        if(kind>=12)c=fieldSuit(kind,pigment,localPos,kit,n,v,d);
+        c*=mix(.89,1.,hash(float(carrier*8+bay)));
         if(kind==10)c=vec3(.018,.035,.048)+vec3(.31,.44,.55)*(edge+.38*sat(r.y));
         if(kind==12)c=pigment;
         if(kind==6 && bay==0)c+=vec3(.31,.136,.01);
@@ -76,6 +78,7 @@ vec3 fieldLight(vec3 n,vec3 v,float d,bool suit,bool wreck){
         if(kind==4 || kind==5)c*=.28;
     }
     if(blasting)c+=vec3(1.,.608,.29)*exp(-blastTime*4.5)*(1.-sat(n.y));
+    if(calm>0.)return mist(worldPos,d,c);
     return mix(c,fogTint,mistAmount(worldPos,d)*.78);
 }
 void main(){
@@ -134,12 +137,17 @@ void main(){
     vec4 ripple=texture(mud,uv*vec2(.61,.47));
     vec4 stain=texture(storm,uv*vec2(.38,1.47));
     vec4 grain=texture(storm,uv*vec2(2.83,6.32));
+    float iris=0.;
     vec3 base=pigment;
+    if(suit && kind>=13)base=uniformDye(kind,pigment,q,kit,d,iris);
     float wear=smoothstep(.57,.78,ripple.a)*smoothstep(.41,.69,stain.r);
     float rough=.05;
     float gloss=58.;
     float polish=.68;
-    if(kind==2 || kind==3){
+    if(kind==16 || kind==18){
+        gloss=41.;polish=.091;rough=.035;wear=0.;
+    }
+    if(kind==2 || kind==3 || kind==15 || kind==17){
         rough=.147;
         gloss=18.;
         polish=.164;
@@ -164,7 +172,7 @@ void main(){
         n=normalize(n+vec3(.0,bump*.16,bump*.14));
         gloss=45.;polish=.54;rough=.127;
     }
-    if(kind==10){gloss=118.;polish=1.77;rough=.012;}
+    if(kind==10 || kind==20){gloss=118.;polish=1.77;rough=.012;}
     if(suit){
         base*=vec3(.96,1.,1.02)*(.90+.20*hash(float(bay)*1.9));
         if(kind==6 && bay==4)base=vec3(.915,.54,.145);
@@ -200,10 +208,11 @@ void main(){
     c+=rimLight*(.054*ice+signal*.112);
     if(suit){
         // Catch a long thin practical light in the curved face shield.
-        if(kind==10){
+        if(kind==10 || kind==20){
             float scan=exp(-abs(q.y+.021+.016*q.x)*390.);
             c+=ice*(scan*.37+.098)+signal*(.16+.38*rim);
         }
+        if(kind==16 || kind==18)c+=base*.28*power+vec3(.011,.109,.412)*iris;
         c*=.58+.42*smoothstep(.18,.912,p.y);
         c+=lamp(vec3(side*1.3,.29,wall.z)-p,n,v,base,ice*.49,gloss,polish);
     }else{

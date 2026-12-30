@@ -73,5 +73,6 @@ void main(){
     float fade=exp(-depth*(.64+.58*vapor))*(1.-smoothstep(66.,144.,worldPos.y));
     if(kind>=3)fade=sqrt(fade);
     vec3 fog=fogTint-vec3(.14,.13,.11)*smoothstep(5.,64.,worldPos.y)+(vapor-.5)*.122;
+    if(calm>0.)c=mix(c,roadMist(worldPos,d,c),calm);
     color=vec4(mix(fog,c,fade),1.);
 }

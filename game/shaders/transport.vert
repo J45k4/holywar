@@ -11,6 +11,7 @@ out vec3 worldPos;
 out vec3 surfaceNormal;
 out vec3 pigment;
 flat out int kind;
+flat out int kit;
 flat out int group;
 flat out int bay;
 flat out int carrier;
@@ -18,8 +19,14 @@ vec4 rider(int idx){
     if(idx<896)return front[idx];
     return rear[idx-896];
 }
+// Ship 07 is also drawn in cabin coordinates before the player exits.
+// Keep each passenger's face and helmet tied to the same seat in both views.
+int passengerKit(int ship,int seat){
+    return fieldKit(ship==6?seat:seat+3*(ship+2));
+}
 void main(){
     vec3 p=position,n=normal;
+    kit=0;
     bay=gl_InstanceID;
     kind=int(paint.w*255.+.5);
     group=int(joint+.5);
@@ -35,6 +42,10 @@ void main(){
         if(part==1){
             int id=int(hulls[farView?719-bay:664+bay].x);
             carrier=id/8;bay=id%8;
+            kit=passengerKit(carrier,bay);
+            if(!wearKit(kit,kind,p,group)){
+                gl_Position=vec4(0.,0.,2.,1.);return;
+            }
             int k=2*(id*14+group);
             vec4 q=rider(k+1);
             p=jointTurn(q,p)+rider(k).xyz;
@@ -52,6 +63,10 @@ void main(){
         }
     }else if(part==1){
         bay=(bay+4)%8;
+        kit=passengerKit(6,bay);
+        if(!wearKit(kit,kind,p,group)){
+            gl_Position=vec4(0.,0.,2.,1.);return;
+        }
         int slot=732+2*(bay*14+group);
         vec4 q=u[slot+1];
         p=jointTurn(q,p)+u[slot].xyz;

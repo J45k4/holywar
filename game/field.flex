@@ -207,7 +207,7 @@ fn advanceRicochet(b){
     if hit || stop {store64(b+72,-1);}else {store64(b+72,elapsed+1);}
 }
 fn stepDeflections(){
-    if !rifleBlocks {return 0;}
+    if !rifleBlocks && !personalBlocks {return 0;}
     let j=0;while j<ricochetSlots {advanceRicochet(ricochet(j));j=j+1;}
 }
 

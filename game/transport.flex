@@ -139,6 +139,11 @@ fn braceAt(a,i,when,impact,shift,bump,ready,deck){
     let turn=side*(61200+seed*57);
     if !row {turn=side*(44500+seed*20);}
     turn=turn-side*ready*32;
+    if i<6 {
+        // The departing pairs look and turn into the aisle as the
+        // ramp unlocks. The last two stay braced against the hull.
+        turn=gaitMix(turn,side*6400,easeFlight(ready-544,434));
+    }
     axisQ(heading,1,turn+180000*(deck!=0));
     if deck {composeQ(heading,deck+24,heading);}
     let height=943+seed/68+breath/250000-brace*54/1000-ready/50;
@@ -156,8 +161,9 @@ fn braceAt(a,i,when,impact,shift,bump,ready,deck){
     composeQ(swing,swing,axisQ(tmp,0,-1700+breath/392-brace*9));
     attachPiece(a,1,neck,swing,0,1529,-14);
     offsetPose(shoulder,hip,spine,0,410,0);
-    composeQ(swing,spine,axisQ(tmp,0,-2700+seed*6+breath/615+ready*13-brace*3));
-    let j=8;while j<=12 {attachPiece(a,j,shoulder,swing,0,1390,0);j=j+1;}
+    carryRifle(a,shoulder,spine,-2700+seed*6+breath/615+ready*13-brace*3,
+               13800-ready*10+lean/7,3620+bump*5,-27+ready/22,brace/48,0);
+    rifleArms(a,shoulder,spine,321+brace/6);
 }
 fn braceCrew(){
     let i=0;

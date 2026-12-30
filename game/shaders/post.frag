@@ -186,7 +186,7 @@ void main(){
         }
         color=vec4(col,1.);return;
     }
-    if(u[5].y==1. && planting==0. && u[6].w>=0.){
+    if(u[5].y==1. && planting==0. && u[6].w>=0. && !overheadView && !blasting){
         vec2 dotPos=screen*viewport*.5/max(.93,viewport.y/940.);
         vec2 a=abs(dotPos);
         float dist=length(a);

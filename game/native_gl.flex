@@ -10,6 +10,15 @@ global airUniforms=0;
 global damageUniforms=0;
 global riderA=0;
 global riderB=0;
+global lineBuffer=0;
+global boneBuffer=0;
+global swords=0;
+global swordModel=0;
+global wardenMesh=0;
+global rankMesh=0;
+global knifeMesh=0;
+global gloveMesh=0;
+global glances=0;
 global airframe=0;
 global airModel=0;
 global airFX=0;
@@ -88,6 +97,8 @@ fn nativeSound() {
     if !machine || !initMachine(machine,fileSize) {return failWith("Invalid spire.wav");}
     let comms=asset("assets/helmet.wav");
     if !comms || !initHelmet(comms,fileSize) {return failWith("Invalid helmet.wav");}
+    let blades=asset("assets/blades.wav");
+    if !blades || !initBlades(blades,fileSize) {return failWith("Invalid blades.wav");}
     let ship=asset("assets/transport.wav");
     if !ship || !initTransport(ship,fileSize) {return failWith("Invalid transport.wav");}
     return 1;
@@ -119,8 +130,12 @@ fn pipe(vs,fs) {
     if (slot&4294967295)!=4294967295 {render_gl(device,"glUniformBlockBinding",p,slot,4,0,0,0);}
     slot=render_gl(device,"glGetUniformBlockIndex",p,"RidersB",0,0,0,0);
     if (slot&4294967295)!=4294967295 {render_gl(device,"glUniformBlockBinding",p,slot,5,0,0,0);}
+    slot=render_gl(device,"glGetUniformBlockIndex",p,"Line",0,0,0,0);
+    if (slot&4294967295)!=4294967295 {render_gl(device,"glUniformBlockBinding",p,slot,6,0,0,0);}
+    slot=render_gl(device,"glGetUniformBlockIndex",p,"Bones",0,0,0,0);
+    if (slot&4294967295)!=4294967295 {render_gl(device,"glUniformBlockBinding",p,slot,7,0,0,0);}
     uniformUnit(p,"storm",0);uniformUnit(p,"mud",1);uniformUnit(p,"passColor",2);uniformUnit(p,"font",3);
-    uniformUnit(p,"heights",4);uniformUnit(p,"tremors",5);
+    uniformUnit(p,"heights",4);uniformUnit(p,"tremors",5);uniformUnit(p,"portraits",6);
     return p;
 }
 fn joinPath(name) {
@@ -258,6 +273,10 @@ fn initGL(d) {
     flame=pipe("screen.vert","blast.frag");
     if !flame {return 0;}
     meshes=pipe("mesh.vert","mesh.frag");
+    swords=pipe("guard.vert","guard.frag");
+    glances=pipe("glance.vert","glance.frag");
+    if !swords || !glances {return 0;}
+    swordModel=render_gl(d,"glGetUniformLocation",swords,"model",0,0,0,0);
     interior=pipe("transport.vert","transport.frag");
     dust=pipe("cabin_fx.vert","fire.frag");
     airframe=pipe("airframe.vert","airframe.frag");
@@ -285,6 +304,7 @@ fn initGL(d) {
     if !clouds || !meshes || !curtain || !effects || !rainSheets || !clods || !chunks || !spray || !grading {return 0;}
     modelUniform=render_gl(d,"glGetUniformLocation",meshes,"model",0,0,0,0);
     if !loadTexture("assets/storm.rgba",512,512,4,0,1) || !loadTexture("assets/mud.rgba",1024,1024,4,1,1) {return 0;}
+    if !loadTexture("assets/fremen.rgba",1254,1254,4,6,0) {return 0;}
     spireVao=loadModel("assets/spire.mesh",1);if !spireVao {return 0;}
     rifleVao=loadModel("assets/rifle.mesh",0);if !rifleVao {return 0;}
     squadVao=loadModel("assets/squad.mesh",0);if !squadVao {return 0;}
@@ -299,7 +319,10 @@ fn initGL(d) {
     chargeVao=loadModel("assets/charge.mesh",0);if !chargeVao {return 0;}
     screenVao=render_array(d);globalsBuffer=render_buffer(d);mudUniforms=render_buffer(d);
     airUniforms=render_buffer(d);damageUniforms=render_buffer(d);
-    riderA=render_buffer(d);riderB=render_buffer(d);
+    riderA=render_buffer(d);riderB=render_buffer(d);lineBuffer=render_buffer(d);boneBuffer=render_buffer(d);
+    wardenMesh=loadModel("assets/warden.mesh",0);rankMesh=loadModel("assets/rank.mesh",0);
+    knifeMesh=loadModel("assets/knife.mesh",0);gloveMesh=loadModel("assets/gauntlet.mesh",0);
+    if !wardenMesh || !rankMesh || !knifeMesh || !gloveMesh {return 0;}
     render_gl(d,"glDepthFunc",0x0203,0,0,0,0,0);
     return startEngine() && initLandscape(d);
 }
@@ -322,6 +345,12 @@ fn paint(w,h) {
     render_gl(d,"glBindBufferBase",0x8a11,4,riderA,0,0,0);
     render_upload(d,riderB,0x8a11,riderBytes(1),riderPacket(1),0x88e0);
     render_gl(d,"glBindBufferBase",0x8a11,5,riderB,0,0,0);
+    render_upload(d,lineBuffer,0x8a11,lineBytes(),linePacket(),0x88e0);
+    render_gl(d,"glBindBufferBase",0x8a11,6,lineBuffer,0,0,0);
+    if frontCount() || rearCount() || handBlade() {
+        render_upload(d,boneBuffer,0x8a11,boneBytes(),bonePacket(),0x88e0);
+        render_gl(d,"glBindBufferBase",0x8a11,7,boneBuffer,0,0,0);
+    }
     render_begin(d,targetBuffer,w,h);
     render_gl(d,"glEnable",0x0b71,0,0,0,0,0);
     if exteriorVisible() {
@@ -329,8 +358,8 @@ fn paint(w,h) {
         drawLandscape(d);
         pass(clods,18*(152*152));
         pass(chunks,clodVertices());
-        drawModel(spireVao,0,1);
-        if collapsed {drawWreck();}
+        if !inDrill() {drawModel(spireVao,0,1);}
+        if collapsed && wreckCount {drawWreck();}
         drawModel(squadVao,1,12);
         if airActive {
             render_gl(d,"glEnable",0x0b44,0,0,0,0,0);
@@ -340,6 +369,9 @@ fn paint(w,h) {
             drawTeams(1,smallBay,smallWall,smallCrew);
             render_gl(d,"glDisable",0x0b44,0,0,0,0,0);
         }
+        if frontCount() {drawInstances(wardenMesh,0,frontCount(),swords,swordModel);}
+        if rearCount() {drawInstances(rankMesh,1,rearCount(),swords,swordModel);}
+        if knifeFiles() {drawInstances(knifeMesh,2,knifeFiles(),swords,swordModel);}
         if showCharge() {drawModel(chargeVao,3,1);}
         render_gl(d,"glEnable",0x0be2,0,0,0,0,0);
         render_gl(d,"glDepthMask",0,0,0,0,0,0);
@@ -356,6 +388,7 @@ fn paint(w,h) {
         pass(curtain,fieldVertices());
         render_gl(d,"glBlendFunc",1,1,0,0,0,0);
         pass(effects,6*lightQuads());
+        if glanceQuads() {pass(glances,6*glanceQuads());}
         pass(rainSheets,6*(86500));
         render_gl(d,"glDisable",0x0be2,0,0,0,0,0);
         render_gl(d,"glDepthMask",1,0,0,0,0,0);
@@ -369,7 +402,13 @@ fn paint(w,h) {
         render_gl(d,"glDisable",0x0be2,0,0,0,0,0);
         render_gl(d,"glDepthMask",1,0,0,0,0,0);
     }
-    if showWeapon() {render_gl(d,"glClear",0x0100,0,0,0,0,0);drawModel(rifleVao,2,1);}
+    if showWeapon() {
+        render_gl(d,"glClear",0x0100,0,0,0,0,0);
+        if handBlade() {
+            drawInstances(knifeMesh,3,1,swords,swordModel);
+            drawInstances(gloveMesh,3,1,swords,swordModel);
+        }else {drawModel(rifleVao,2,1);}
+    }
     render_gl(d,"glDisable",0x0b71,0,0,0,0,0);
     render_begin(d,0,w,h);
     bindImage(2,render_target_texture(targetBuffer));

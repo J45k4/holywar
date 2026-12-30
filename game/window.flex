@@ -60,6 +60,10 @@ fn deploy() {
     beginPlay();grabMouse(1);
     if outputDevice {gui__call("SDL_ClearQueuedAudio",outputDevice,0,0,0,0,0);}
 }
+fn startDrill(){
+    beginVanguard();grabMouse(1);
+    if outputDevice {gui__call("SDL_ClearQueuedAudio",outputDevice,0,0,0,0,0);}
+}
 fn handleEvents(event) {
     while gui_poll(event) {
         let kind=gui_event_kind(event);
@@ -72,6 +76,7 @@ fn handleEvents(event) {
                 togglePause();grabMouse(0);
             }else if code==40 && state!=LIVE {deploy();}
             else if code==40 && aboard {leaveTransport();}
+            else if code==14 && state!=LIVE && state!=PAUSE {startDrill();}
             else if code==11 {toggleHud();}
             else if code==25 {toggleCraterView();}
             else if code==16 {toggleAudio();}
@@ -86,7 +91,10 @@ fn handleEvents(event) {
             if gui_event_button(event)==3 {bit=128;}
             if kind==GUI_MOUSE_DOWN {
                 if state==LIVE {mouseBits=mouseBits|bit;}
-                else if bit==64 && (state==TITLE || state==PAUSE || age>30) {deploy();}
+                else if bit==64 && (state==TITLE || state==PAUSE || age>30) {
+                    if drillHit(gui_event_x(event),gui_event_y(event),gui_width(nativeWindow),gui_height(nativeWindow)) {startDrill();}
+                    else {deploy();}
+                }
             }else {mouseBits=mouseBits&(bit^ -1);}
         }
         setInput(hotkeys|mouseBits);
@@ -99,7 +107,7 @@ fn microseconds(){
     return load64(monotonic)*1000000+load64(monotonic+8)/1000;
 }
 fn interactive() {
-    let d=render_open_msaa("Rain Spire - Wizards & Sand",1440,810,GUI_RESIZABLE|GUI_HIGH_DPI,0);
+    let d=render_open_msaa("Rain Spire - Battle of Enfeil - Wizards & Sand",1440,810,GUI_RESIZABLE|GUI_HIGH_DPI,0);
     if !d || !initGL(d) {failWith("Failed to start OpenGL");return 1;}
     nativeWindow=render_window(d);
     gui_gl_swap_interval(nativeWindow,1);

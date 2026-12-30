@@ -1,4 +1,6 @@
 global trackingPoint=0;
+global bladeLead=60;
+global bladeTake=1920;
 global dodgeTake=648;
 global demoPlant=815;
 global crossingPlant=882;
@@ -236,6 +238,7 @@ fn stageWreck(seed,when){
     resetGame(LIVE);hud= -1;
     seedWreck(seed);
     while localTick()<when {demoTick();if mixer {soundBlock(400);}}
+    trackCollapse=2;
     return state==LIVE && fuse>0;
 }
 // Two views of the last 1.2 s of the fuse with different fracture seeds.
@@ -268,7 +271,7 @@ fn distantTick(){
     setInput(mask);simulate();
 }
 fn wreckFinished(){
-    return collapsed && state==WON && !wreckFaults && !cutFault && wreckTouchdowns>wreckCount*4/5;
+    return collapsed && state==LIVE && !wreckFaults && !cutFault && wreckTouchdowns>wreckCount*4/5;
 }
 // Allow roughly a second of lead-in for each actual contact.
 fn mudStart(panel){
@@ -281,7 +284,7 @@ fn mudStart(panel){
 fn watchMud(panel){
     if !watchWreck(1) {return 0;}
     while fuse || age<54 {simulate();if mixer {soundBlock(400);}}
-    if state!=WON || !collapsed {return 0;}
+    if state!=LIVE || !collapsed {return 0;}
     trackCollapse=0;
     let x= -64154;let z=50740;let yaw=120000;let pitch= -11500;
     // Frame the 24,125 kg plate's first contact at (-69.073, -52.452) m.
@@ -294,4 +297,47 @@ fn watchMud(panel){
     resetStance();listen();
     while age<mudStart(panel) {simulate();if mixer {soundBlock(400);}}
     return 1;
+}
+
+// One continuous take from the last second of the fuse. No enemy,
+// weapon switch, impact or successful thrust is injected by the replay.
+fn startLineReplay(){
+    // Keep falling hull plates clear of the draw in this recording.
+    if !stageWreck(187801,demoIgnition()-bladeLead) || fuse!=bladeLead {return 0;}
+    trackCollapse=1;
+    return 1;
+}
+fn bladeDemoTick(){
+    if !blastTicks {return demoTick();}
+    if !marchAge {return simulate();}
+    let mask=0;
+    let yaw=marchYaw;
+    let pitch=roadPitch;
+    // Take in the waiting ranks, then walk in with the blade low.
+    let stop=lineFront-guardApproach(0)-2400;
+    if marchAge>50 && advanceDistance<stop {mask=1;}
+    if engagement {
+        let a=guardAt(0);
+        let x=game_x(a)-game_x(player);let z=game_z(a)-game_z(player);
+        let aim=fixed3_atan2_mdeg(x,-z);
+        let target=(aim-yaw+540000)%360000-180000;
+        let look=easeFlight(engagement,54)-easeFlight(approachTicks-100,51)+easeFlight(approachTicks-414,46);
+        let glanceLeft=easeFlight(approachTicks-86,70)-easeFlight(approachTicks-212,88);
+        yaw=yaw+target*look/1000-12*glanceLeft+4*easeFlight(approachTicks-296,56)-4*easeFlight(approachTicks-414,46);
+        pitch=gaitMix(roadPitch,-4600,easeFlight(approachTicks-72,225));
+        if approachTicks>472 && planarDistance(a,player)>1310 && !breached {mask=1;}
+        // React to the actual wind-up, contact and recovery. Footing
+        // and approach speed affect the time at which they happen.
+        pitch=pitch+7*(easeFlight(approachTicks-477,39)-easeFlight(approachTicks-549,34));
+        if counter>=14 && counter<19 && !cuts {mask=64;}
+        if counter>=39 && (!counterBlocks || tick-clashTime<17) {mask=128;}
+        if counterBlocks && tick-clashTime>=27 && !breached {mask=64;}
+        if breached {
+            yaw=marchYaw+target*(1000-easeFlight(breached-9,37))/1000;
+            pitch=pitch-easeFlight(breached-6,49)*14+easeFlight(breached-59,64)*15;
+            if breached>41 {mask=1;}
+        }
+    }
+    steer(yaw,pitch,19);
+    setInput(mask);return simulate();
 }

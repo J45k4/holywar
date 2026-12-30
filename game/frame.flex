@@ -5,6 +5,7 @@ import "hud.flex";
 import "wreck_mesh.flex";
 import "terrain_draw.flex";
 import "air_draw.flex";
+import "line_draw.flex";
 
 global frame=0;
 global overhead=0;
@@ -39,6 +40,7 @@ fn showBlast(){return blastTicks && age<150;}
 fn lightQuads(){
     let count=5+24*12+175*5+40+66*unitCount+12*wreckCount+24*passengerEffects;
     count=count+ricochetSlots*2;
+    if engagement && !craterView {count=count+448;}
     if blastTicks && age<138 {count=count+396;}
     return count;
 }
@@ -91,7 +93,7 @@ fn drawFrame(w,h) {
     let s=fixed3_sin(yaw);let c=fixed3_cos(yaw);
     let pitch=game_freecam_pitch(camera)+lean;
     let fy=fixed3_sin(pitch);let cp=fixed3_cos(pitch);
-    let focal=1940-sprint*98/1000+ADS*1850/1000;
+    let focal=1940-sprint*98/1000+ADS*1850/1000-502*duelView/1000;
     if aboard {
         // Keep the full crown in view as the eye clears the troop bay.
         // Settle onto the normal rifle lens before returning control.
@@ -108,7 +110,10 @@ fn drawFrame(w,h) {
             let close=game_clamp(43500-spireDistance(),0,29000);
             spread=(150+close/190+close*close/5500000)*game_clamp(216-age,0,110)/110;
         }
-        focal=focal-(748+spread)*game_min(25,age)/25;
+        let widen=game_min(25,age)*40;
+        if trackCollapse==1 && state!=LOST {widen=widen*(1000-easeFlight(age-turnBegin,marchStart-turnBegin))/1000;}
+        if marchAge {widen=0;}
+        focal=focal-(748+spread)*widen/1000;
     }
     if craterView {focal=1220;}
     // See the live battlefield through holes while the ramp is still
@@ -194,7 +199,7 @@ fn drawFrame(w,h) {
     }
     if collapsed {drawWreckFrame();}else {gr_zero(frame+360*16,16);drawClosingPorts();}
     prepareView(camera,w,h,focal,s,fy,c,cp);
-    drawAir(camera);drawMud();
+    drawAir(camera);drawMud();drawLine();
     vertex4(367,wavePeak,groundPitch,groundRoll,wreckDents,1);
     vertex4(368,mudCount,wreckHits,groundOffset(game_x(player),game_z(player)),neckRise,1);
     vertex4(369,blastTicks*1000/60,blastHeight(),ruptureStep*60,wreckLaunched*1000,1000);

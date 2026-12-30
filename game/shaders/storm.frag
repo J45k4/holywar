@@ -29,6 +29,7 @@ vec3 cloudscape(vec3 ray) {
         float scatter=vent*exp(-angle*18.)*(1.-smoothstep(.85,1.88,blastTime));
         sky+=vec3(.39,.119,.039)*scatter*(.14+clouds*.65+turbulence*.42);
     }
+    if(calm>0.)sky=mix(sky,rainBank(ray),calm);
     return sky;
 }
 

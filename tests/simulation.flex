@@ -7,6 +7,7 @@ import "transport.flex";
 import "air.flex";
 import "passengers.flex";
 import "field.flex";
+import "blades.flex";
 
 fn walkTicks(mask,n) {
     setInput(mask);
@@ -428,10 +429,18 @@ fn checkMission(){
 
     // Run the full mission through real control inputs, with one invariant
     // per tick: every launch is either still moving or has made one crater.
-    let armed=0;let previous=detonations;
+    let armed=0;let previous=detonations;let assaultShots= -1;let drawing=0;
     // Include the longer fall from the crown. Still bound a failed run.
     while localTick()<demoIgnition()+720 && (!collapsed || age<660) {
-        let before=tick;demoTick();
+        let before=tick;
+        // Hold forward through detonation without sending another
+        // key event. Neither the blast nor the turn may lose that key.
+        if fuse==1 {setInput(1);simulate();}
+        else if blastTicks {simulate();}
+        else {demoTick();}
+        if blastTicks && assaultShots<0 {assaultShots=fired;}
+        if handBlade() && !marchAge && knifeDraw()>0 && knifeDraw()<1000 {drawing=drawing+1;}
+        if marchAge && (!bladesOut() || assaultShots!=fired || ADS || refill) {return 233;}
         if fuse && !armed {armed=localTick();}
         if collapsed && (!armed || localTick()<armed+fuseDuration) {return 101;}
         if collapsed && age==blastTicks {split=checkSplit();if split {return split;}}
@@ -449,8 +458,11 @@ fn checkMission(){
         if tick!=before && contacts!=detonations-previous {return 102;}
         previous=detonations;
     }
-    if state!=WON || !collapsed || hp!=100 || rifleBlocks!=5 || dodged!=4 || !armed {return 103;}
+    if state!=LIVE || !marchAge || engagement || !collapsed || hp!=100 || rifleBlocks!=5 || dodged!=4 || !armed {return 103;}
     if planarDistance(player,charge)<dangerRadius || launched!=detonations || launched<1000 {return 104;}
+    if drawing<50 || advanceDistance<2700 || advanceDistance>3200 || game_input_held(input)!=1 {return 221;}
+    setInput(0);
+    let guides=checkGuides();if guides {return guides;}
     return checkLandings();
 }
 fn checkPacing(){
@@ -558,6 +570,7 @@ fn checkAudioFile(name,bank){
     let samples=alloc(bytes);
     if syscall(0,file,samples,bytes,0,0,0)!=bytes {return 124;}
     syscall(3,file,0,0,0,0,0);
+    if bank==4 {return checkBlades(samples,bytes);}
     if bank==3 {return checkHelmet(samples,bytes);}
     if bank==2 {return checkTransport(samples,bytes);}
     if bank==1 {return checkMachine(samples,bytes);}
@@ -581,5 +594,7 @@ fn main() {
     if result {return result;}
     result=checkAir();
     if result {return result;}
-    return checkAudioFile("assets/helmet.wav",3);
+    result=checkAudioFile("assets/helmet.wav",3);
+    if result {return result;}
+    return checkAudioFile("assets/blades.wav",4);
 }

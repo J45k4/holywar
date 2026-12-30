@@ -59,6 +59,79 @@ void armorStrike(vec4 unitPose,int spark,float seed){
         streak(tail,start,.008,metal*(.57+hash(seed))*exp(-8.*t),1);
     }
 }
+void lineLight(int i){
+    if(i<192){
+        int b=420+3*(i/16);
+        vec4 at=line[b],normalHit=line[b+2];
+        float t=at.w;
+        if(t>.28)return;
+        int j=i%16;
+        vec3 blue=vec3(.39,.75,1.),gold=vec3(1.,.53,.194);
+        if(j==0){
+            float radius=normalHit.w>=2.?.142:mix(.325,.52,smoothstep(9.,29.,distance(at.xyz,eye)));
+            blob(at.xyz,radius,blue*1.64*exp(-t*15.),0);return;
+        }
+        float seed=float(i)*9.13;
+        vec3 noise=vec3(hash(seed),hash(seed+7.),hash(seed+10.))-.5;
+        vec3 vel=(normalHit.xyz*.39+noise)*(2.7+hash(seed+41.)*3.1);
+        vec3 p=at.xyz+vel*t-vec3(0.,6.1*t*t,0.);
+        streak(p-vel*.017,p,.005,mix(blue,gold,hash(seed+2.))*exp(-t*11.)*1.89,1);
+        return;
+    }
+    if(i>=368){
+        if(line[4].z<=0.)return;
+        vec4 spot=line[i<392?921:922];
+        float age=spot.w;
+        if(age>.59)return;
+        float seed=float(i)*17.21;
+        float power=i<392?.63:1.;
+        vec2 lateral=vec2(hash(seed),hash(seed+14.))-.5;
+        vec3 velocity=vec3(lateral.x,hash(seed+6.)*.53+.21,lateral.y)*4.1*power;
+        vec3 at=spot.xyz+velocity*age-vec3(0.,age*age*4.9,0.);
+        if(at.y<spot.y-.018)return;
+        vec3 tail=at-(velocity-vec3(0.,9.8*age,0.))*.019;
+        streak(tail,at,.004*power,vec3(.52,.69,.83)*exp(-age*3.1),1);
+        return;
+    }
+    if(i>=352){
+        vec4 hit=line[7];
+        float age=hit.w;
+        if(age>.18)return;
+        if(i==352){
+            blob(hit.xyz,.091,vec3(2.4,1.36,.41)*exp(-age*41.),2);
+            return;
+        }
+        float seed=float(i)*11.8;
+        vec3 dir=vec3(hash(seed)-.56,hash(seed+1.)-.32,hash(seed+7.)-.5);
+        vec3 v=dir*(3.3+3.5*hash(seed+3.));
+        vec3 p=hit.xyz+v*age-vec3(0.,age*age*4.9,0.);
+        streak(p,p+v*.014,.0021,vec3(1.,.49,.12)*exp(-age*17.)*2.21,1);
+        return;
+    }
+    // Individual drops spill off the five nearest metal brims.
+    int id=(i-192)/32;
+    if(fogLift<.18 || line[9+2*id].z>.0)return;
+    vec4 root=line[8+2*id];
+    // Reserve half the drops for the last real heel strike. Leave
+    // them at the touchdown point as the fighter moves away.
+    if(i%32<16){
+        vec4 at=line[975+2*id];
+        if(at.w<.31)fleck(at.xyz,at.w*2.7,float(i)*31.41,.63,vec3(.31,.38,.45)*fogLift);
+        return;
+    }
+    float q=float(i)*7.61;
+    float t=fract(seconds*1.9+hash(q)*4.3);
+    if(t>.58)return;
+    vec2 shift=vec2(cos(q),sin(q))*.29;
+    int rig=890+5*id;
+    vec3 brim=jointTurn(line[rig],vec3(shift.x,.792,shift.y));
+    brim+=vec3(0.,.932,0.)+line[rig+4].xyz;
+    vec2 sc=line[9+2*id].xy;
+    brim.xz=mat2(sc.y,-sc.x,sc.x,sc.y)*brim.xz;
+    vec3 drop=root.xyz+root.w*brim;
+    drop+=vec3(-.044*t,-t*(.13+t*1.22),.02*t);
+    streak(drop,drop+vec3(.002,.016+.045*t,0.),.002,vec3(.25,.34,.43)*(.65-t)*fogLift,1);
+}
 void main() {
     int k=gl_VertexID%6;
     corner=vec2((k==1||k==2||k==4)?1.:-1.,(k==2||k==4||k==5)?1.:-1.);
@@ -66,6 +139,10 @@ void main() {
     style=0;glow=vec3(0.);uv=vec2(0.);
     int j=(gl_VertexID/6);
     int blastStart=5+24*12+175*5+40+66*teamSize+12*wreckCount;
+    if(contactTime>0. && calm>0.){
+        if(j<448){lineLight(j);return;}
+        j-=448;
+    }
     if(j>=blastStart){
         // A second fan vents from the roof as the pressure front exits.
         // Keep both seeds stable as the hull inserts its own sparks.
@@ -274,11 +351,9 @@ void main() {
             return;
         }
         if(id>=8)return; // Braced launcher crews keep their boots planted.
-        float phase=(mod(seed,2.)<.5?0.:.5);
-        float flight=fract(unitPose.w/(2.*PI)+phase+hash(seed)*.29);
-        if(flight>.64)return;
-        float side=phase-.25;
-        vec3 foot=vec3(unitPose.x+side*.62,groundAt(unitPose.xy)+.017,unitPose.y+.45+flight*1.62);
-        fleck(foot,flight*1.3,seed,1.23,vec3(.30,.298,.29)*(.8+.41*hash(seed)));
+        vec4 stepAt=u[720+id];
+        if(stepAt.w>.32 || j%66>=28)return;
+        float speed=calm>.5?.79:1.04;
+        fleck(stepAt.xyz,stepAt.w*2.74,seed,speed,vec3(.31,.33,.36)*(.72+.44*hash(seed)));
     }
 }

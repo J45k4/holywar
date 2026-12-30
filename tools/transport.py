@@ -1,11 +1,13 @@
 """Troop ship interior. Six 1.30 m pressure frames, a pair of bulkheads,
-and the extra helmet, vest and weapon fittings for the close-up infantry.
+and the two-handed carry for the Enfeil assault team.
 Run from the checkout root with python3 tools/transport.py.
 """
 from pathlib import Path
 from math import cos, sin
 from shapes import Shapes
-from squad import body, Kit
+from squad import body, rig, Kit
+import armour
+from kit_pose import SHOULDER, ELBOW, PALM, sleeve_fit
 
 # Surface numbers shared with transport.frag.
 METAL, CLOTH, RUBBER, LAMP, SIGNAL, MARK, DECK, WARNING, DISPLAY, GLASS, ID, LED = range(1, 13)
@@ -60,7 +62,7 @@ class DistantBay(Distant, Shapes):
 
 
 class DistantCrew(Distant, Kit):
-    pass
+    distant = True
 
 
 def section(factory=Shapes):
@@ -201,36 +203,17 @@ def endwall(factory=Shapes):
     s.write(Path("assets/bulkhead.mesh"))
 
 
-def infantry(factory=Kit):
+def infantry(factory=Kit,pieces=None,out=Path('assets')):
     # Same anchors and animated joints as the field kit, seen at arm's length.
-    s = body(factory)
-    t, b = s.tube, s.box
-    s.joint = 1
-    s.ell((0, 1.558, -.126), (.086, .071, .061), rubber, RUBBER)
-    b((0, 1.635, -.186), (.176, .051, .027), 0x212b36, .01, GLASS, rx=.16)
-    for side in (-1, 1):
-        t((side*.05, 1.551, -.153), (side*.073, 1.545, -.182), .036, graphite, METAL, 12, edge=.004)
-        t((side*.072, 1.545, -.18), (side*.077, 1.543, -.189), .03, black, RUBBER)
-        t((side*.092, 1.619, -.19), (side*.12, 1.628, -.103), .009, primer)
-        b((side*.112, 1.686, -.099), (.043, .044, .078), graphite, .006, ry=side*-.507)
-        b((side*.124, 1.687, -.097), (.037, .017, .045), bone, .003, MARK, ry=side*-.507)
-        t((side*.13, 1.58, -.049), (side*.079, 1.538, -.201), .006, black)
-    b((0, 1.695, -.179), (.052, .034, .042), black, .004)
-    b((0, 1.697, -.203), (.029, .008, .009), 0x9fe5ee, .002, LED)
-    for i in range(4):
-        b((0, 1.544+.009*i, -.187), (.05, .005, .007), black, .001)
-    s.joint = 0
-    for side in (-1, 1):
-        b((side*.135, 1.361, -.168), (.054, .221, .059), rubber, .009, CLOTH, rz=-side*.161)
-        b((side*.144, 1.339, -.197), (.057, .066, .017), primer, .004)
-        b((side*.144, 1.34, -.209), (.036, .029, .008), black, .003)
-        for n in range(3):
-            b((side*.109, 1.278+n*.016, -.196), (.092, .01, .018), graphite)
-    b((-.054, 1.388, -.17), (.105, .055, .035), graphite, .005)
-    for i in range(3):
-        b((-.085+i*.024, 1.39, -.19), (.011, .007, .01), 0xffb065, .002, LED)
-    carry(s)
-    s.write(Path("assets/crew.mesh"))
+    if factory.distant:
+        s=body(factory)
+        carry(s)
+    else:
+        from import_infantry import dress, gear
+        s=rig(factory)
+        sleeves=carry(s)
+        dress(s,gear() if pieces is None else pieces,sleeves)
+    s.write(out/"crew.mesh")
 
 
 def carry(s):
@@ -274,29 +257,29 @@ def carry(s):
         z=-.746-.017*k
         t(grip(0, 0, z), grip(0, 0, z-.008), .023, black)
 
+    sleeves={}
     for side in (-1, 1):
         s.joint = 8 if side < 0 else 9
-        shoulder=(.214*side, 1.39, -.023)
-        elbow=(.299*side, 1.103, -.096 if side>0 else -.158)
+        shoulder=(SHOULDER*side, 1.39, -.027)
+        elbow=(.249*side, 1.103, -.096 if side>0 else -.158)
         hand=grip(.021, -.087, -.213) if side>0 else grip(-.026, -.022, -.516)
-        e(shoulder, (.108, .117, .123), canvas)
-        t(shoulder, elbow, .095, canvas, CLOTH, 14, .077, .017)
-        e((.258*side, 1.315, -.058), (.09, .113, .096), graphite)
-        b((.286*side, 1.343, -.071), (.126, .168, .18), graphite, .031, rx=.25, rz=side*.248)
-        b((.345*side, 1.341, -.067), (.019, .124, .149), primer, .008, rx=.25, rz=side*.248)
-        b((.36*side, 1.356, -.078), (.012, .032, .117), bone, .003, MARK, rx=.25, rz=side*.248)
+        e(shoulder, (.076, .077, .079), canvas)
+        t(shoulder, elbow, .075, canvas, CLOTH, 14, .054, .009)
+        e((.213*side, 1.315, -.058), (.071, .109, .071), graphite)
+        if s.distant:
+            armour.pauldron(s,side,shoulder,elbow)
+        else:
+            sleeves[s.joint]=sleeve_fit(shoulder,ELBOW[side],shoulder,elbow)
         for k in range(3):
-            e((.284*side, 1.254-k*.042, -.091), (.091, .043, .085), canvas,
+            e((.23*side, 1.254-k*.042, -.091), (.063, .04, .058), canvas,
               CLOTH, 12, 6, .18, -.4*side)
-        e(elbow, (.084, .087, .083), graphite)
+        e(elbow, (.062, .061, .063), graphite)
         s.joint += 2
-        t(elbow, hand, .078, canvas, CLOTH, 14, .051, .012)
-        def arm(f):
-            return tuple(a*(1-f)+h*f for a, h in zip(elbow, hand))
-        for at, radius, length, col in [(.10, .083, .055, rubber), (.24, .08, .069, primer),
-                                       (.45, .071, .158, graphite), (.65, .063, .102, black),
-                                       (.73, .064, .044, steel), (.78, .063, .069, graphite)]:
-            t(arm(at), arm(at+length), radius, col, METAL, 12, edge=.006)
+        t(elbow, hand, .061, canvas, CLOTH, 14, .044, .009)
+        if s.distant:
+            armour.vambrace(s,elbow,hand,side)
+        else:
+            sleeves[s.joint]=sleeve_fit(ELBOW[side],PALM[side],elbow,hand)
         e(hand, (.055, .052, .063), rubber)
         # Glove fingers close around the handguard and the pistol grip.
         for k in range(4):
@@ -309,6 +292,7 @@ def carry(s):
                 e(grip(-.013, -.056-k*.019, -.227), (.028, .015, .021), graphite)
         e(grip(-.037, .017, -.491) if side<0 else grip(.018, -.047, -.181),
           (.024, .024, .039), rubber)
+    return sleeves
 
 
 if __name__ == "__main__":

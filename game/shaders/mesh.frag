@@ -3,6 +3,7 @@ in vec3 worldPos;
 in vec3 surfaceNormal;
 in vec3 pigment;
 flat in int kind;
+flat in int kit;
 flat in int group;
 flat in float coverage;
 uniform int model;
@@ -155,7 +156,10 @@ void main() {
         float lamp=(.19+.81*sat(dot(n,normalize(delta))))/(1.+.0017*dot(delta,delta));
         bounced=vec3(1.,.56,.31)*lamp*exp(-blastTime*4.8)*2.8;
     }
-    if(model==2){color=vec4(equipment(n,v,localPos)+bounced,1.);return;}
+    if(model==2){
+        vec3 surface=kind==13?fieldSuit(kind,pigment,localPos,0,n,v,d):equipment(n,v,localPos);
+        color=vec4(surface+bounced,1.);return;
+    }
     if(model==3){
         vec3 shell=equipment(n,v,localPos)*1.32;
         float pulse=exp(-fract(-fuseSeconds*(fuseSeconds<1.6?4.:1.))*5.);
@@ -177,7 +181,7 @@ void main() {
     }
     if(model==1){
         if(d<.58)discard;
-        base=equipment(n,v,localPos)*.84;
+        base=kind>=12?fieldSuit(kind,pigment,localPos,kit,n,v,d):equipment(n,v,localPos)*.84;
         for(int i=0;i<flightTotal();i++){
             int slot=flightSlot(i);
             float t=traffic[slot+1].w;
@@ -188,7 +192,7 @@ void main() {
             base+=vec3(.98,.438,.17)*amount*(.18+sat(dot(n,normalize(delta))));
         }
         base*=.83+.17*smoothstep(.04,.69,worldPos.y);
-        base+=vec3(.39,.297,.221)*pow(sat(dot(normalize(vec3(.67,.46,-.57)),reflect(-v,n))),14.);
+        if(kind<13 || kind==14)base+=vec3(.39,.297,.221)*pow(sat(dot(normalize(vec3(.67,.46,-.57)),reflect(-v,n))),14.);
     }
     color=vec4(mist(worldPos,d,base+bounced),1.);
 }

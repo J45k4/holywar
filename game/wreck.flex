@@ -219,8 +219,13 @@ fn wreckImpacts(first,n){
         let level=load64(source+32);
         if tick-wreckAudioTick>=5 {
             wreckAudioTick=tick;
-            worldSound(6,source,level*49/100,863-level/5);
-            worldSound(14,source,level*37/100,1150-level/4);
+            // Let late rubble settle into the distance as the squad
+            // regroups. Keep the impact and its delay intact in the
+            // close-up and distant observer replays.
+            let gain=level;
+            if trackCollapse==1 && !caught {gain=level*(1000-easeFlight(age-273,150)*97/100)/1000;}
+            worldSound(6,source,gain*49/100,863-level/5);
+            worldSound(14,source,gain*37/100,1150-level/4);
         }
     }
 }

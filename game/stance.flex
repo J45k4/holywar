@@ -13,13 +13,22 @@ fn resetStance(){
 fn stanceMoving(){
     return neckRise || neckSpeed || groundPitch || pitchSpeed || groundRoll || rollSpeed;
 }
+// Ease upright during the turn to see over the lip of a deep crater.
+// Return to a normal stance as the boots climb out.
+fn lookoutRise(){
+    return game_clamp(-game_y(player)-820,0,420);
+}
+fn eyeAboveGround(){
+    if !lineFront {return 1290;}
+    return 1290+lookoutRise()*easeFlight(age-turnBegin,marchStart-turnBegin)/1000;
+}
 fn followFooting(){
     let x=game_x(player);let z=game_z(player);
     let floor=terrainAt(x,z);
     if walkingDeck>=0 {floor=deckFloor;}
     let rise=0;let pitch=0;let roll=0;
     let eyeHeight=game_y(sight);
-    if blastTicks {
+    if inCollapse() {
         // The end camera takes over movement. Keep gravity until the
         // boots reach ground even if the player jumped during the fuse.
         let previous=game_y(player);
@@ -31,7 +40,7 @@ fn followFooting(){
             rise=game_clamp(floor-previous,-72,72);
             store64(player+8,floor);store64(player+40,0);store64(player+48,1);
         }
-        eyeHeight=game_y(player)+1290;
+        eyeHeight=game_y(player)+eyeAboveGround();
     }else if game_grounded(player) {
         // Walking already resolved the floor and gait. Only the local
         // vertical motion of that support drives the upper body.

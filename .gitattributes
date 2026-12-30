@@ -1,0 +1,2 @@
+# Raw texture channels can contain line endings and must survive checkout byte for byte.
+assets/*.rgba binary

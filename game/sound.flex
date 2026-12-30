@@ -19,6 +19,7 @@ global rainSeed=13;
 global lastMud=-100;
 global lastLeft=-100;
 global lastRight=-100;
+global gripVoice=0;
 
 fn transient(kind,n) {
     let wave=alloc(n*2);
@@ -92,7 +93,7 @@ fn initSound(data,bytes) {
     // data, so a busy volley needs no allocation or decoding.
     let bank=sa_wav(data,bytes,-1);
     if !bank || load64(bank+16)!=24000 || load64(bank+8)!=54000 {return 0;}
-    as_audio_init(24000);mixer=sa_create(24000,32);pcm=alloc(4096*4);clips=gr_zero(alloc(26*8),26*8);
+    as_audio_init(24000);mixer=sa_create(24000,32);pcm=alloc(4096*4);clips=gr_zero(alloc(42*8),42*8);
     let i=0;
     // Three 250 ms wet strikes, three 250 ms flybys, one 750 ms wreck splash.
     while i<7 {
@@ -108,9 +109,80 @@ fn initSound(data,bytes) {
     sa_range(mixer,16000,160000);sa_room(mixer,150,430);listen();
     return 1;
 }
+// A damped snap for abrupt stops and continuous stick-slip vibration
+// conducted back through the hilt. Keep the pressure sound on its own
+// voice so it releases immediately if the point slips off the guard.
+fn contactSounds(){
+    let snap=alloc(10800*2);let strain=alloc(36000*2);
+    let seed=90317;let wet=0;let low=0;let sub=0;let grain=0;
+    let phase=0;let bass=0;let hiss=0;let t=0;
+    while t<36000 {
+        seed=seed*6364136223846793005+1442695040888963407;
+        let n=seed>>48;
+        wet=wet+(n-wet)/3;low=low+(wet-low)/11;sub=sub+(low-sub)/45;
+        phase=phase+as_step(73+low/451+sub/131);
+        if game_abs(n)>32710 {grain=1000;}
+        grain=grain*94/100;
+        let scrape=(wet-low)*(107+grain)/1000+(n-wet)*grain/2400;
+        let vibration=as_sin(phase+sub*30000)/5+as_sin(phase*203/100)/13;
+        let bend=vibration+scrape+low/2+sub*2;
+        game_short(strain+2*t,as_limit(bend*game_min(300,t)/300));
+        if t<10800 {
+            bass=bass+as_step(47+as_decay(t,3070)/7+low/919);
+            hiss=hiss+as_step(1550+low/19);
+            let edge=(wet-low+n/3+as_sin(hiss)/4)*as_decay(t,1650);
+            let thud=(sub*7+as_sin(bass)*2/3)*as_decay(t,8130);
+            let tail=(low*3+wet/2)*as_decay(t,10800);
+            game_short(snap+t*2,as_limit((edge+thud/2+tail/2)*game_min(38,t)/66000));
+        }
+        t=t+1;
+    }
+    store64(clips+38*8,sa_clip(snap,10800,24000,-1));
+    store64(clips+39*8,sa_clip(strain,36000,24000,-1));
+    if helmetBank {
+        store64(clips+40*8,sa_clip(helmetBank+180000*2,24000,24000,-1));
+        store64(clips+41*8,sa_clip(helmetBank+156000*2,12000,24000,-1));
+    }
+}
+fn bladeSound(){
+    if !mixer {return 0;}
+    if !bladeTravel || breached || silent || state!=LIVE {
+        if gripVoice {sa_stop(mixer,gripVoice,22);gripVoice=0;}
+        return 0;
+    }
+    if bladeTravel==1 {worldSound(38,knifePoint,109,1120);localSound(41,86,855);}
+    // The local vibration grows faster as more of the blade gets in.
+    let amount=easeFlight(bladeTravel,thrustTicks);
+    let level=116+amount*281/1000;let rate=685+amount*603/1000;
+    if !sa_update(mixer,gripVoice,game_x(sight),game_y(sight),game_z(sight),level,rate) {
+        gripVoice=localSound(39,level,rate);
+    }
+}
+// Durations in quarter seconds, in the same order as tools/blade_sound.py.
+fn initBlades(data,bytes){
+    if !mixer {return 0;}
+    let bank=sa_wav(data,bytes,-1);
+    if !bank || load64(bank+16)!=24000 || load64(bank+8)!=318000 {return 0;}
+    contactSounds();
+    let samples=load64(bank);let i=26;
+    while i<38 {
+        let length=4;
+        if i==26 {length=19;}
+        if i==27 || i==28 {length=6;}
+        if i==29 || i>=32 {length=2;}
+        length=length*6000;
+        // The two field takes include a short lead-in. Put the attack
+        // on the simulation contact, before propagation to the listener.
+        let skip=0;
+        if i==30 {skip=1220;}else if i==31 {skip=2320;}
+        store64(clips+i*8,sa_clip(samples+2*skip,length-skip,24000,-1));
+        samples=samples+length*2;i=i+1;
+    }
+    return 1;
+}
 fn resetSound() {
     if mixer {sa_reset(mixer);}
-    powered=0;engineLoop=0;alarmLoop=0;resetHearing();clearHelmetAudio();
+    gripVoice=0;powered=0;engineLoop=0;alarmLoop=0;resetHearing();clearHelmetAudio();
     lastMud=-1000;lastLeft=-1000;lastRight=-1000;
     return 0;
 }
@@ -186,6 +258,10 @@ fn soundBlock(frames) {
     if silent || state==PAUSE || state==TITLE {return gr_zero(pcm,frames*4);}
     sa_mix(mixer,pcm,frames);
     if aboard && !door {return pcm;}
+    // After the last heavy landings leave only fine rain, close steps
+    // and the unattenuated squad net. The wreck still makes local sounds.
+    let rain=1000;
+    if blastTicks && !caught && trackCollapse==1 {rain=1000-easeFlight(age-318,169)*85/100;}
     let i=0;
     while i<frames {
         let left=weatherNoise();let right=weatherNoise();
@@ -196,6 +272,7 @@ fn soundBlock(frames) {
         let bed=wind/3+gust/2;
         let l=bed+airLeft/14+left/74;let r=bed+airRight/14+right/74;
         if aboard {l=l*door/1000;r=r*door/1000;}
+        if rain<1000 {l=l*rain/1000;r=r*rain/1000;}
         pressureMix(p,sa_s16(p)+l,sa_s16(p+2)+r);
         if helmetBank {helmetMix(p);}
         i=i+1;

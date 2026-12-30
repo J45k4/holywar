@@ -8,6 +8,7 @@ out vec3 worldPos;
 out vec3 surfaceNormal;
 out vec3 pigment;
 flat out int kind;
+flat out int kit;
 flat out int group;
 flat out float coverage;
 vec3 swing(vec3 v,vec3 axis,float c){
@@ -16,6 +17,7 @@ vec3 swing(vec3 v,vec3 axis,float c){
 }
 vec3 spin(vec3 v,vec4 q){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
 void main() {
+    kit=0;
     group=int(joint+.5);
     kind=int(paint.w*255.+.5);
     pigment=paint.rgb;
@@ -26,6 +28,10 @@ void main() {
     if(model==1){
         // The last four suits exchange the rifle for a launcher and a
         // spare tube. Both follow the physical weapon and pack if dropped.
+        kit=fieldKit(gl_InstanceID);
+        if(!wearKit(kit,kind,p,group)){
+            gl_Position=vec4(0.,0.,2.,1.);return;
+        }
         bool heavy=gl_InstanceID>=8;
         if((group==12 && heavy) || (group>=14 && !heavy)){
             gl_Position=vec4(0.,0.,2.,1.);return;
@@ -68,6 +74,7 @@ void main() {
                vec3(0.,-.081,-.189),ads);
         p.z+=.047*kick;
         float lower=smoothstep(.0,.21,planting)+smoothstep(4.62,5.0,fuseSeconds);
+        if(calm>0.)lower+=line[6].x+.095*(1.-smoothstep(.0,.69,contactTime))*calm*(1.-ads);
         if(aboard)lower=1.-smoothstep(.54,.975,runOut);
         p.y-=lower*.46;
         p.x+=lower*.11;
@@ -121,6 +128,13 @@ void main() {
         vec4 q=u[slot+1];
         p=u[slot].xyz+spin(p-u[slot+2].xyz,q);
         n=spin(n,q);
+        // A fallen convex plate may straddle the rally point. Keep its
+        // exterior, but never render the inside against the player's
+        // face. Each planar triangle has a constant signed eye distance.
+        if(model==4 && calm>0.){
+            float gap=dot(eye-p,n);
+            coverage*=mix(1.,smoothstep(.10,.42,gap),smoothstep(.06,.68,calm));
+        }
     }
     worldPos=p;
     surfaceNormal=n;

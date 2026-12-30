@@ -28,6 +28,30 @@
 // breath hold, battle sub-tick and count of outgoing crossings.
 // 1004..1008 firing ports and ages, 1009..1022 seven rifle ricochet sweeps.
 layout(std140) uniform Frame { vec4 u[1023]; };
+// 0 weather, visibility, contact and approach clocks, 1 road basis, 2 gait,
+// 3 first-person knife, 4 counter and breach, 5 counts, 6 weapon sling, 7 parry at XYZ and age.
+// 8..395 two vectors per warrior. 396..419 escort feet and knife poses.
+// 420..455 world impacts. 456..467 attached ripples.
+// 468..516 packed near/far draw lists. 517..876 articulated shields.
+// 877..888 one record per illuminated wearer. 889 blade contact and limb.
+// 890..914 front rank waist, forearms, sword and stance.
+// 915..917 knee and hip transforms, 918..920 free sword, 921..922 ripples.
+// 923..952 left and right thigh, shin and boot for each front fighter.
+// 953..974 soles for five fighters and six allies. 975..996 last two
+// touchdown positions and ages for each, in the same character order.
+layout(std140) uniform Line { vec4 line[997]; };
+#define knifeContact line[889]
+float bladeFeed(){
+    float pressure=line[3].y;
+    return .34*pressure+.14*smoothstep(.86,1.,pressure);
+}
+vec3 pressureLight(){
+    return mix(vec3(.18,.72,1.),vec3(1.,.165,.046),smoothstep(.0,.28,line[3].y));
+}
+#define calm line[0].x
+#define fogLift line[0].y
+#define contactTime line[0].z
+#define approachTime line[0].w
 #define fieldContact u[1001]
 #define spire u[996].xyz
 // Each active landing has a position and age, then skid XZ, radius, depth.
@@ -138,6 +162,43 @@ vec4 clipPoint(vec3 p) {return project(camera(p-eye));}
 vec3 worldRay(vec2 screen) {
     return normalize(forwardDir*focal+rightDir*screen.x*aspect+upDir*screen.y);
 }
+// Shared storm bank. Integrate the veil up to each surface so the
+// nearest hats, then the bodies and finally the ranks resolve in depth.
+vec3 rainBank(vec3 ray) {
+    vec2 side=line[1].xy;
+    float x=dot(ray.xz,side);
+    float forward=dot(ray.xz,line[1].zw);
+    vec2 q=vec2(x-forward*.32,ray.y+forward*.07);
+    vec2 uv=q*vec2(.34,.58)+vec2(seconds*.004,.23)+eye.xz*.0008;
+    vec2 cloud=textureLod(storm,uv,1.4).rg;
+    float soft=textureLod(storm,uv*2.37+cloud*.063+vec2(.017*seconds,0.),1.8).r;
+    float folds=textureLod(storm,uv*vec2(4.,8.)+vec2(.026*seconds,.13),2.1).g;
+    float height=smoothstep(-.06,.51,ray.y);
+    vec3 base=mix(vec3(.478,.551,.608),vec3(.409,.511,.605),height);
+    base+=.32*(cloud.x-.48)+.148*(soft-.49)+.061*(folds-.52);
+    float silver=exp(-4.3*sq(x-.25)-8.7*sq(ray.y-.42));
+    base+=vec3(.27,.294,.31)*silver;
+    float embers=exp(-26.*sq(x+.752)-7.2*sq(ray.y-.128));
+    base+=vec3(.44,.19,.037)*embers;
+    return base;
+}
+vec3 roadMist(vec3 v, float d, vec3 base) {
+    vec3 ray=(v-eye)/max(.001,d);
+    vec2 uv=(v.xz+vec2(.37,.02)*seconds)*.032+v.yy*vec2(-.017,.082);
+    vec2 billow=textureLod(storm,uv,1.5).rg;
+    float low=exp(-sq((v.y-.41+(billow.x-.5)*.49)*2.12));
+    float lowBank=low*(.37+.97*billow.y);
+    // Keep a shallow moving layer over the wet ground. Heads and
+    // shoulders remain legible across the whole firing lane. Distant
+    // ranks recede into the rain without a wall in front of the player.
+    float air=.010+.006*(billow.y-.42)+.004*(1.-fogLift);
+    float lowMist=lowBank*(.020+.007*(1.-fogLift));
+    float path=max(0.,d-1.);
+    float bankDepth=smoothstep(24.,63.,d);
+    float haze=1.-exp(-path*(air+lowMist)-bankDepth*1.35);
+    vec3 bank=rainBank(ray)+lowBank*.046*sat(d*.28);
+    return mix(base,bank,haze);
+}
 float mistAmount(vec3 v,float d) {
     float groundFog=exp(-max(v.y,0.)*.095);
     return 1.-exp(-d*(.0048+.039*groundFog));
@@ -147,7 +208,9 @@ vec3 mist(vec3 v, float d, vec3 base) {
     float column=textureLod(storm,v.xy*vec2(.012,.036)+v.zy*vec2(.011,.013)+vec2(seconds*.009,0.),1.8).r;
     float veil=1.-exp(-d*.005*smoothstep(.33,.9,column));
     vec3 tint=fogTint-vec3(.15,.128,.10)*smoothstep(5.,68.,v.y);
-    return mix(base,tint+(column-.5)*.11,haze+(1.-haze)*veil);
+    vec3 normalView=mix(base,tint+(column-.5)*.11,haze+(1.-haze)*veil);
+    if(calm>0.)return mix(normalView,roadMist(v,d,base),calm);
+    return normalView;
 }
 // Position, heading and phase of infantry advancing around the exclusion zone.
 vec4 soldier(int id) {return u[372+id];}
@@ -275,4 +338,102 @@ vec3 baySignal(){
 float shipFlash(int id){
     float t=fract(seconds*.83+float(id)*.346);
     return exp(-t*40.)+exp(-abs(t-.15)*61.);
+}
+
+// Enfeil. All twelve soldiers and all seven crews wear the storm armour.
+// The low pair of bits chooses a face, the next pair the helmet position.
+uniform sampler2D portraits;
+int fieldKit(int id){
+    int i=id%8;
+    if(i==1)return 5;
+    if(i==2 || i==5 || i==7)return 8;
+    if(i==3)return id<8?2:7;
+    if(i==4)return 7;
+    if(i==6)return 6;
+    return id==0?0:8;
+}
+bool wearKit(int kit, inout int mat, inout vec3 p, int jointId){
+    int layer=mat>>5;
+    mat=mat&31;
+    if(jointId!=1)return true;
+    int style=kit>>2;
+    if(layer==1 && style==2 || layer==2 && style!=0 || layer==3 && style==0 ||
+       layer==4 && style!=2 || layer==5 && style!=1)return false;
+    if(layer==1 || layer==2){
+        if((kit&1)==1)p.x*=.943;
+        if((kit&3)==0)p.y-=.009*(1.-smoothstep(-.111,-.048,p.y));
+    }
+    return true;
+}
+// Project in the moving head's rest frame. The bridge, lips and brow
+// have real depth. The temples blend into the ears before the silhouette.
+vec3 complexion(int id, vec3 p, float d, out float iris){
+    const vec2 eyes[4]=vec2[4](vec2(343,260),vec2(955,263),vec2(333,890),vec2(960,890));
+    vec2 uv=eyes[id]+vec2(-p.x*(id%2==1?2460.:2530.)*(1.-.196*smoothstep(.04,.087,abs(p.x))),
+                         (.003-p.y)*(id==0?2600.:2490.));
+    float level=log2(max(1.,4200.*d/(u[6].y*focal)));
+    vec3 rgb=textureLod(portraits,uv/1254.,level).rgb;
+    float cheek=smoothstep(-.057,-.009,p.z);
+    vec3 skin=id==2?vec3(.39,.227,.162):vec3(.559,.343,.239);
+    if(id==0)skin*=.29+.71*smoothstep(-.055,-.015,p.y);
+    rgb=mix(rgb,skin,cheek);
+    if(id==0){
+        float beard=smoothstep(.047,.075,abs(p.x))*(1.-smoothstep(-.072,-.037,p.y));
+        float fuzz=textureLod(storm,vec2(p.y*8.,p.z*19.),1.).b;
+        rgb=mix(rgb,vec3(.143,.121,.113)*(.61+fuzz),beard*smoothstep(-.097,-.04,p.z)*.92);
+    }
+    iris=(1.-smoothstep(.0041,.0069,length(vec2(abs(p.x)-.0326,(p.y-.003)*1.44))))*
+             (1.-cheek)*smoothstep(.004,.107,rgb.b-rgb.r+.045);
+    iris*=.86-.48*(1.-smoothstep(.0008,.0028,length(vec2(abs(p.x)-.0326,p.y-.003))));
+    return rgb*1.09;
+}
+vec3 uniformDye(int mat, vec3 dye, vec3 p, int kit, float d, out float iris){
+    iris=0.;
+    if(mat==16)return complexion(kit&3,p,d,iris);
+    vec2 uv=vec2(p.x+.71*p.z,p.y+.32*p.z);
+    vec4 wear=texture(storm,uv*2.35);
+    vec4 dirt=texture(mud,uv*1.43);
+    if(mat==17){
+        float strand=sin((p.x+.54*p.z+p.y*.27)*1253.+wear.b*15.);
+        vec2 hairUV=vec2(342.-1715.*p.x,32.+fract(p.z*17.+p.x*1.6)*38.)/1254.;
+        vec3 lock=textureLod(portraits,hairUV,clamp(log2(1.02*d),0.,3.6)).rgb;
+        return (.36*dye+.71*lock)*(.59+.56*dirt.r+.35*strand);
+    }
+    if(mat==13 || mat==14 || mat==19){
+        float chalk=.83+.36*(wear.g-.38)+.27*(dirt.r-.58);
+        float pits=smoothstep(.579,.765,.44*wear.b+.56*dirt.a);
+        float scores=smoothstep(.64,.84,texture(storm,uv*vec2(1.7,23.)).r);
+        float seam=smoothstep(.74,.87,dirt.b);
+        vec3 base=mix(dye*chalk,vec3(.201,.164,.127),.71*pits);
+        return base*(1.-.36*seam)+vec3(.143,.132,.125)*scores;
+    }
+    return dye;
+}
+// Sky reflection from wet ceramic and cloth. Both the ramp and the
+// battlefield render these materials even while a squad is disembarking.
+vec3 fieldSuit(int mat, vec3 dye, vec3 p, int kit, vec3 n, vec3 v, float d){
+    if(mat==12)return dye*.97;
+    float iris;
+    vec3 base=uniformDye(mat,dye,p,kit,d,iris);
+    vec2 uv=vec2(p.x+.73*p.z,p.y+.22*p.z);
+    vec4 grit=texture(storm,uv*3.1);
+    bool armour=mat==13 || mat==14 || mat==19;
+    bool skin=mat==16 || mat==18;
+    float gloss=armour?.77:mat==20?.85:skin?.13:mat==17?.31:.23;
+    vec2 cell=uv*215.;
+    float rnd=hash2(floor(cell));
+    vec2 bead=fract(cell)-.5+vec2(.45*rnd-.22,.53*fract(rnd*19.)-.27);
+    float water=step(.603,rnd)*(1.-smoothstep(.055,.185,length(bead)))*(1.-smoothstep(1.4,4.5,d));
+    n=normalize(n+(grit.rgb-.5)*(armour?.133:skin?.042:.21)+water*vec3(bead*1.47,0.));
+    vec3 r=reflect(-v,n);
+    float rim=pow(1.-sat(dot(v,n)),3.16);
+    float sky=sat(.49+.51*n.y);
+    float band=smoothstep(.04,.73,r.y);
+    float key=sat(dot(n,sun));
+    vec3 cold=vec3(.71,.84,1.);
+    vec3 c=base*(vec3(.28,.306,.339)+sky*.28+vec3(.282,.251,.21)*key);
+    c+=gloss*(cold*(.19*band+.32*rim)+vec3(.61,.468,.378)*pow(sat(dot(r,sun)),37.));
+    c+=cold*(.026+.24*gloss)*water;
+    if(skin)c+=base*.195+vec3(.002,.059,.247)*iris;
+    return c;
 }

@@ -13,6 +13,13 @@ global honey=0xffbb7eff;
 global sky=0x98d9ffff;
 global ember=0xff755bff;
 
+// Use the last visible button rectangle for both hosts. Pointer
+// coordinates are in window units, even on a high-DPI canvas.
+global drillX= -1;
+global drillY=0;
+global drillWidth=224;
+global drillHeight=51;
+
 fn mark(x,y,s,t,c) {
     if hudCount>=12288 {return 0;}
     let v=hudVerts+12*hudCount;
@@ -56,35 +63,60 @@ fn centerLabel(x,y,str,size,spacing,col) {
     let w=label(0,0,str,size,spacing,0);
     return label(x-w/2,y,str,size,spacing,col);
 }
+fn drillHit(px,py,w,h){
+    if drillX<0 || w<=0 || h<=0 || state==LIVE || state==PAUSE {return 0;}
+    let x=px*wide/w-drillX;let y=py*tall/h-drillY;
+    return x>=0 && x<drillWidth && y>=0 && y<drillHeight;
+}
+fn drillButton(x,y){
+    drillX=x;drillY=y;
+    let rim=0x9dabbbbc;
+    bar(x,y,drillWidth,drillHeight,0x0b121ce5);
+    bar(x,y,drillWidth,2,rim);bar(x,y+drillHeight-2,drillWidth,2,rim);
+    bar(x,y,2,drillHeight,rim);bar(x+drillWidth-2,y,2,drillHeight,rim);
+    centerLabel(x+24,y+18,"K",15,1,honey);
+    bar(x+46,y+15,2,21,0x8292a496);
+    centerLabel(x+134,y+18,"BLADE DRILL",15,2,snow);
+}
 fn banner(){
     let x=wide*57/1000;let y=tall/2-195;
     // Mission display, live battlefield behind it.
     bar(x,y-2,3,18,honey);
-    label(x+17,y,"WIZARDS & SAND",13,4,snow);
+    label(x+17,y,"BATTLE OF ENFEIL",13,4,snow);
     let title="RAIN SPIRE";let key="DEPLOY";let prompt="CLICK OR PRESS ENTER";
-    if state==WON {title="SPIRE DOWN";key="REDEPLOY";}
+    if state==WON {title="LINE BROKEN";key="REDEPLOY";}
     if state==LOST {title="SIGNAL LOST";if caught {title="BLAST ZONE";}key="TRY AGAIN";}
     if state==PAUSE {title="PAUSED";key="RESUME";}
     lettering(x-3,y+50,title,79,-1,1,snow);
-    if state==TITLE || state==PAUSE {
+    if state==PAUSE && marchAge {
+        label(x,y+153,"ADVANCE WITH THE SQUAD.",17,0,snow);
+        label(x,y+180,"FACE THE BLADE AND HOLD RMB TO BLOCK.",15,0,milk);
+        label(x,y+205,"RELEASE RMB. HOLD LMB FOR A SLOW THRUST.",15,0,milk);
+    }else if state==TITLE || state==PAUSE {
         label(x,y+153,"PLANT A BOMB UNDER THE SPIRE.",17,0,snow);
         label(x,y+180,"CROSS THE FIELD. HOLD E AT THE BASE.",15,0,milk);
         label(x,y+205,"HOLD SHIFT TO SPRINT 14 M CLEAR.",15,0,milk);
     }else{
-        let px=label(x,y+165,digits(dodged,1),20,1,honey);
-        label(x+px+7,y+170,"DODGED",14,1,milk);
+        let count=dodged;let result="DODGED";
+        if inDrill() {
+            count=counterBlocks;result="PARRIES";if count==1 {result="PARRY";}
+        }
+        let px=label(x,y+165,digits(count,1),20,1,honey);
+        label(x+px+7,y+170,result,14,1,milk);
         px=label(x+140,y+165,digits(hp,1),20,1,honey);
         label(x+147+px,y+170,"HP LEFT",14,1,milk);
         px=label(x+321,y+165,digits(missionTicks/60,1),20,1,honey);
         label(x+329+px,y+170,"SEC",14,1,milk);
         if caught {label(x,y+211,"HOLD SHIFT TO SPRINT OUT OF THE BLAST.",14,1,snow);}
+        else if state==LOST && marchAge {label(x,y+211,"BLOCK THE CUT. HOLD LMB AT CLOSE RANGE.",14,1,snow);}
         else if state==LOST {label(x,y+211,"DODGE TRACERS. WALK THROUGH THE SHIELD.",14,1,snow);}
-        else {label(x,y+211,"CHARGE DETONATED   /   AREA CLEAR",14,1,sky);}
+        else if inDrill() {label(x,y+211,"BLADE DRILL   /   VANGUARD BREACHED",14,1,sky);}
+        else {label(x,y+211,"SPIRE DOWN   /   VANGUARD BREACHED",14,1,sky);}
     }
     bar(x,y+262,188,51,honey);
     centerLabel(x+94,y+280,key,15,3,dim);
     label(x,y+332,prompt,11,2,snow);
-    if blastTicks {label(x+221,y+280,"V   CRATER VIEW",13,2,snow);}
+    if state!=PAUSE {drillButton(x+204,y+262);}
     let cy=tall-65;
     let pos=x;
     pos=pos+label(pos,cy,"WASD",13,1,snow)+12;
@@ -92,13 +124,17 @@ fn banner(){
     pos=pos+label(pos,cy,"SHIFT",13,1,snow)+12;
     pos=pos+label(pos,cy,"SPRINT",12,1,milk)+39;
     pos=pos+label(pos,cy,"LMB",13,1,snow)+12;
-    pos=pos+label(pos,cy,"FIRE",12,1,milk)+39;
+    if marchAge {pos=pos+label(pos,cy,"THRUST",12,1,milk)+39;}
+    else {pos=pos+label(pos,cy,"FIRE",12,1,milk)+39;}
     pos=pos+label(pos,cy,"RMB",13,1,snow)+12;
-    pos=pos+label(pos,cy,"AIM",12,1,milk)+39;
-    pos=pos+label(pos,cy,"R",13,1,snow)+12;
-    pos=pos+label(pos,cy,"RELOAD",12,1,milk)+39;
-    pos=pos+label(pos,cy,"E",13,1,snow)+12;
-    label(pos,cy,"PLANT",12,1,milk);
+    if marchAge {pos=pos+label(pos,cy,"BLOCK",12,1,milk)+39;}
+    else {
+        pos=pos+label(pos,cy,"AIM",12,1,milk)+39;
+        pos=pos+label(pos,cy,"R",13,1,snow)+12;
+        pos=pos+label(pos,cy,"RELOAD",12,1,milk)+39;
+        pos=pos+label(pos,cy,"E",13,1,snow)+12;
+        label(pos,cy,"PLANT",12,1,milk);
+    }
     let sound="M   MUTE";if silent {sound="M   SOUND ON";}
     alignEnd(wide-x,cy,sound,12,1,snow);
 }
@@ -211,19 +247,75 @@ fn combatHud(){
         bar(x-36,y+55,72,3,0x101419bf);bar(x-36,y+55,(91-refill)*72/91,3,snow);
     }
 }
+fn caption(text,c){
+    let w=label(0,0,text,16,2,0);
+    bar((wide-w)/2-18,tall-121,w+36,42,0x0b141db7);
+    centerLabel(wide/2,tall-108,text,16,2,c);
+}
+fn marchHud(){
+    if !lineFront || breached {return 0;}
+    // Start the caption on the same tick as the spoken command.
+    let cue=age-marchStart+drawLead;
+    if inDrill() {cue=marchAge-1;}
+    if cue>=0 && cue<76 {caption("KNIVES OUT.",snow);}
+    else if cue>=103 && cue<279 {caption("SLOW BLADE PENETRATES THE SHIELD.",snow);}
+    else if cue>=279 && !engagement && advanceDistance<1050 {caption("W   /   ADVANCE WITH THE SQUAD",snow);}
+    if !marchAge {return 0;}
+    let x=wide/2;let y=tall/2;
+    let left=wide*34/1000;let bottom=tall-63;
+    let face=marchYaw;
+    if engagement {
+        let a=guardAt(0);
+        face=fixed3_atan2_mdeg(game_x(a)-game_x(player),game_z(player)-game_z(a));
+    }
+    let turn=(face-game_freecam_yaw(sight)+540000)%360000-180000;
+    if game_abs(turn)>47100 {
+        if turn<0 {label(left,y,"<<",21,1,honey);}
+        else {alignEnd(wide-left,y,">>",21,1,honey);}
+    }
+    let c=snow;
+    if hp<=34 {c=ember;}
+    bar(left,bottom+34,99,3,0x15181cd7);
+    bar(left,bottom+34,hp*99/100,3,c);
+    label(left,bottom+6,digits(hp,1),16,1,c);
+    label(left+46,bottom+9,"HP",12,1,milk);
+    // Let the colour and depth of the point carry the thrust. A single
+    // contextual hint leaves the hands and the incoming cut unobscured.
+    let threat=cutThreat();
+    if bladeTravel && !threat {return 0;}
+    let ink=milk;
+    let action="W   /   CLOSE IN";
+    if planarDistance(guardAt(0),player)<1440 {action="AIM AT THE ARMOUR";}
+    if guardIndex>=0 {action="HOLD LMB   /   SLOW THRUST";ink=honey;}
+    if bladeBounce && !raised {action="TOO FAST   /   HOLD LMB";ink=sky;}
+    if threat {action="HOLD RMB   /   BLOCK";ink=ember;}
+    if raised {
+        if parriedAt || (counterRest && !threat && guardIndex>=0) {
+            centerLabel(x,tall-55,"RELEASE BLOCK   /   HOLD LMB",14,2,honey);
+        }
+        return 0;
+    }
+    if !bladeTravel {
+        bar(x-3,y-3,6,6,0x0b141d91);
+        bar(x-2,y-2,4,4,ink);
+    }
+    if approachTicks>480 || threat || guardIndex>=0 || bladeBounce {
+        centerLabel(x,tall-55,action,14,2,ink);
+    }
+}
 fn drawHud(w,h) {
     if !hudVerts {hudVerts=alloc(12288*12);textBuffer=alloc(32);}
-    hudCount=0;
+    hudCount=0;drillX= -1;
     if hud<0 {return hudVerts;}
     wide=game_max(1100,w*900/h);tall=game_max(900,h*1100/w);
     if state==LIVE && aboard {
         if hud && flight<hatchRelease {
             let x=wide*42/1000;let y=tall-67;
             bar(x,y-2,3,17,honey);
-            label(x+15,y,"ORBITAL DESCENT",13,3,snow);
+            label(x+15,y,"ENFEIL   /   ORBITAL DESCENT",13,3,snow);
             alignEnd(wide-x,y,"ENTER   /   SKIP",12,2,milk);
         }
-    }else if state==LIVE {if hud {combatHud();}}
+    }else if state==PAUSE {banner();}
     else if craterView || (blastTicks && age<374) {
         if hud && (craterView || age>=96) {
             let text="CRATER VIEW";
@@ -231,6 +323,11 @@ fn drawHud(w,h) {
             bar(42,tall-82,185,40,0x101419be);
             label(56,tall-68,"V",13,1,honey);
             label(84,tall-68,text,13,2,snow);
+        }
+    }else if state==LIVE {
+        if hud {
+            if blastTicks {marchHud();}
+            else {combatHud();}
         }
     }else {banner();}
     return hudVerts;

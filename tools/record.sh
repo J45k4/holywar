@@ -8,7 +8,7 @@ trap 'rm -rf "$session"' EXIT
 record_with_sound() {
     local name=$1 filter=vflip sound=anull rate=30 size=1600x900 quality=17
     shift
-    if [[ $name == Distant || $name == Descent || $name == Assault || $name == Boarding || $name == Crossing || $name == Rain-Spire ]]; then
+    if [[ $name == Distant || $name == Descent || $name == Assault || $name == Boarding || $name == Crossing || $name == Rain-Spire || $name == Slow-Blade ]]; then
         size=1920x1080
         rate=60
         # Soften the cut into and out of the rain. Keep the mixer's timing.
@@ -16,6 +16,11 @@ record_with_sound() {
         if [[ $name == Rain-Spire ]]; then
             quality=20
             sound=afade=t=in:d=0.025,afade=t=out:st=42.65:d=0.4
+        elif [[ $name == Slow-Blade ]]; then
+            quality=20
+            # Let the shot fade when the squad reaches the opening.
+            filter+=,fade=t=out:st=30.6:d=1.4
+            sound=afade=t=in:d=0.025,afade=t=out:st=30.6:d=1.4,volume=-2.5dB
         elif [[ $name == Crossing ]]; then
             quality=19
             sound=afade=t=in:d=0.1,afade=t=out:st=17.7:d=0.3,volume=-2.5dB
@@ -91,6 +96,10 @@ fi
 if [[ -z "${1:-}" || "${1:-}" == crossing ]]; then
     record_with_sound Crossing crossing
     if [[ "${1:-}" == crossing ]]; then exit 0; fi
+fi
+if [[ -z "${1:-}" || "${1:-}" == blades ]]; then
+    record_with_sound Slow-Blade blades
+    if [[ "${1:-}" == blades ]]; then exit 0; fi
 fi
 if [[ -z "${1:-}" || "${1:-}" == distant ]]; then
     record_with_sound Distant distant

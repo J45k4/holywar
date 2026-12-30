@@ -83,7 +83,7 @@ fn aimDescent(i,when){
     // would send a shot from the high mount through the roof first.
     let step=when+298;let travel=24+step/2;
     let x= -975+step*185;
-    let y=approachHeight(when+travel)+1860+fixed3_cos(step*108000)*260/1000000;
+    let y=approachHeight(when+travel)+1780+fixed3_cos(step*108000)*260/1000000;
     aimCrossing(i,travel,x,y,60400);
 }
 fn aimDrive(i,ship,part,travel){

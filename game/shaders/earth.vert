@@ -16,7 +16,7 @@ void main(){
     vec4 wr=textureLod(storm,xz*.171+lo.gg*.033,0.);
     float level=lo.g*.33+wr.g*.23+.215;
     float dirt=smoothstep(.419,.539,level);
-    float size=(.018+.093*k*k)*dirt;
+    float size=(.018+.093*k*k)*dirt*(1.-calm*.63);
     if(size<.012)return;
     size*=1.-smoothstep(10.,16.,d);
     int triangle=(gl_VertexID%18)/3;

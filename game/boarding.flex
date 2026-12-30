@@ -39,3 +39,41 @@ fn boardingView(){
         watchBay(3,690-t*4/5,1480+t/7,9410-t*10,0,1340,-3270,1460);
     }
 }
+
+// Cast portrait for --capture enfeil. Pose the actual animated armour in a
+// close file after a drill replay. This only runs just before the still.
+fn enfeilPortrait(){
+    let phase=23500;
+    approachTicks=341;let j=0;
+    while j<unitCount {
+        let a=trooper(j);
+        let x=0;let z=0;
+        if j==1 {x=942;z=805;}
+        if j==2 {x= -867;z=975;}
+        if j==3 {x=612;z=2330;}
+        if j==4 {x= -478;z=2470;}
+        if j==5 {x= -1372;z=2353;}
+        if j>=6 {x=1680-(j-6)*792;z=4747+j%2*1332;}
+        game_vector(a,x,terrainAt(x,z-32600),z-32600);
+        let strideAngle=(phase+j*148127)%360000;
+        store64(a+24,strideAngle);
+        if j<6 {
+            let f=escort(j);store64(f,j);
+            store64(f+120,0);store64(f+96,0);
+            // The stance is history-dependent. Walk into the shot,
+            // taking a different number of approach steps per actor.
+            gr_zero(suitWalk(a),walkBytes());
+            let k=66+(j*13)%31;
+            while k>=0 {
+                let depth=z-32600+k*(25+j%3);
+                game_vector(a,x,terrainAt(x,depth),depth);
+                escortPose(f,a,-x*4,950,j);
+                k=k-1;
+            }
+        }else {runningPose(a,x*2,strideAngle);}
+        syncPoseHistory(a);
+        j=j+1;
+    }
+    spectator=game_freecam(154,1247,-34384,180000,0,1);
+    captureFocal=3440;hud= -1;
+}

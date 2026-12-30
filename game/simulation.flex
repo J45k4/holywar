@@ -15,6 +15,7 @@ import "passengers.flex";
 import "transport_damage.flex";
 import "missiles.flex";
 import "field.flex";
+import "march.flex";
 
 global TITLE=0;
 global LIVE=1;
@@ -240,7 +241,7 @@ fn beginPlay() {
 fn playMode() {return state;}
 fn look(dx,dy) {
     if state!=LIVE {return 0;}
-    if aboard && runOut>800 {return 0;}
+    if (aboard && runOut>800) || inCollapse() || craterView {return 0;}
     if dy && !planting {restoreAim=0;}
     let scale=103-ADS*63/1000;
     game_freecam_look(sight,game_clamp(dx,-2000,2000)*scale,-game_clamp(dy,-2000,2000)*scale);
@@ -283,9 +284,34 @@ fn walkPlayer(held,press) {
     if turning || pitch {game_freecam_look(sight,turning*(1400-ADS),pitch*(1180-ADS*85/100));}
     let running=(held&32) && f>0 && !(held&192) && !refill && !planting;
     let aim=(held&128) && !refill && !planting;
+    if marchAge {
+        running=running && approachTicks>=duelStart;
+        aim=0;
+    }
     sprint=approach(sprint,running*1000,90);
     ADS=approach(ADS,aim*1000,115);
     let speed=86+sprint*64/1000-ADS*47/1000;
+    if marchAge {
+        speed=29+sprint*48/1000;
+        // Seeing the army in the distance must not slow the walk.
+        // Shorten the stride only when actually meeting the swordsman.
+        if f>0 && approachTicks<duelStart {
+            let near=easeFlight(4750-planarDistance(player,guardAt(0)),2970);
+            speed=game_min(speed,29-near*20/1000);
+        }
+        if approachTicks>=duelStart && !breached && (held&15)==1 {
+            let a=guardAt(0);let dx=game_x(a)-game_x(player);let dz=game_z(a)-game_z(player);
+            let dir=game_freecam_yaw(sight);
+            let depth=(dx*fixed3_sin(dir)-dz*fixed3_cos(dir))/1000000;
+            let side=(dx*fixed3_cos(dir)+dz*fixed3_sin(dir))/1000000;
+            if depth>0 && game_abs(side)<180 {
+                speed=game_min(speed,game_max(0,(depth-bladeSpace)/5));
+            }
+        }
+        if approachTicks>=duelStart && !breached && (held&64) && !(held&32) &&
+           (bladeTravel || guardIndex>=0 || planarDistance(guardAt(0),player)<cutRange) {speed=game_min(speed,10);}
+        if breached {speed=speed*easeFlight(breached-18,24)/1000;}
+    }
     // Slow the target velocity before rotating it so oblique headings
     // and strafing still follow the player's aim inside the shield.
     let gap=fieldOffset();
@@ -307,20 +333,34 @@ fn walkPlayer(held,press) {
     }
     game_walk(player,ground,speedX,speedZ,jump,gravity);
     avoidLanders();
+    if marchAge {respectLine(held);}
     let floor=terrainAt(game_x(player),game_z(player));
     if walkingDeck>=0 {floor=deckFloor;}
     if game_y(player)<=floor || (wasGrounded && !jump && game_y(player)-floor<210) {
         store64(player+8,floor);store64(player+40,0);store64(player+48,1);
     }
     let run=fixed3_root(speedX*speedX+speedZ*speedZ);
-    moving=approach(moving,game_grounded(player)*game_min(1000,run*12),140);
+    let gaitScale=12;
+    if marchAge && !approachTicks {gaitScale=27;}
+    moving=approach(moving,game_grounded(player)*game_min(1000,run*gaitScale),140);
     let old=stride;
-    stride=(stride+run*42*game_grounded(player))%360000;
-    if (stride/180000!=old/180000 && run>32) || (!wasGrounded && game_grounded(player)) {
+    let gait=42;if marchAge {gait=253;}
+    stride=(stride+run*gait*game_grounded(player))%360000;
+    if marchAge && stride/180000!=old/180000 && run>6 {
+        localSound(4,95,763+stride%84);
+        localSound(32+(marchAge/24)%6,253,854+stride%165);
+    }else if (stride/180000!=old/180000 && run>32) || (!wasGrounded && game_grounded(player)) {
         localSound(4,370,940+stride%111);
     }
     let bob=fixed3_sin(stride*2)*28/1000000*moving/1000;
-    game_vector(sight,game_x(player),game_y(player)+1290+bob,game_z(player));
+    // In the quiet advance let the eye follow the loaded leg. Keep
+    // the heading steady and ease back over the boots as the files open.
+    let sway=0;
+    if marchAge && !approachTicks {
+        sway=fixed3_sin(stride)*moving/50000000;
+        sway=sway*(1000-easeFlight(engagement-80,80))/1000;
+    }
+    game_vector(sight,game_x(player)+sway*c/1000000,game_y(player)+eyeAboveGround()+bob,game_z(player)+sway*s/1000000);
 }
 
 // Nearest intersection of the centre ray with a sphere, in millimetres.
@@ -409,6 +449,7 @@ fn trace(){
             if wall<limit {return BLOCKED;}
         }
     }
+    if onMarch() && sightGuard(limit) {traceDepth=guardDepth;return PERSONAL;}
     if limit<170000 {return 4;}
     return 0;
 }
@@ -430,6 +471,7 @@ fn fire() {
         gr_copy(shot,hitSpot,24);shotKind=5;
         return 0;
     }
+    if shotKind==PERSONAL {glance(sight,shot,guardIndex,0);return 0;}
     if shotKind==4 {earthStrike(shot,traceDepth,0);}
     if shotKind==BLOCKED {
         // Keep the small ripples attached to the drifting field. The sound
@@ -445,6 +487,7 @@ fn fire() {
 fn endCamera() {
     ADS=approach(ADS,0,66);sprint=approach(sprint,0,66);
     moving=approach(moving,0,85);
+    if inCollapse() && state==LIVE && trackCollapse==1 && age>=turnBegin {return turnToRoad();}
     if collapsed && trackCollapse {
         let x=game_x(sight)-spireX;let z=game_z(sight)-spireZ;
         let horizontal=fixed3_root(x*x+z*z);
@@ -465,7 +508,7 @@ fn simulate() {
     age=age+1;hitAge=hitAge+1;hurtFlash=hurtFlash*95/100;
     recoil=approach(recoil,0,150);shake=shake*81/100;advanceShock();if step {stepGround();}
     let held=0;let press=0;
-    if state==LIVE {
+    if state==LIVE && !inCollapse() && !craterView {
         missionTicks=missionTicks+1;
         held=game_input_held(input);press=game_input_pressed(input);
         // Preserve the entire player sweep between two projectile samples.
@@ -480,16 +523,18 @@ fn simulate() {
             if refill==28 {localSound(3,610,1370);}
             if !refill {ammo=30;}
         }
-        if press&256 {reload();}
+        if (press&256) && !marchAge {reload();}
         if cooldown {cooldown=cooldown-1;}
     }
     updateCharge(held);plantView(held);
-    if state==WON || state==LOST {endCamera();}
+    let march=onMarch();
+    if inCollapse() || (state==LOST && !blastTicks) {endCamera();}
     if step || blastTicks {stepBattle();}
+    // Resolve blade contacts against this tick's animated poses.
+    if march {stepMarch(held,press);}
     pendingSweep=!step && !blastTicks;
-    if blastTicks {followFooting();}
-    if state==WON || state==LOST {listen();}
-    if state==LIVE {
+    if inCollapse() {followFooting();listen();}
+    if state==LIVE && !blastTicks && !craterView {
         if ((held|press)&64) && !cooldown && !refill && !planting {
             if ammo>0 {fire();}
             else {reload();}

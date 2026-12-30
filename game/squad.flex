@@ -4,6 +4,8 @@
 import "../flexscript/libs/game/physics.flex";
 import "breakup.flex";
 import "launchers.flex";
+import "footwork.flex";
+import "arms.flex";
 
 global squadProfile=0;
 global infantry=0;
@@ -77,29 +79,30 @@ fn attachPiece(a,j,anchor,q,x,y,z){
     gr_copy(p+24,q,32);
     if game_abs(game_z(p)-game_z(p+56))>3000 {gr_copy(p+56,p,56);}
 }
-// Solve each leg to place a boot in stance or swing, then rotate the
-// three rigid models around the hip, knee and ankle pivots.
-fn runningLeg(a,side,hip,heading,phase,height){
-    let j=2;if side>0 {j=5;}
-    let swing=game_clamp((phase-126000)*180000/234000,0,180000);
-    let z= -360+720*phase/126000;
-    if phase>126000 {z=(360*fixed3_cos(swing)+170*fixed3_sin(2*swing))/1000000;}
-    let ankle=98+fixed3_sin(swing)*(300+125*fixed3_cos(swing)/1000000)/1000000;
-    let leg=fixed3_atan2_mdeg(-z,height-ankle);
-    let span=game_min(880,fixed3_root((height-ankle)*(height-ankle)+z*z));
-    let bend=fixed3_atan2_mdeg(fixed3_root(880*880-span*span),span);
-    let toe= -fixed3_sin(swing)*(47555+24064*fixed3_cos(swing)/1000000)/1000000;
-    let joint=poseScratch+232;let knee=joint+24;let foot=knee+24;
-    let q=foot+24;let local=q+32;
-    offsetPose(joint,hip,heading,108*side,0,0);
-    composeQ(q,heading,axisQ(local,0,leg+bend));
-    attachPiece(a,j,joint,q,side*108,980,0);
-    offsetPose(knee,joint,q,0,-440,0);
-    composeQ(q,heading,axisQ(local,0,leg-bend));
-    attachPiece(a,j+1,knee,q,side*108,540,0);
-    offsetPose(foot,knee,q,0,-440,0);
-    composeQ(q,heading,axisQ(local,0,toe));
-    attachPiece(a,j+2,foot,q,side*108,100,0);
+// Running has a flight phase. Start each stance at the heel and keep
+// that foot in the same patch of mud while the body passes over it.
+fn runBoot(a,g,side,phase,old,s,c,angle,deck){
+    let p=boot(g,side);
+    let z= -319+phase/175;
+    let rise=0;let roll=0;
+    let strike=phase<old;
+    if phase>=126000 {
+        let arc=(phase-126000)*180000/234000;
+        let lift=fixed3_sin(arc);let back=fixed3_cos(arc);
+        z=41+(360*back+151*fixed3_sin(2*arc))/1000000;
+        rise=lift*(210+79*back/1000000)/1000000;
+        roll= -26000-31*(easeFlight(arc,41700)-easeFlight(arc-41700,67200))+35*easeFlight(arc-44300,92500);
+    }else{
+        roll=9000-9*easeFlight(phase,26000)-26*easeFlight(phase-83000,43000);
+    }
+    if strike || old<0 || phase>=126000 {
+        stepSite(p,a,s,c,side*103,z,angle-side*2580);
+    }
+    let y=game_y(a);
+    if !deck {y=terrainAt(game_x(p),game_z(p));}
+    store64(p+8,y+rise);store64(p+32,roll);
+    ankleFromSole(p,a,s,c,angle,1000,-1);
+    if strike && !deck {wetStep(a,p);}
 }
 fn runTrooper(i,a){
     if i>=firstGunner {return poseLauncher(i,a);}
@@ -133,31 +136,53 @@ fn runTrooper(i,a){
         x=x+side*(fixed3_sin((travel*12)%360000)*400/1000000+turn*(15000+8*seed)/1000);
     }
     z=110000-travel;
-    game_vector(a,x,terrainAt(x,z),z);
     let phase=(when*(9170+seed*26/10)+i*181521+360000*32)%360000;
-    store64(a+24,phase);
+    let dx=x-game_x(a);let dz=game_z(a)-z;
+    let g=suitWalk(a);
+    if load64(g+56)== -1 && game_abs(dx)+game_abs(dz)<235 {
+        phase=(load64(a+24)+fixed3_root(dx*dx+dz*dz)*175)%360000;
+        let aim=fixed3_atan2_mdeg(dx,dz);
+        yaw= -load64(g+24)+game_clamp(shortTurn(aim+load64(g+24)),-3300,3300);
+    }
+    game_vector(a,x,terrainAt(x,z),z);store64(a+24,phase);
     runningPose(a,-yaw,phase);
 }
 fn runningPose(a,angle,phase){
     let heading=poseScratch;let spine=heading+32;let swing=spine+32;let tmp=swing+32;
     let hip=tmp+32;let shoulder=hip+24;
     axisQ(heading,1,angle);
-    let height=874-33*fixed3_cos(phase*2-114600)/1000000;
-    offsetPose(hip,a,heading,29*fixed3_sin(phase+34400)/1000000,height,0);
-    composeQ(spine,heading,axisQ(tmp,0,-9740+1432*fixed3_sin(phase*2)/1000000));
-    composeQ(spine,spine,axisQ(tmp,1,-6589*fixed3_cos(phase)/1000000));
+    let g=suitWalk(a);let old= -1;let other= -1;
+    let deck=a>=trooper(unitCount) && load64(manifestAt((a-trooper(unitCount))/suitBytes()))==ON_DECK;
+    if load64(g+56)== -1 && planarDistance(g,a)<380 {
+        old=load64(g+40);other=(old+180000)%360000;
+    }else {beginStride(g,a,angle,0);}
+    let s=fixed3_sin(angle);let c=fixed3_cos(angle);
+    gr_copy(g,a,24);store64(g+24,angle);store64(g+40,phase);store64(g+56,-1);
+    runBoot(a,g,-1,phase,old,s,c,angle,deck);
+    runBoot(a,g,1,(phase+180000)%360000,other,s,c,angle,deck);
+    let beat=fixed3_cos(phase-56000)/1000;
+    let arc=fixed3_cos(phase*2-114600)/1000;
+    let swingArm=fixed3_cos(phase+16300)/1000;
+    let pelvis=placePelvis(g,-1,-beat/46,885-arc/30,0);
+    offsetPose(hip,a,heading,game_x(pelvis),game_y(pelvis),0);
+    composeQ(spine,heading,axisQ(tmp,0,-13540+arc*2));
+    composeQ(spine,spine,axisQ(tmp,1,-swingArm*9));
+    composeQ(spine,spine,axisQ(tmp,2,beat*3));
     attachPiece(a,0,hip,spine,0,980,0);
-    attachPiece(a,1,hip,spine,0,980,0);
     attachPiece(a,13,hip,spine,0,980,0);
+    let neck=shoulder+24;
+    offsetPose(neck,hip,spine,0,549,-14);
+    composeQ(swing,spine,axisQ(tmp,1,swingArm*7));
+    composeQ(swing,swing,axisQ(tmp,0,10820-arc));
+    attachPiece(a,1,neck,swing,0,1529,-14);
     offsetPose(shoulder,hip,spine,0,410,0);
-    composeQ(swing,spine,axisQ(tmp,0,4412*fixed3_cos(phase+28650)/1000000));
-    let j=8;while j<=12 {attachPiece(a,j,shoulder,swing,0,1390,0);j=j+1;}
-    runningLeg(a,-1,hip,heading,phase,height);
-    runningLeg(a,1,hip,heading,(phase+180000)%360000,height);
+    carryRifle(a,shoulder,spine,-3460+arc*4+swingArm*3,20900+swingArm*6,5840+beat*4,-20+beat/60,arc/56,0);
+    rifleArms(a,shoulder,spine,372+arc/10);
+    walkLeg(a,g,-1,hip,heading);walkLeg(a,g,1,hip,heading);
 }
 fn resetSquad(){
     unitHits=0;rifleBreaks=0;unitHit= -1;partHit= -1;debrisFaults=0;
-    resetDebris();
+    clearWalks();resetDebris();
     let i=0;
     while i<unitCount {
         let a=trooper(i);store64(a+32,0);store64(a+40,0);store64(a+48,0);store64(a+104,-1000);
@@ -176,7 +201,7 @@ fn stepSquad(){
     let i=0;
     while i<unitCount {
         let a=trooper(i);
-        if !down(a) {runTrooper(i,a);}
+        if !down(a) && !marchEscort(i,a) {runTrooper(i,a);}
         i=i+1;
     }
 }
@@ -219,7 +244,7 @@ fn boxEntry(u,v,box){
     return enter;
 }
 fn hitTrooper(from,to,until){
-    if state!=LIVE {return 0;}
+    if state!=LIVE || inCollapse() {return 0;}
     let high=game_y(from)>3000 && game_y(to)>3000;
     if high && !unitHits && !airActive {return 0;}
     let x=game_x(from);let z=game_z(from);

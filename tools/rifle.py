@@ -2,6 +2,7 @@
 from math import sin,cos,pi
 from pathlib import Path
 from shapes import Shapes
+from armour import bracer
 
 iron=0x32383d
 metal=0x454a4e
@@ -14,7 +15,7 @@ rubber=0x202428
 warning=0xd49d58
 
 
-def build():
+def build(out=Path('assets')):
     s=Shapes()
     box=s.box
     t=s.tube
@@ -114,6 +115,7 @@ def build():
     box((-.114,-.044,-.244),(.088,.022,.048),rubber,.006,rx=.26,ry=-.38,rz=.14)
     box((-.115,-.032,-.242),(.055,.008,.032),iron,.003,rx=.26,ry=-.38,rz=.14)
     box((-.113,-.028,-.241),(.041,.004,.021),black,.002,rx=.26,ry=-.38,rz=.14)
+    bracer(s,(-.072,-.071,-.307),(-.22,-.195,.021),.067,.03)
     e((-.039,-.042,-.312),(.053,.046,.069),rubber,2,18)
     e((-.046,-.024,-.338),(.032,.039,.061),cloth,2,16)
     for i in range(4):
@@ -126,7 +128,7 @@ def build():
         e((.032,-.026,z),(.013,.019,.012),cloth,2)
     e((-.048,.001,-.318),(.015,.016,.039),rubber,2,12,7,-.52)
     e((-.042,.01,-.342),(.013,.014,.026),cloth,2)
-    s.write(Path('assets/rifle.mesh'))
+    s.write(out/'rifle.mesh')
 
 
 if __name__=='__main__':

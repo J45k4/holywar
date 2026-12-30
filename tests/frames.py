@@ -33,8 +33,60 @@ def main():
         return sum(r>235 and g>125 and b<126 for r,g,b in colors(region(im,(.18,.14,.40,.48))))
     def electric(frame,box):
         return sum(b>212 and b>r+55 and g>r+24 for r,g,b in colors(region(frame,box)))
+    def ivory(frame,box):
+        return sum(r>205 and r>g+2 and g>b+14 and b>102 for r,g,b in colors(region(frame,box)))
     def fireball(frame,box):
         return sum(r>234 and r>g+19 and g>b+43 for r,g,b in colors(region(frame,box)))
+
+    # At the untouched rally point the dark ranks should already
+    # stand out against the sky. A uniform fog bank fails both checks.
+    for name in ("check-line","web-line","web-rally"):
+        line=read(name)
+        horizon=ImageStat.Stat(region(line,(.37,.48,.63,.508)))
+        sky=ImageStat.Stat(region(line,(.37,.417,.63,.445)))
+        assert sky.mean[1]-horizon.mean[1]>20 and horizon.stddev[1]>12, \
+            f"Missing waiting army in the rain on {name}"
+
+        assert ivory(line,(.51,.63,.75,.893))>.001*line.width*line.height, \
+            f"Missing drawn knife at the rally point on {name}"
+
+    # A quick cut lights the chest and raised forearm. The field must
+    # stay dark below the belt. The slow thrust glows at the ivory tip.
+    # The geometry and timing are checked in blades.flex.
+    for host in ("check","web"):
+        field,knife,thrust=(read(f"{host}-{name}") for name in ("personal","knife","thrust"))
+        area=field.width*field.height
+        torso=(.41,.345,.59,.65)
+        assert electric(field,torso)>.00045*area and electric(knife,torso)<.00012*area, \
+            f"Missing personal shield or lingering flare on {host}"
+        assert electric(field,(.43,.65,.54,.79))<.00014*area, \
+            f"A blade hit lit the whole body on {host}"
+        assert ivory(knife,(.51,.63,.75,.893))>.001*area, f"Missing blade on {host}"
+        def heat(box):
+            return sum(r>222 and r>g+92 and r>b+89 for r,g,b in colors(region(thrust,box)))
+        contact=heat((.44,.38,.56,.61))
+        assert contact>.002*area and contact>.78*heat((.33,.2,.66,.68)) and \
+            ivory(thrust,(.46,.44,.57,.59))>.0005*area, f"Detached blade or diffuse pressure on {host}"
+
+    # The hand can occlude the contact. Gold reflections should still
+    # reach both blades in the frame immediately after the block.
+    crossed=region(read("check-parry"),(.34,.353,.474,.571))
+    glints=sum(r>213 and r>g+18 and g>b+42 for r,g,b in colors(crossed))
+    assert glints>.003*crossed.width*crossed.height, "No visible parry behind the glove"
+
+    # The cast close-up exercises the three head variants on the same
+    # fitted armour. A missing texture or a second visor can hide the eyes.
+    def blue_eyes(im,box):
+        return sum(b>g+22 and b>r+33 and b>75 for r,g,b in colors(region(im,box)))
+    cast=read("check-enfeil")
+    for box in ((.521,.142,.543,.172),(.559,.142,.581,.172),(.15,.256,.2,.312)):
+        assert blue_eyes(cast,box)>14, "Missing eye on the veteran or scout"
+    visor=region(cast,(.844,.27,.895,.339))
+    assert sum(r>g+20 and g>b+3 and b>25 for r,g,b in colors(visor))<20, "Exposed face under a closed visor"
+    breast=region(cast,(.475,.389,.639,.557))
+    assert sum(min(rgb)>135 for rgb in colors(breast))>1800, "Missing wet chest plate"
+    badge=region(cast,(.689,.54,.734,.598))
+    assert sum(r>g+26 and r>b+21 and r>80 for r,g,b in colors(badge))>240, "Missing shoulder crest"
 
     # The same cabin and door geometry must survive both GL hosts. Count
     # overhead lights apart from the door and amber sparks apart from the HUD.
@@ -44,12 +96,13 @@ def main():
         red_lights=sum(r>169 and r>g+75 and r>b+78 for r,g,b in colors(region(cabin,bay)))
         green_lights=sum(g>149 and g>r+65 for r,g,b in colors(region(hatch,bay)))
         assert red_lights>3000 and green_lights>6000, f"Missing deployment lights in {host}"
-        # The nearest soldier's blue helmet light is visible against the
-        # red wall, including while the squad braces and the camera rolls.
+        # Both the raised visor lights and the face beneath them must
+        # stay visible as the squad braces and the camera rolls.
         for moment in (cabin,strike):
             helmet=region(moment,(.12,.31,.28,.45))
             assert sum(g>115 and b>135 and g>r+22 and b>r+29 for r,g,b in colors(helmet))>8, \
                 f"Missing standing soldier in {host}"
+            assert blue_eyes(moment,(.15,.358,.265,.402))>5, f"Missing scout in {host}"
         assert sparks(strike)>sparks(cabin)+100, f"Missing hull impact in {host}"
         pierce,breach,smoke=(read(f"{host}-{name}") for name in ("pierce","breach","smoke"))
         # The hot flash precedes the cooler holes. Smoke disperses up
@@ -112,10 +165,14 @@ def main():
         patch=region(manifest,(x,.42,x+.033,.47))
         assert sum(g>115 and g>r+42 and g>b+14 and b>68 for r,g,b in colors(patch))>20, \
             f"Missing standing survivor in 07 at {x}"
-    for x in (.355,.535):
-        suit=region(manifest,(x,.68,x+.055,.748))
-        assert sum(g<55 for r,g,b in colors(suit))>.55*suit.width*suit.height, \
-            f"Missing fallen soldier in 07 at {x}"
+    # The new fitted armour catches the light from the ramp across the
+    # centre of the aisle. The dark boots lie to the left of the plates.
+    for box in ((.444,.719,.542,.793),(.544,.729,.607,.786)):
+        plate=region(manifest,box)
+        assert sum(r>93 and g>120 and b>132 and b>r+19 for r,g,b in colors(plate))>.36*plate.width*plate.height, \
+            f"Missing fallen armour in 07 at {box}"
+    boots=region(manifest,(.311,.83,.393,.90))
+    assert sum(g<55 for r,g,b in colors(boots))>.65*boots.width*boots.height, "Missing legs across the aisle"
     play=read("web-play")
     assert min(pixel(play,.05,.97))>200, "Health bar missing in WebGL"
     mud=region(play,(.3,.935,.5,.984))
@@ -229,7 +286,7 @@ def main():
     parked,crash=map(read,("check-parked","check-crash"))
     pod=(.335,.18,.59,.69)
     assert fireball(crash,pod)>fireball(parked,pod)+1500, "Missing fragment strike on the parked ship"
-    print("Rendered transport, guards, disembarkation, hull strike, perforations, cabin smoke, open hatch, transport breakups, shield deflections and crossings, missile impacts, HUD, terrain, tracer, splash, charge, rising blast, crown, crater, broken spire, heavy impact and victory passed")
+    print("Rendered transport, guards, disembarkation, hull strike, perforations, cabin smoke, open hatch, transport breakups, shield deflections and crossings, missile impacts, HUD, terrain, tracer, splash, charge, rising blast, crown, crater, broken spire, heavy impact, waiting ranks, blade draw, quick-cut deflection, parry, slow thrust and victory passed")
 
 
 if __name__=="__main__":

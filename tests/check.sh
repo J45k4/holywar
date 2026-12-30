@@ -8,6 +8,7 @@ build/check
 echo 'Native simulation passed'
 build/flexc --target wasm32 tests/simulation.flex -o build/check.wasm
 node tests/check.mjs "$@"
+./run.sh --capture build/check-enfeil.png enfeil 808 1280 720
 ./run.sh --capture build/check-cabin.png drop 48 1280 720
 ./run.sh --capture build/check-strike.png drop 96 1280 720
 ./run.sh --capture build/check-pierce.png drop 480 1280 720
@@ -33,7 +34,12 @@ node tests/check.mjs "$@"
 ./run.sh --capture build/check-crown.png wreck 138 1280 720
 ./run.sh --capture build/check-pit.png pit 190 1280 720
 ./run.sh --capture build/check-wreck.png demo 1401 1280 720
-./run.sh --capture build/check-finish.png demo 1765 1280 720
+./run.sh --capture build/check-line.png drill 1 1280 720
+./run.sh --capture build/check-personal.png drill 962 1280 720
+./run.sh --capture build/check-knife.png drill 812 1280 720
+./run.sh --capture build/check-parry.png drill 999 1280 720
+./run.sh --capture build/check-thrust.png drill 1084 1280 720
+./run.sh --capture build/check-finish.png drill 1295 1280 720
 # The plate lands on tick 74 of this take, on the missile-scarred field.
 ./run.sh --capture build/check-mud-before.png mud2 68 1280 720
 ./run.sh --capture build/check-mud.png mud2 95 1280 720
