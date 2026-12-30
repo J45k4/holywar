@@ -155,7 +155,7 @@ fn previousAxis(f,a,b){
 }
 fn touchWreck(a,b){
     let best=ph_scratch(wreckWorld);
-    let slot=lastAxis+8*(wreckLimit*game_min(a,b)+game_max(a,b));
+    let slot=lastAxis+8*(rigidLimit*game_min(a,b)+game_max(a,b));
     let axis=load64(slot);
     let bound= -999999999999;
     if axis {
@@ -175,7 +175,7 @@ fn touchWreck(a,b){
 }
 fn hullPairs(rate){
     let i=1;
-    while i<wreckCount {
+    while i<rigidCount {
         let id=load64(wreckOrder+i*8);let j=i;
         let lo=load64(section(id)+80);
         while j && load64(section(load64(wreckOrder+(j-1)*8))+80)>lo {
@@ -184,15 +184,17 @@ fn hullPairs(rate){
         store64(wreckOrder+j*8,id);i=i+1;
     }
     i=0;
-    while i<wreckCount {
+    while i<rigidCount {
         let a=load64(wreckOrder+i*8);let x=section(a);let j=i+1;
-        while load64(x+280)==rate && j<wreckCount && load64(section(load64(wreckOrder+j*8))+80)<=load64(x+104) {
+        while load64(x+280)==rate && j<rigidCount && load64(section(load64(wreckOrder+j*8))+80)<=load64(x+104) {
             let b=load64(wreckOrder+j*8);let y=section(b);
             if load64(y+280)==rate && (!load64(x+272) || !load64(y+272)) &&
                load64(x+112)>=load64(y+88) && load64(y+112)>=load64(x+88) &&
                load64(x+120)>=load64(y+96) && load64(y+120)>=load64(x+96) &&
                (wreckAwake(x) || wreckAwake(y)) && touchWreck(a,b) {
-                mergeWreck(x,y);wreckCollisions=wreckCollisions+1;
+                if a>=wreckLimit || b>=wreckLimit {strikeAirframe(a,b);}
+                if !attachedHull(a) && !attachedHull(b) {mergeWreck(x,y);}
+                wreckCollisions=wreckCollisions+1;
             }
             j=j+1;
         }
@@ -263,6 +265,14 @@ fn rimSample(best,d,x,y,z){
     }
     store64(target,d);game_vector(target+8,x,y,z);
 }
+// Interpolate thousands of edge crossings per tick. Split the millionths
+// divisor into 64 * 15625 and use ceil(2^44/15625) for the second factor.
+// Exact through the full map width, including truncation toward zero.
+fn edgeStep(delta,t){
+    let d=(((game_abs(delta)*t)>>6)*1125899907)>>44;
+    if delta<0 {return -d;}
+    return d;
+}
 // Gap is linear inside each terrain triangle. Its minimum over a shard
 // face lies at a shard vertex, a crossing of two edges, or a terrain node
 // under the face. The last two cases let a wide plate bridge a crater.
@@ -279,9 +289,9 @@ fn rimCrossings(a,b,best,ceiling){
     }
     let t=game_min(ed,game_min(ex,ez));
     while t<1000000 {
-        let h=y+dy*t/1000000;
+        let h=y+edgeStep(dy,t);
         if h<=ceiling {
-            let u=x+dx*t/1000000;let v=z+dz*t/1000000;
+            let u=x+edgeStep(dx,t);let v=z+edgeStep(dz,t);
             let d=soilAt(u,v)-h;
             if wavePeak && d+wavePeak>load64(best) {d=d+groundOffset(u,v);}
             if d>load64(best) {rimSample(best,d,u,h,v);}

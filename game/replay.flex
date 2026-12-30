@@ -1,12 +1,48 @@
 global trackingPoint=0;
-global wreckTake=516;
+global dodgeTake=648;
+global demoPlant=815;
+global crossingPlant=882;
+global crossingLead=410;
+global wreckTake=660;
 global mudTake=228;
+fn demoIgnition(){return demoPlant+plantDuration+fuseDuration;}
 // Replays use the same keyboard and mouse controls as play.
 fn steer(yaw,pitch,speed){
     let delta=(yaw-game_freecam_yaw(sight)+540000)%360000-180000;
     let rate=103-ADS*63/1000;
     look(game_clamp(delta/rate,-speed,speed),
          game_clamp((game_freecam_pitch(sight)-pitch)/rate,-speed,speed));
+}
+// In the recording the observer turns toward the first two impacts,
+// checks the doors and then steps clear of the first incoming burst.
+fn dropTick(){
+    if !aboard {return assaultTick();}
+    if flight<hatchRelease {
+        let left=easeFlight(flight-81,59)-easeFlight(flight-180,76);
+        let right=easeFlight(flight-186,83)-easeFlight(flight-285,68);
+        let up=easeFlight(flight-350,47)-easeFlight(flight-430,71);
+        steer(-left*32+right*29,-7200+up*11-left*2+right*3,16);
+    }
+    return simulate();
+}
+// Track the starboard transport down, check the shield, then follow the
+// next burst to port. The same sidesteps keep the camera clear of the guns.
+fn assaultTick(){
+    let mask=0;
+    if sweepGun>=0 && tick-sweepStart>=34 && tick-sweepStart<74 {
+        mask=8;if dodged%2 {mask=4;}
+    }
+    let crash=easeFlight(tick-3,56)-easeFlight(tick-78,48);
+    let low=easeFlight(tick-43,58)-easeFlight(tick-143,54);
+    let high=easeFlight(tick-154,48)-easeFlight(tick-213,55);
+    let right=easeFlight(tick-230,45)-easeFlight(tick-270,42);
+    let port=easeFlight(tick-274,55)-easeFlight(tick-520,71);
+    let wing=easeFlight(tick-297,40)-easeFlight(tick-396,48);
+    let last=easeFlight(tick-585,55)-easeFlight(tick-660,47);
+    let yaw=crash*12-low*4-high*9+right*21-port*34-wing*9+last*27+easeFlight(tick-726,48)*17;
+    let pitch=18200-crash*4-low*17+high*23-right*16-port*12+wing*8-last*11-easeFlight(tick-703,49)*13;
+    steer(yaw,pitch,16);
+    setInput(mask);return simulate();
 }
 fn passTick(evade){
     // Let the first burst cross the view. Step into the resulting trench
@@ -44,13 +80,17 @@ fn breakupTick(index){
 // A dash under the spire with three changes of direction. No overrides to
 // the guns or player. Look from the incoming stream down to the moving spray.
 fn dodgeTick(){
+    let when=localTick();
     let mask=0;
-    if tick<429 {mask=33;}
-    if (tick>=113 && tick<145) || (tick>=327 && tick<357) {mask=mask|8;}
-    if (tick>=235 && tick<267) || (tick>=370 && tick<400) {mask=mask|4;}
-    if (tick>=86 && tick<169) || (tick>=210 && tick<289) || (tick>=315 && tick<373) {
+    // Reverse the last sidestep as the gun commits, before the field
+    // limits how far we can move away from the incoming burst.
+    if game_z(player)>700 {mask=33;}
+    if (when>=113 && when<145) || (when>=301 && when<319) {mask=mask|8;}
+    if (when>=235 && when<267) || (when>=319 && when<342) {mask=mask|4;}
+    if (when>=86 && when<169) || (when>=210 && when<289) || (when>=315 && when<373) {
         steer(0,-10000,7);
-    }else if tick>=373 {steer(0,32000,7);}
+    }else if when>=373 && when<494 {steer(0,-18000,7);}
+    else if when>=494 {steer(0,32000,7);}
     else {steer(0,19600,7);}
     setInput(mask);simulate();
 }
@@ -65,7 +105,7 @@ fn watchTracer(){
     game_freecam_set(sight,x+3600,1290,z+3800,-43450,-11500);
     launch(3,0);
     let i=0;
-    while i<5 {store64(station(i)+120,0);store64(station(i)+128,-170);i=i+1;}
+    while i<5 {stopFeed(i);i=i+1;}
     toggleHud();
 }
 // Isolate a short volley from the top mount. Normal muzzle, trajectories,
@@ -73,14 +113,14 @@ fn watchTracer(){
 fn watchBurst(){
     clearSalvos();
     game_place(player,-70600,0,26200);store64(player+48,1);
-    game_freecam_set(sight,-70600,1290,26200,55000,15800);
+    game_freecam_set(sight,-70600,1290,26200,55000,25400);
     let i=0;
-    while i<5 {store64(station(i)+120,0);store64(station(i)+128,-40);i=i+1;}
-    store64(station(0)+128,30-jamDuration);
+    while i<5 {stopFeed(i);i=i+1;}
+    store64(station(0)+120,1);store64(station(0)+128,30);
     toggleHud();
 }
 fn burstTick(){
-    if tick==74 {store64(station(0)+120,0);store64(station(0)+128,0);}
+    if tick==74 {stopFeed(0);}
     simulate();
 }
 // Look downrange between the two low mounts. Only the shot times and aim
@@ -90,7 +130,7 @@ fn watchFlyby(){
     game_place(player,0,0,59000);store64(player+48,1);
     game_freecam_set(sight,0,1290,59000,180000,-7400);
     let i=0;
-    while i<5 {store64(station(i)+120,0);store64(station(i)+128,0);i=i+1;}
+    while i<5 {stopFeed(i);i=i+1;}
     toggleHud();
 }
 fn rangeShot(i,x,forward){
@@ -129,33 +169,64 @@ fn tracerTick(){
     game_freecam_set(sight,game_x(sight),game_y(sight),game_z(sight),yaw-lead,pitch+2300-lead);
 }
 fn demoTick(){
+    let when=localTick();
     let mask=0;
-    if tick>=19 && tick<64 {mask=33;}
-    if tick>=62 && tick<111 {
+    // Follow the tracer stream up to the crown before sighting the low gun.
+    if when<62 {steer(0,41900,8);}
+    if when>=19 && when<64 {mask=33;}
+    if when>=62 && when<111 {
         let p=gunPos(3);
         let x=game_x(p)-game_x(sight);let y=game_y(p)-game_y(sight);let z=game_z(p)-game_z(sight);
         steer(fixed3_atan2_mdeg(x,-z),fixed3_atan2_mdeg(y,fixed3_root(x*x+z*z)),18);
-        if tick>=68 {mask=128;}
-        if tick>=81 && integrity(3) {mask=mask|64;}
-    }else if tick>=111 && tick<212 {
-        if tick<158 {mask=8;}
-        if tick<159 {steer(0,-11000,8);}
-        else if tick<183 {steer(-36000,-14000,15);}
+        if when>=68 {mask=128;}
+        if when>=81 {mask=mask|64;}
+    }else if when>=111 && when<212 {
+        if when<158 {mask=8;}
+        if when<159 {steer(0,-11000,8);}
+        else if when<183 {steer(-36000,-14000,15);}
         else {steer(0,5800,15);}
-    }else if tick>=212 && tick<620 {
-        if tick<602 {mask=33;}
-        if tick>=253 && tick<291 {mask=mask|4;}
-        if tick>=392 && tick<429 {mask=mask|8;}
-        if tick>=476 && tick<514 {mask=mask|4;}
-        steer(0,5000,8);
-    }else if tick>=620 && tick<745 {
+    }else if when>=212 && when<demoPlant {
+        if game_z(player)>700 {mask=33;}
+        if when>=228 && when<266 {mask=mask|4;}
+        if when>=347 && when<384 {mask=mask|8;}
+        if when>=469 && when<507 {mask=mask|4;}
+        let dip=easeFlight(when-453,52)-easeFlight(when-647,54);
+        steer(0,5000-dip*23,8);
+    }else if when>=demoPlant && !fuse && state==LIVE {
         mask=PLANT;
-    }else if tick>=745 && tick<934 {
+    }else if fuse>54 {
         mask=33;
-        steer(0,0,12);
-    }else if tick>=934 && state==LIVE {
-        steer(180000,25700,25);
+        steer(0,-9000,12);
+    }else if fuse {
+        steer(180000,25700,37);
     }
+    setInput(mask);return simulate();
+}
+
+// One continuous backpedal, keeping the approaching barrage in view.
+fn crossingTick(){
+    let t=localTick();
+    if t<495 {return demoTick();}
+    let mask=0;
+    if t<crossingPlant {
+        let turn=easeFlight(t-508,65)-easeFlight(t-740,60);
+        let rise=easeFlight(t-508,64)-easeFlight(t-724,60);
+        steer(turn*178,-13900+rise*19+easeFlight(t-780,49)*20,53);
+        let yaw=game_freecam_yaw(sight);
+        // Choose the nearest of eight movement directions as we turn.
+        let s=fixed3_sin(yaw);let c=fixed3_cos(yaw);
+        if game_z(player)>720 {
+            if c>384000 {mask=33;}
+            if c< -384000 {mask=2;}
+            if s>384000 {mask=mask|4;}
+            if s< -384000 {mask=mask|8;}
+            if t<507 {mask=mask|4;}
+        }
+    }else if !fuse && state==LIVE {mask=PLANT;}
+    else if fuse>54 {
+        mask=33;
+        steer(0,-5000,12);
+    }else if fuse {steer(180000,25700,37);}
     setInput(mask);return simulate();
 }
 
@@ -164,50 +235,63 @@ fn demoTick(){
 fn stageWreck(seed,when){
     resetGame(LIVE);hud= -1;
     seedWreck(seed);
-    while tick<when {demoTick();if mixer {soundBlock(400);}}
+    while localTick()<when {demoTick();if mixer {soundBlock(400);}}
     return state==LIVE && fuse>0;
 }
 // Two views of the last 1.2 s of the fuse with different fracture seeds.
 fn watchWreck(second){
     let seed=72941;if second {seed=360746;}
-    if !stageWreck(seed,938) || fuse!=72 {return 0;}
+    if !stageWreck(seed,demoIgnition()-72) || fuse!=72 {return 0;}
     let z=43500;let y=terrainAt(0,z);
     game_place(player,0,y,z);store64(player+48,1);
-    game_freecam_set(sight,0,y+1290,z,0,23100);
+    game_freecam_set(sight,0,y+1290,z,0,32200);
     speedX=0;speedZ=0;setInput(0);listen();
     return 1;
 }
 // Start on the right flank before the next gun picks a lane. A left
 // sidestep brings the observer and listener to 100 m from the spire.
 fn watchDistant(){
-    if !stageWreck(72941,820) || fuse!=190 {return 0;}
+    if !stageWreck(72941,demoIgnition()-190) || fuse!=190 {return 0;}
     let x=37305;let z=92916;let y=terrainAt(x,z);
     game_place(player,x,y,z);store64(player+48,1);
-    game_freecam_set(sight,x,y+1290,z,fixed3_atan2_mdeg(-30500,95100),17400);
+    game_freecam_set(sight,x,y+1290,z,fixed3_atan2_mdeg(-30500,95100),25500);
+    // The observer didn't cross the field. Leave the soldier's held breath
+    // and unfinished collision sweep behind when switching listeners.
+    resetHelmet();pendingSweep=0;senseField();
     speedX=0;speedZ=0;setInput(0);listen();
     while fuse>180 {simulate();if mixer {soundBlock(400);}}
     return 1;
 }
 fn distantTick(){
-    let mask=0;if fuse>96 {mask=4;}
+    // Let the cannon lock before the observer steps left.
+    let mask=0;if fuse<=161 && fuse>77 {mask=4;}
     setInput(mask);simulate();
 }
 fn wreckFinished(){
     return collapsed && state==WON && !wreckFaults && !cutFault && wreckTouchdowns>wreckCount*4/5;
 }
-// Two ground-level views of the second breakup. Disable automatic tracking
+// Allow roughly a second of lead-in for each actual contact.
+fn mudStart(panel){
+    if panel==1 {return 359;}
+    if panel==2 {return 216;}
+    return 305;
+}
+// Three ground-level views of the second breakup. Disable automatic tracking
 // so the moving ground, boots and upper body drive the entire camera motion.
 fn watchMud(panel){
     if !watchWreck(1) {return 0;}
     while fuse || age<54 {simulate();if mixer {soundBlock(400);}}
     if state!=WON || !collapsed {return 0;}
     trackCollapse=0;
-    let x= -34000;let z=48800;let yaw= -13445;let pitch= -8100;
-    if panel {x=20600;z=37700;yaw=37804;pitch= -10500;}
+    let x= -64154;let z=50740;let yaw=120000;let pitch= -11500;
+    // Frame the 24,125 kg plate's first contact at (-69.073, -52.452) m.
+    if panel==1 {x= -69073;z= -59802;yaw=180000;pitch= -10100;}
+    // A cut section reaches the sixth transport.
+    if panel==2 {x=39200;z=35900;yaw=0;pitch=11000;}
     let y=terrainAt(x,z);
     game_place(player,x,y,z);store64(player+48,1);
     game_freecam_set(sight,x,y+1290,z,yaw,pitch);
     resetStance();listen();
-    while age<210 {simulate();if mixer {soundBlock(400);}}
+    while age<mudStart(panel) {simulate();if mixer {soundBlock(400);}}
     return 1;
 }

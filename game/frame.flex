@@ -4,15 +4,41 @@ import "simulation.flex";
 import "hud.flex";
 import "wreck_mesh.flex";
 import "terrain_draw.flex";
+import "air_draw.flex";
 
 global frame=0;
 global overhead=0;
+global deckEye=0;
 global captureFocal=0;
-fn frameBytes(){return 996*16;}
-fn showCharge(){return planting || fuse;}
+global renderLag=0;
+fn battleMillis(start){return ((tick-start)*1000+battleFraction)/60;}
+fn frameBytes(){return 1023*16;}
+fn drawPort(slot,p){
+    vertex4(slot,game_x(p)+spireX,game_y(p)+altitude,game_z(p)+spireZ,
+            battleMillis(load64(p+24)),1000);
+}
+// The shield and the shattered hull are mutually exclusive. Borrow the
+// impact slots until collapse so the WebGL block still fits in 16 KiB.
+fn drawClosingPorts(){
+    let count=0;let j=0;
+    while j<closingPorts {
+        let p=firingPort(5+j);
+        if tick-load64(p+24)<10 {drawPort(972+count,p);count=count+1;}
+        j=j+1;
+    }
+    vertex4(967,count,0,0,0,1);
+}
+// In reach of the field, add the two faces of the resisting layer.
+fn fieldVertices(){
+    if !collapsed && !aboard && fieldOffset()<fieldHalfWidth+4000 {return 144*27*6;}
+    return 144*25*6;
+}
+fn showWeapon(){return !spectator && !craterView && (!aboard || runOut>530);}
+fn showCharge(){return (!spectator && planting) || fuse;}
 fn showBlast(){return blastTicks && age<150;}
 fn lightQuads(){
-    let count=5+24*12+216*5+40+66*unitCount+12*wreckCount;
+    let count=5+24*12+175*5+40+66*unitCount+12*wreckCount+24*passengerEffects;
+    count=count+ricochetSlots*2;
     if blastTicks && age<138 {count=count+396;}
     return count;
 }
@@ -22,6 +48,22 @@ fn vertex4(i,x,y,z,w,scale) {
     render_float(v+8,z,scale);render_float(v+12,w,scale);
 }
 fn xyz4(i,p,n) {vertex4(i,game_x(p),game_y(p),game_z(p),n,1000);}
+fn drawSuit(a,first){writeSuit(frame+first*16,a);}
+fn drawCabin(){
+    // Crew and wreckage never coexist. Reuse the hull slots to stay
+    // within WebGL2's guaranteed 16 KiB uniform block size.
+    let i=0;
+    while i<crewCount {
+        let a=crewMember(i);
+        drawSuit(a,732+i*kitParts*2);
+        xyz4(956+i,a,load64(seat(shipCount-1,i))*1000);
+        i=i+1;
+    }
+    vertex4(371,1000,door,runOut,heightAboveGround()*1000,1000);
+    vertex4(964,cabinTime*1000/60,flight*1000/60,thrust,(flight>=hatchRelease)*1000,1000);
+    vertex4(965,hullHit,hitSide*1000,impactAge*1000/60,hitZ,1000);
+    vertex4(966,game_y(lander(shipCount-1)),game_y(airframeState(shipCount-1)),0,0,1000);
+}
 // A render-only camera, available after detonation. The listener, movement
 // and all ground response stay at the player's actual position.
 fn craterCamera(){
@@ -37,14 +79,24 @@ fn craterCamera(){
 }
 fn drawFrame(w,h) {
     if !frame {frame=gr_zero(alloc(frameBytes()),frameBytes());}
+    // Interpolate completed sweeps only. Never extrapolate a fast body
+    // through a player, a shield contact or a terrain impact.
+    renderLag=(1000-battleFraction)*game_min(1000,fieldLoad*2+innerSide);
     if cutReady && !collapsed {buildWreckMesh(4);}
     let camera=sight;let bank=groundRoll;let lean=groundPitch;
+    if aboard {bank=cabinBank;lean=cabinPitch;}
     if craterView {camera=craterCamera();bank=0;lean=0;}
+    if spectator {camera=spectator;bank=0;lean=0;}
     let yaw=game_freecam_yaw(camera);
     let s=fixed3_sin(yaw);let c=fixed3_cos(yaw);
     let pitch=game_freecam_pitch(camera)+lean;
     let fy=fixed3_sin(pitch);let cp=fixed3_cos(pitch);
     let focal=1940-sprint*98/1000+ADS*1850/1000;
+    if aboard {
+        // Keep the full crown in view as the eye clears the troop bay.
+        // Settle onto the normal rifle lens before returning control.
+        focal=1450-150*easeFlight(flight-640,53)/1000+640*easeFlight(flight-716,27)/1000;
+    }
     // A distant recording already has room for the plume. Hold its lens
     // steady while the normal tracking camera follows the falling hull.
     if captureFocal {focal=captureFocal;}
@@ -59,11 +111,18 @@ fn drawFrame(w,h) {
         focal=focal-(748+spread)*game_min(25,age)/25;
     }
     if craterView {focal=1220;}
-    xyz4(0,camera,tick*1000/60);
+    // See the live battlefield through holes while the ramp is still
+    // locked. Cabin vibration stays local to the deck and the listener.
+    if aboard {
+        if !deckEye {deckEye=alloc(24);}
+        game_vector(deckEye,game_x(camera),game_y(camera)+game_y(lander(shipCount-1)),game_z(camera));
+        camera=deckEye;
+    }
+    xyz4(0,camera,localTick()*1000/60);
     // Bank the camera basis in world space so near and distant surfaces
     // move with the eye. Keep the underlying look controller independent.
     let cr=fixed3_cos(bank);let sr=fixed3_sin(bank);
-    selectGround(camera,w,h,focal,s,c,fy,cp,sr,cr);
+    if exteriorVisible() {selectGround(camera,w,h,focal,s,c,fy,cp,sr,cr);}
     let ux= -s*fy/1000000;let uz=c*fy/1000000;
     vertex4(1,(c*cr+ux*sr)/1000000,cp*sr/1000000,(s*cr+uz*sr)/1000000,w*1000000/h,1000000);
     vertex4(2,(ux*cr-c*sr)/1000000,cp*cr/1000000,(uz*cr-s*sr)/1000000,focal*1000,1000000);
@@ -73,15 +132,16 @@ fn drawFrame(w,h) {
     vertex4(6,w,h,hp,hud,1);
     xyz4(7,beacon,(!collapsed)*1000);
     vertex4(8,altitude,hullTop,hullRadius,fieldRadius,1000);
-    vertex4(9,sweepGun,dodged,focused,shotKind,1);
+    vertex4(9,sweepGun,dodged,rifleBlocks,shotKind,1);
     let i=0;
     while i<5 {
         let rec=station(i);
-        xyz4(10+i,gunPos(i),integrity(i)*1000/mountHealth);
-        xyz4(15+i,rec+24,(tick-jammedAt(i))*1000/60);
+        xyz4(10+i,gunPos(i),liveFeed(i)*1000);
+        xyz4(15+i,rec+24,0);
+        drawPort(1004+i,firingPort(i));
         xyz4(20+i,aimPoint(i),load64(rec+152)*1000);
-        xyz4(25+i,muzzle(i),(tick-load64(rec+144))*1000/60);
-        xyz4(33+i,splashAt(i),(tick-load64(splashAt(i)+24))*1000/60);
+        xyz4(25+i,muzzle(i),battleMillis(load64(rec+144)));
+        xyz4(33+i,splashAt(i),battleMillis(load64(splashAt(i)+24)));
         let j=0;
         while j<slots {
             let b=roundAt(i,j);
@@ -93,37 +153,52 @@ fn drawFrame(w,h) {
         j=0;
         while j<16 {
             let spray=splashHistory(i,j);
-            xyz4(280+i*16+j,spray,(tick-load64(spray+24))*1000/60);
+            xyz4(280+i*16+j,spray,battleMillis(load64(spray+24)));
             j=j+1;
         }
         i=i+1;
     }
+    vertex4(996,spireX,altitude,spireZ,fieldOffset(),1000);
+    xyz4(1001,player,fieldHalfWidth);
+    // Spare room under the 16 KiB WebGL2 uniform block minimum.
+    vertex4(1002,battleMillis(0),fieldLoad,innerSide,fieldPulse,1000);
+    vertex4(1003,interference,holdingBreath*1000,battleFraction,transits*1000,1000);
+    i=0;
+    while i<ricochetSlots {
+        let b=ricochet(i);
+        xyz4(1009+i*2,b,load64(b+72)*1000);
+        xyz4(1010+i*2,b+48,0);
+        i=i+1;
+    }
+    i=0;
+    while i<4 {
+        let mark=rifleMarks+32*i;
+        vertex4(997+i,game_x(mark)+spireX,game_y(mark)+altitude,game_z(mark)+spireZ,
+                battleMillis(load64(mark+24)),1000);
+        i=i+1;
+    }
     xyz4(30,shot,hitAge*1000/60);
-    vertex4(31,tilt,lift,pressure,game_abs(liftRate),1000);
+    if spectator {vertex4(31,0,0,0,0,1);}
+    else {vertex4(31,tilt,lift,pressure,game_abs(liftRate),1000);}
     vertex4(32,game_max(1100,w*900/h)*1000,game_max(900,h*1100/w)*1000,planting*1000/plantDuration,shake,1000);
     xyz4(38,shockPoint,(tick-shockTick)*1000/60);
     xyz4(39,charge,fuse*1000/60);
     i=0;
     while i<unitCount {
         let a=trooper(i);
-        if down(a) {xyz4(372+i,a+56,-1000-(tick-load64(a+32))*1000/60);}
+        if down(a) {xyz4(372+i,a+56,-1000-battleMillis(load64(a+32)));}
         else {vertex4(372+i,game_x(a),game_z(a),game_y(a),load64(a+24)*3142/180000,1000);}
-        xyz4(720+i,a+80,(tick-load64(a+104))*1000/60);
-        let j=0;
-        while j<kitParts {
-            let p=pieceAt(a,j);let slot=384+2*(i*kitParts+j);
-            let extent=kit(j)+24;
-            xyz4(slot,p,game_max(game_x(extent),game_max(game_y(extent),game_z(extent))));
-            vertex4(slot+1,game_x(p+24),game_y(p+24),game_z(p+24),load64(p+48),1000000);
-            j=j+1;
-        }
+        xyz4(720+i,a+80,battleMillis(load64(a+104)));
+        drawSuit(a,384+i*kitParts*2);
         i=i+1;
     }
-    if collapsed {drawWreckFrame();}else {gr_zero(frame+360*16,16);}
-    drawMud();
+    if collapsed {drawWreckFrame();}else {gr_zero(frame+360*16,16);drawClosingPorts();}
+    prepareView(camera,w,h,focal,s,fy,c,cp);
+    drawAir(camera);drawMud();
     vertex4(367,wavePeak,groundPitch,groundRoll,wreckDents,1);
     vertex4(368,mudCount,wreckHits,groundOffset(game_x(player),game_z(player)),neckRise,1);
     vertex4(369,blastTicks*1000/60,blastHeight(),ruptureStep*60,wreckLaunched*1000,1000);
     vertex4(370,plumeHeight(),pitRadius,terrainAt(game_x(charge),game_z(charge)),craterView*1000,1000);
+    if aboard {drawCabin();}else {gr_zero(frame+371*16,16);}
     return frame;
 }

@@ -16,6 +16,7 @@ fn stanceMoving(){
 fn followFooting(){
     let x=game_x(player);let z=game_z(player);
     let floor=terrainAt(x,z);
+    if walkingDeck>=0 {floor=deckFloor;}
     let rise=0;let pitch=0;let roll=0;
     let eyeHeight=game_y(sight);
     if blastTicks {

@@ -4,9 +4,9 @@ fn checkShock(){
     while side<=1 {
         let b=groundedShot();
         game_place(player,side*3000,0,0);
-        walkTicks(0,burstFlight-1);
+        while tick<burstFlight-1 {simulate();}
         if pressure || lift || tilt || detonations {return 148;}
-        walkTicks(0,1);
+        while tick<burstFlight {simulate();}
         if pressure<500 || pressure>600 || distance(shockPoint,b) || shockTick!=tick || hp!=100 {return 149;}
         let yaw=game_freecam_yaw(sight);let pitch=game_freecam_pitch(sight);
         walkTicks(0,1);
@@ -19,7 +19,8 @@ fn checkShock(){
            game_freecam_yaw(sight)!=yaw || game_freecam_pitch(sight)!=pitch {return 152;}
         side=side+2;
     }
-    groundedShot();game_place(player,9000,0,0);walkTicks(0,burstFlight+2);
+    groundedShot();game_place(player,9000,0,0);
+    while tick<burstFlight+2 {simulate();}
     if !detonations || pressure || tilt || lift || shockTick>=0 {return 153;}
     // An alternating signal loses its highs briefly. Both channels keep
     // their polarity and recover to full bandwidth after the transient.
@@ -61,13 +62,15 @@ fn checkImpulse(a){
     return shotKind==5 && distance(expected,actual)<50;
 }
 fn checkPieces(){
-    resetGame(LIVE);walkTicks(0,124);
+    resetGame(LIVE);walkTicks(0,125);
     let a=trooper(0);
-    if unitHits || down(a) {return 157;}
+    // The two earlier crossings catch other runners. The opening
+    // strafe must still hit the leader on its own contact tick.
+    if unitHits!=2 || passengerHits || down(a) || !down(trooper(4)) || !down(trooper(10)) {return 157;}
     walkTicks(0,1);
-    if unitHits!=1 || unitHit!=0 || !down(a) || rifleBreaks || down(trooper(1)) {return 158;}
+    if unitHits!=3 || unitHit!=0 || !down(a) || rifleBreaks || down(trooper(1)) {return 158;}
     let w=debrisWorld;
-    if load64(w+8)!=kitParts+1 || load64(w+16)!=kitParts {return 159;}
+    if load64(w+8)!=3*kitParts+1 || load64(w+16)!=3*kitParts {return 159;}
     // The release point must lie on a real passing tracer. It continues
     // through the suit to the mud, with no synthetic impact underneath.
     let j=0;let hit=0;let point=a+56;
@@ -82,12 +85,16 @@ fn checkPieces(){
     let when=load64(hit+96);
     walkTicks(0,8);
     if load64(hit+96)==when && load64(hit+104)>0 {return 161;}
-    if game_y(helmet)<=game_y(before)+240 || game_ph_mm(load64(headBody+72))>=vy-700 ||
-       distance(helmet+24,before+24)<70000 {return 162;}
+    // The steeper trajectory sends the helmet over a low arc. It has
+    // turned past its apex eight ticks later, with gravity acting throughout.
+    let falling=game_ph_mm(load64(headBody+72));
+    if vy<=0 || falling>=0 || game_abs(vy-falling-1308)>100 ||
+       game_y(helmet)<=game_y(before) || distance(helmet+24,before+24)<70000 {return 162;}
     togglePause();gr_copy(before,helmet,56);walkTicks(0,12);
     if distance(helmet,before) || distance(helmet+24,before+24) {return 163;}
-    togglePause();walkTicks(0,18);
-    if unitHits!=1 || debrisFaults || distance(pieceAt(a,0),pieceAt(a,12))<1200 {return 164;}
+    // Measure separation before the pieces tumble back into the trench.
+    togglePause();walkTicks(0,4);
+    if unitHits!=3 || passengerHits || debrisFaults || distance(pieceAt(a,0),pieceAt(a,12))<1200 {return 164;}
 
     // Reset restores the running pose, reuses the arena and clears debris.
     // Isolate a rifle hit between two simulation ticks on pristine ground.
@@ -97,7 +104,7 @@ fn checkPieces(){
     // separating connections have equal and opposite reactions.
     pointAt(pieceAt(a,0));
     if !checkImpulse(a) || rifleBreaks!=1 || unitHits!=1 || unitHit || debrisWorld!=w ||
-       distance(shot,a+56) || hits || detonations {return 166;}
+       distance(shot,a+56) || rifleBlocks || detonations {return 166;}
     walkTicks(0,220);
     if load64(a+48)!=restTicks || debrisFaults || detonations || load64(a+104)<=10 ||
        load64(a+104)>=tick-restTicks || game_y(a+80) {return 167;}
@@ -146,7 +153,9 @@ fn checkPile(){
         if !down(a) {return 188;}
         i=i+1;
     }
-    walkTicks(0,210);
+    // The launcher on the third suit can roll for longer than a rifle.
+    while tick<320 && (load64(top+48)<restTicks || load64(base+48)<restTicks ||
+                      load64(remote+48)<restTicks) {walkTicks(0,1);}
     if load64(top+48)!=restTicks || load64(base+48)!=restTicks || load64(remote+48)!=restTicks {return 189;}
     let w=debrisWorld;let p=pieceAt(base,0);
     metreVector(pieceBody(top,0)+8,game_x(p)+5,1300,game_z(p));
@@ -174,7 +183,7 @@ fn checkMachine(samples,bytes){
     resetGame(TITLE);
     if silent {toggleAudio();}
     if initMachine(samples,bytes-1) || !initMachine(samples,bytes) || powered {return 173;}
-    resetGame(LIVE);clearSalvos();startMachine(1);
+    resetRange();startMachine(1);
     if !powered || sa_pending(mixer)!=2 || sa_emitter_voice(motor) {return 174;}
     // Both effects must arrive at the core's three-dimensional distance.
     let travel=soundTravelSamples(core);
@@ -187,11 +196,11 @@ fn checkMachine(samples,bytes){
     let id=sa_emitter_voice(motor);
     let roar=sa_emitter_voice(bellow);
     if !id || !roar || sa_active(mixer)!=2 || sa_pending(mixer) {return 176;}
-    altitude=10400;pressure=900;runMachine();
+    spireX=941;spireZ=389;altitude=10400;pressure=900;runMachine();
     if load64(sa_voice(mixer,roar)+SA_GAIN)>180 {return 186;}
     pressure=0;runMachine();
     if load64(sa_voice(mixer,roar)+SA_GAIN)!=1150 {return 187;}
-    if game_y(sa_voice(mixer,id))!=12700 {return 177;}
+    if game_y(sa_voice(mixer,id))!=12700 || game_x(sa_voice(mixer,id))!=spireX || game_z(sa_voice(mixer,id))!=spireZ {return 177;}
     turnMachine(2);if sa_pending(mixer)!=1 {return 178;}
     let n=0;while n<285 {soundBlock(400);n=n+1;}
     if sa_emitter_voice(motor)!=id || sa_active(mixer)!=1 {return 179;}

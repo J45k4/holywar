@@ -2,37 +2,37 @@
 // in the air stays at 120 Hz. Potentially touching bodies always share
 // the finest rate in their connected set for the whole 60 Hz tick.
 global stepQueue=0;
-fn landingRate(i,s){
+fn landingRate(id,s){
     if load64(s+88)>=1400 || !wreckAwake(s) {return 2;}
-    let v=wreckBody(i)+64;let speed2=ph_vdot(v,v);
+    let v=wreckBody(id)+64;let speed2=ph_vdot(v,v);
     if ph_lt(0x44440000,speed2) {return 8;} // 28 m/s
     if ph_lt(0x43440000,speed2) {return 4;} // 14 m/s
     return 2;
 }
 fn sweptBounds(){
     let i=0;
-    while i<wreckCount {
-        let v=wreckBody(i)+64;
+    while i<rigidCount {
+        let v=wreckBody(rigidId(i))+64;
         let speed=game_ph_mm(ph_sqrt(ph_vdot(v,v)));
         let spin=game_ph_mm(ph_sqrt(ph_vdot(v+24,v+24)));
         // A vertex moves at most the translation plus arc length. Add
         // skin for gravity, split correction and rounding.
-        store64(section(i)+288,110+(speed+spin*load64(cell(i)+104)/1000)/60);
+        store64(section(rigidId(i))+288,110+(speed+spin*load64(cell(rigidId(i))+104)/1000)/60);
         i=i+1;
     }
 }
 fn shareRate(rate){
     let i=0;let head=0;let tail=0;
-    while i<wreckCount {
-        let s=section(i);
+    while i<rigidCount {
+        let s=section(rigidId(i));
         if load64(s+280)==rate {store64(stepQueue+tail,s);tail=tail+8;}
         i=i+1;
     }
     while head<tail {
         let a=load64(stepQueue+head);head=head+8;
         i=0;
-        while i<wreckCount {
-            let b=section(i);
+        while i<rigidCount {
+            let b=section(rigidId(i));
             if load64(b+280)<rate {
                 let r=load64(a+288)+load64(b+288);
                 if load64(a+80)<=load64(b+104)+r && load64(b+80)<=load64(a+104)+r &&

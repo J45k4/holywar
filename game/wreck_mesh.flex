@@ -31,6 +31,20 @@ fn drawMud(){
         render_float(mudBuffer+24,pitRadius,1000);render_float(mudBuffer+28,pitDepth,1000);
         mudCount=1;
     }
+    // The same material leaves a missile crater as a heavy wreck landing.
+    // Use the contact height before excavation, even for overlapping holes.
+    let j=0;
+    while airActive && j<missileSlots && mudCount<markLimit {
+        let m=missile(j);let t=load64(m+72);
+        if load64(m+48)==3 && tick-t<=114 {
+            let dst=mudBuffer+32*mudCount;
+            airVector(dst,m,(tick-t)*1000/60,1000);
+            render_float(dst+16,0,1);render_float(dst+20,0,1);
+            render_float(dst+24,missileRadius(t),1000);render_float(dst+28,missileDepth(t),1000);
+            mudCount=mudCount+1;
+        }
+        j=j+1;
+    }
     while i && mudCount<markLimit {
         i=i-1;let mark=impactMark(i);
         let elapsed=tick-load64(mark+24);

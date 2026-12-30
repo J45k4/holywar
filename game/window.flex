@@ -71,6 +71,7 @@ fn handleEvents(event) {
                 if state!=LIVE {return 0;}
                 togglePause();grabMouse(0);
             }else if code==40 && state!=LIVE {deploy();}
+            else if code==40 && aboard {leaveTransport();}
             else if code==11 {toggleHud();}
             else if code==25 {toggleCraterView();}
             else if code==16 {toggleAudio();}

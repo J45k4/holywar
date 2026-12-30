@@ -69,17 +69,16 @@ fn banner(){
     if state==TITLE || state==PAUSE {
         label(x,y+153,"PLANT A BOMB UNDER THE SPIRE.",17,0,snow);
         label(x,y+180,"CROSS THE FIELD. HOLD E AT THE BASE.",15,0,milk);
-        label(x,y+205,"RUN 14 M CLEAR BEFORE IT BLOWS.",15,0,milk);
+        label(x,y+205,"HOLD SHIFT TO SPRINT 14 M CLEAR.",15,0,milk);
     }else{
         let px=label(x,y+165,digits(dodged,1),20,1,honey);
         label(x+px+7,y+170,"DODGED",14,1,milk);
-        let precision=0;if fired {precision=hits*100/fired;}
-        px=label(x+140,y+165,digits(precision,1),20,1,honey);
-        label(x+147+px,y+170,"% HITS",14,1,milk);
+        px=label(x+140,y+165,digits(hp,1),20,1,honey);
+        label(x+147+px,y+170,"HP LEFT",14,1,milk);
         px=label(x+321,y+165,digits(missionTicks/60,1),20,1,honey);
         label(x+329+px,y+170,"SEC",14,1,milk);
-        if caught {label(x,y+211,"RUN BEYOND THE BLAST RADIUS.",14,1,snow);}
-        else if state==LOST {label(x,y+211,"DODGE TRACERS. FIVE HITS JAM A GUN.",14,1,snow);}
+        if caught {label(x,y+211,"HOLD SHIFT TO SPRINT OUT OF THE BLAST.",14,1,snow);}
+        else if state==LOST {label(x,y+211,"DODGE TRACERS. WALK THROUGH THE SHIELD.",14,1,snow);}
         else {label(x,y+211,"CHARGE DETONATED   /   AREA CLEAR",14,1,sky);}
     }
     bar(x,y+262,188,51,honey);
@@ -130,11 +129,11 @@ fn objectiveHud(){
         d=planarDistance(player,charge);
         let clear=d>=dangerRadius;
         if clear {col=sky;task="CLEAR";}
-        else {col=ember;task="RUN";}
+        else {col=ember;task="SPRINT";}
         bar(x-150,31,300,65,0x10161ddd);
         label(x-130,46,task,16,2,col);
-        n=label(x-46,47,digits(d/1000,1),15,1,snow);
-        label(x-46+n,47," / 14 M",15,1,milk);
+        n=label(x-30,47,digits(d/1000,1),15,1,snow);
+        label(x-30+n,47," / 14 M",15,1,milk);
         let tenth=(fuse+5)/6;
         n=label(x+78,45,digits(tenth/10,1),18,0,col);
         n=n+label(x+78+n,45,".",18,0,col);
@@ -150,7 +149,7 @@ fn objectiveHud(){
         bar(x-125,tall/2-195,250,4,0x565e65ff);
         bar(x-125,tall/2-195,250*planting/plantDuration,4,honey);
     }else if !incoming {
-        let turn=(fixed3_atan2_mdeg(-game_x(player),game_z(player))-game_freecam_yaw(sight)+540000)%360000-180000;
+        let turn=(fixed3_atan2_mdeg(spireX-game_x(player),game_z(player)-spireZ)-game_freecam_yaw(sight)+540000)%360000-180000;
         bar(x-144,31,288,40,0x0d131bbd);
         bar(x-144,31,3,40,honey);
         label(x-125,45,task,13,1,snow);
@@ -178,6 +177,12 @@ fn combatHud(){
     bar(left,bottom+34,hp*114/100,4,c);
     let right=wide-left;
     let clip=snow;if ammo<7 {clip=honey;}
+    // Receiver dropouts reach the weapon display. Keep the health,
+    // fuse and objective on their own undisturbed layer.
+    let signal=255-interference*189/1000;
+    clip=(clip&0xffffff00)|signal;
+    let offset=interference*(localTick()%5-2)/310;
+    right=right+offset;
     lettering(right-56,bottom-5,digits(ammo,2),32,0,1,clip);
     let i=0;
     while i<30 {
@@ -187,22 +192,21 @@ fn combatHud(){
     }
     if refill {alignEnd(right-72,bottom+11,"RELOAD",11,2,honey);}
     else {alignEnd(right-72,bottom+11,"AUTO",11,2,milk);}
-    label(left,41,"CANNONS",12,2,snow);
+    label(left-offset,41,"CANNONS",12,2,(snow&0xffffff00)|signal);
     objectiveHud();
     i=0;while i<5 {
-        let a=integrity(i);
-        bar(left+i*27,65,21,4,0x191f28e4);
-        let lit=snow;if sweepGun==i {lit=ember;}else if i==focused {lit=honey;}
-        if a {bar(left+i*27,65,3+18*a/mountHealth,4,lit);}
-        else {bar(left+i*27,65,21*(tick-jammedAt(i))/jamDuration,4,sky);}
+        // These are feed indicators. Only the bomb stops the guns.
+        let lit=0x465059df;
+        if tick-load64(station(i)+144)<6 {lit=snow;}
+        if sweepGun==i {lit=ember;}
+        bar(left+i*27-offset,65,21,4,(lit&0xffffff00)|game_min(lit&255,signal));
         i=i+1;
     }
     if silent {alignEnd(right,41,"MUTED",11,2,milk);}
-    if focused>=0 && integrity(focused)>0 {
-        bar(x-28,y+41,56,4,0x15191dad);
-        bar(x-28,y+41,integrity(focused)*56/mountHealth,4,honey);
+    if shotKind==BLOCKED && hitAge<38 && !planting && !refill {
+        bar(x-94,y+45,188,30,0x0d131bbd);
+        centerLabel(x,y+54,"BLOCKED BY SHIELD",12,2,sky);
     }
-    if tick-lastJam<69 {centerLabel(x,y-65,"CANNON JAMMED",12,2,sky);}
     if refill {
         bar(x-36,y+55,72,3,0x101419bf);bar(x-36,y+55,(91-refill)*72/91,3,snow);
     }
@@ -212,7 +216,14 @@ fn drawHud(w,h) {
     hudCount=0;
     if hud<0 {return hudVerts;}
     wide=game_max(1100,w*900/h);tall=game_max(900,h*1100/w);
-    if state==LIVE {if hud {combatHud();}}
+    if state==LIVE && aboard {
+        if hud && flight<hatchRelease {
+            let x=wide*42/1000;let y=tall-67;
+            bar(x,y-2,3,17,honey);
+            label(x+15,y,"ORBITAL DESCENT",13,3,snow);
+            alignEnd(wide-x,y,"ENTER   /   SKIP",12,2,milk);
+        }
+    }else if state==LIVE {if hud {combatHud();}}
     else if craterView || (blastTicks && age<374) {
         if hud && (craterView || age>=96) {
             let text="CRATER VIEW";

@@ -3,6 +3,7 @@
 // millionths, local collision boxes and masses from tools/squad.py.
 import "../flexscript/libs/game/physics.flex";
 import "breakup.flex";
+import "launchers.flex";
 
 global squadProfile=0;
 global infantry=0;
@@ -40,8 +41,9 @@ fn initSquad(){
         }
         j=j+1;
     }
-    infantry=gr_zero(alloc(unitCount*suitBytes()),unitCount*suitBytes());
+    infantry=gr_zero(alloc(suitCount()*suitBytes()),suitCount()*suitBytes());
     poseScratch=alloc(512);hitSpot=alloc(24);
+    if !initLaunchers() {return 0;}
     initDebris();
     return 1;
 }
@@ -69,11 +71,11 @@ fn offsetPose(out,anchor,q,x,y,z){
     game_vector(out,game_x(out)+game_x(anchor),game_y(out)+game_y(anchor),game_z(out)+game_z(anchor));
 }
 fn attachPiece(a,j,anchor,q,x,y,z){
-    let p=pieceAt(a,j);let r=kit(j);
+    let p=pieceAt(a,j);let r=suitBox(a,j);
     gr_copy(p+56,p,56);
     offsetPose(p,anchor,q,game_x(r)-x,game_y(r)-y,game_z(r)-z);
     gr_copy(p+24,q,32);
-    if !tick || game_abs(game_z(p)-game_z(p+56))>3000 {gr_copy(p+56,p,56);}
+    if game_abs(game_z(p)-game_z(p+56))>3000 {gr_copy(p+56,p,56);}
 }
 // Solve each leg to place a boot in stance or swing, then rotate the
 // three rigid models around the hip, knee and ankle pivots.
@@ -100,6 +102,7 @@ fn runningLeg(a,side,hip,heading,phase,height){
     attachPiece(a,j+2,foot,q,side*108,100,0);
 }
 fn runTrooper(i,a){
+    if i>=firstGunner {return poseLauncher(i,a);}
     let side= -1;if i%2 {side=1;}
     let seed=(i*347+131)%1000;
     let speed=3100+seed;
@@ -107,9 +110,12 @@ fn runTrooper(i,a){
     if !i {z=56910;speed=3300;}
     if i==1 {z=49000;}
     if i==2 {z=39100;}
-    if i==3 {x=17000;z=38000;}
+    if i==3 {x=19900;z=38000;}
     if i==6 {z=41500;}
-    let travel=(110000-z+tick*speed/60)%136000;
+    // Outside the opening ramp the assault is already moving. Run the
+    // same gait up to the exact first battlefield pose from negative time.
+    let when=tick;
+    let travel=(110000-z+when*speed/60)%136000;
     let turn=game_clamp((travel-78000)/24,0,1000);
     turn=turn*turn*(3000-2*turn)/1000000;
     let yaw=side*(4580+40*turn);
@@ -128,11 +134,14 @@ fn runTrooper(i,a){
     }
     z=110000-travel;
     game_vector(a,x,terrainAt(x,z),z);
-    let phase=(tick*(9170+seed*26/10)+i*181521)%360000;
+    let phase=(when*(9170+seed*26/10)+i*181521+360000*32)%360000;
     store64(a+24,phase);
+    runningPose(a,-yaw,phase);
+}
+fn runningPose(a,angle,phase){
     let heading=poseScratch;let spine=heading+32;let swing=spine+32;let tmp=swing+32;
     let hip=tmp+32;let shoulder=hip+24;
-    axisQ(heading,1,-yaw);
+    axisQ(heading,1,angle);
     let height=874-33*fixed3_cos(phase*2-114600)/1000000;
     offsetPose(hip,a,heading,29*fixed3_sin(phase+34400)/1000000,height,0);
     composeQ(spine,heading,axisQ(tmp,0,-9740+1432*fixed3_sin(phase*2)/1000000));
@@ -153,7 +162,13 @@ fn resetSquad(){
     while i<unitCount {
         let a=trooper(i);store64(a+32,0);store64(a+40,0);store64(a+48,0);store64(a+104,-1000);
         game_vector(a+80,0,0,0);
-        runTrooper(i,a);i=i+1;
+        if i>=firstGunner {store64(launcher(i),-10000);}
+        runTrooper(i,a);
+        let j=0;
+        while j<kitParts {
+            let p=pieceAt(a,j);gr_copy(p+56,p,56);j=j+1;
+        }
+        i=i+1;
     }
 }
 fn stepSquad(){
@@ -186,6 +201,9 @@ fn partEntry(p,box,from,to,until){
     }
     turnVector(u,q,x,y,z,-1);
     turnVector(v,q,ex,ey,ez,-1);
+    return boxEntry(u,v,box);
+}
+fn boxEntry(u,v,box){
     let enter=0;let leave=1000000;let k=0;
     while k<24 {
         let start=load64(u+k);let delta=load64(v+k)-start;let half=load64(box+24+k);
@@ -203,20 +221,22 @@ fn partEntry(p,box,from,to,until){
 fn hitTrooper(from,to,until){
     if state!=LIVE {return 0;}
     let high=game_y(from)>3000 && game_y(to)>3000;
-    if high && !unitHits {return 0;}
+    if high && !unitHits && !airActive {return 0;}
     let x=game_x(from);let z=game_z(from);
     let left=game_min(x,game_x(to))-1250;let right=game_max(x,game_x(to))+1250;
     let near=game_min(z,game_z(to))-1250;let far=game_max(z,game_z(to))+1250;
     let first=1000001;let i=0;let target=0;let part=0;
-    while i<unitCount {
+    let count=combatants();
+    while i<count {
         let a=trooper(i);
         let loose=down(a);
-        if loose || (!high && game_x(a)>left && game_x(a)<right && game_z(a)>near && game_z(a)<far) {
+        let fallen=i>=unitCount && load64(manifestAt(i-unitCount))==FALLEN;
+        if !fallen && (loose || ((!high || i>=unitCount) && game_x(a)>left && game_x(a)<right && game_z(a)>near && game_z(a)<far)) {
             let j=0;
             while j<kitParts {
                 let p=pieceAt(a,j);
                 if !loose || (game_x(p)>left && game_x(p)<right && game_z(p)>near && game_z(p)<far) {
-                    let t=partEntry(p,kit(j),from,to,until);
+                    let t=partEntry(p,suitBox(a,j),from,to,until);
                     // A penetrating round which starts inside an already
                     // separated part has delivered its impulse on entry.
                     if t>=0 && t<first && !(loose && until && !t) {first=t;target=i;part=j;}
@@ -232,10 +252,15 @@ fn hitTrooper(from,to,until){
         strikePiece(trooper(target),part,from,to,until!=0);
         return 1;
     }
+    if until && target>=unitCount && load64(manifestAt(target-unitCount))==ON_DECK {
+        let id=target-unitCount;
+        return fellRider(id/crewCount,id%crewCount,from,to,part);
+    }
     unitHit=target;partHit=part;
     let instant=1000000;
     if until {instant=first*until/1000000;}else{rifleBreaks=rifleBreaks+1;}
     unitHits=unitHits+1;
+    if target>=unitCount {passengerHits=passengerHits+1;}
     breakSuit(trooper(unitHit),from,to,instant,until!=0);
     return 1;
 }

@@ -6,6 +6,16 @@ global device=0;
 global screenVao=0;
 global globalsBuffer=0;
 global mudUniforms=0;
+global airUniforms=0;
+global damageUniforms=0;
+global riderA=0;
+global riderB=0;
+global airframe=0;
+global airModel=0;
+global airFX=0;
+global vents=0;
+global carrierMesh=0;
+global missileMesh=0;
 global waveTex=0;
 global drawnWave= -1;
 global spireVao=0;
@@ -15,6 +25,15 @@ global wreckUpload=0;
 global rifleVao=0;
 global chargeVao=0;
 global squadVao=0;
+global bayVao=0;
+global wallVao=0;
+global crewVao=0;
+global smallBay=0;
+global smallWall=0;
+global smallCrew=0;
+global interior=0;
+global cabinModel=0;
+global dust=0;
 global clouds=0;
 global flame=0;
 global meshes=0;
@@ -67,6 +86,10 @@ fn nativeSound() {
     if !samples || !initSound(samples,fileSize) {return failWith("Invalid ballistics.wav");}
     let machine=asset("assets/spire.wav");
     if !machine || !initMachine(machine,fileSize) {return failWith("Invalid spire.wav");}
+    let comms=asset("assets/helmet.wav");
+    if !comms || !initHelmet(comms,fileSize) {return failWith("Invalid helmet.wav");}
+    let ship=asset("assets/transport.wav");
+    if !ship || !initTransport(ship,fileSize) {return failWith("Invalid transport.wav");}
     return 1;
 }
 fn joinText(a,b) {
@@ -88,6 +111,14 @@ fn pipe(vs,fs) {
     if (slot&4294967295)!=4294967295 {render_gl(device,"glUniformBlockBinding",p,slot,0,0,0,0);}
     slot=render_gl(device,"glGetUniformBlockIndex",p,"Mud",0,0,0,0);
     if (slot&4294967295)!=4294967295 {render_gl(device,"glUniformBlockBinding",p,slot,1,0,0,0);}
+    slot=render_gl(device,"glGetUniformBlockIndex",p,"Air",0,0,0,0);
+    if (slot&4294967295)!=4294967295 {render_gl(device,"glUniformBlockBinding",p,slot,2,0,0,0);}
+    slot=render_gl(device,"glGetUniformBlockIndex",p,"Damage",0,0,0,0);
+    if (slot&4294967295)!=4294967295 {render_gl(device,"glUniformBlockBinding",p,slot,3,0,0,0);}
+    slot=render_gl(device,"glGetUniformBlockIndex",p,"RidersA",0,0,0,0);
+    if (slot&4294967295)!=4294967295 {render_gl(device,"glUniformBlockBinding",p,slot,4,0,0,0);}
+    slot=render_gl(device,"glGetUniformBlockIndex",p,"RidersB",0,0,0,0);
+    if (slot&4294967295)!=4294967295 {render_gl(device,"glUniformBlockBinding",p,slot,5,0,0,0);}
     uniformUnit(p,"storm",0);uniformUnit(p,"mud",1);uniformUnit(p,"passColor",2);uniformUnit(p,"font",3);
     uniformUnit(p,"heights",4);uniformUnit(p,"tremors",5);
     return p;
@@ -123,6 +154,7 @@ fn loadModel(path,spire) {
     if fileSize!=256+bytes+4*count || count%3 {return failWith(path);}
     if spire {gr_copy(spireHeader(),data,256);}
     if wl_equal(path,"assets/squad.mesh") {gr_copy(squadHeader(),data,256);}
+    if wl_equal(path,"assets/lander.mesh") {gr_copy(landerHeader(),data,256);}
     let m=alloc(16);let vao=render_array(device);
     store64(m,vao);store64(m+8,count);
     render_gl(device,"glBindVertexArray",vao,0,0,0,0,0);
@@ -131,11 +163,36 @@ fn loadModel(path,spire) {
     modelAttributes();
     syscall(11,data,fileSize+1,0,0,0,0);return m;
 }
-fn drawModel(m,kind,instances) {
-    use(meshes);
-    render_gl(device,"glUniform1i",modelUniform,kind,0,0,0,0);
+fn drawInstances(m,kind,instances,program,uniform) {
+    use(program);
+    render_gl(device,"glUniform1i",uniform,kind,0,0,0,0);
     render_gl(device,"glBindVertexArray",load64(m),0,0,0,0,0);
     render_gl(device,"glDrawElementsInstanced",4,load64(m+8),0x1405,0,instances,0);
+}
+fn drawModel(m,kind,instances) {
+    drawInstances(m,kind,instances,meshes,modelUniform);
+}
+fn drawTeams(far,bay,wall,suits){
+    let people=drawnTroops(far);let ships=drawnCabins(far);
+    let kind=3+3*far;
+    if people {drawInstances(suits,kind+1,people,interior,cabinModel);}
+    if ships {
+        drawInstances(wall,kind+2,ships*2,interior,cabinModel);
+        drawInstances(bay,kind,ships*6,interior,cabinModel);
+    }
+}
+fn drawCabinModels(){
+    render_gl(device,"glEnable",0x0b44,0,0,0,0,0);
+    drawInstances(crewVao,1,crewCount,interior,cabinModel);
+    drawInstances(bayVao,0,6,interior,cabinModel);
+    drawInstances(wallVao,2,2,interior,cabinModel);
+    render_gl(device,"glDisable",0x0b44,0,0,0,0,0);
+    render_gl(device,"glEnable",0x0be2,0,0,0,0,0);
+    render_gl(device,"glDepthMask",0,0,0,0,0,0);
+    render_gl(device,"glBlendFunc",1,1,0,0,0,0);
+    pass(dust,6*384);
+    render_gl(device,"glDisable",0x0be2,0,0,0,0,0);
+    render_gl(device,"glDepthMask",1,0,0,0,0,0);
 }
 fn drawWreck(){
     if wreckUpload!=wreckVersion {
@@ -201,6 +258,15 @@ fn initGL(d) {
     flame=pipe("screen.vert","blast.frag");
     if !flame {return 0;}
     meshes=pipe("mesh.vert","mesh.frag");
+    interior=pipe("transport.vert","transport.frag");
+    dust=pipe("cabin_fx.vert","fire.frag");
+    airframe=pipe("airframe.vert","airframe.frag");
+    airFX=pipe("air_fx.vert","air_fx.frag");
+    vents=pipe("breach_fx.vert","air_fx.frag");
+    if !airframe || !airFX || !vents {return 0;}
+    airModel=render_gl(d,"glGetUniformLocation",airframe,"model",0,0,0,0);
+    if !interior || !dust {return 0;}
+    cabinModel=render_gl(d,"glGetUniformLocation",interior,"model",0,0,0,0);
     curtain=pipe("field.vert","field.frag");
     effects=pipe("fire.vert","fire.frag");
     rainSheets=pipe("rain.vert","rain.frag");
@@ -222,8 +288,18 @@ fn initGL(d) {
     spireVao=loadModel("assets/spire.mesh",1);if !spireVao {return 0;}
     rifleVao=loadModel("assets/rifle.mesh",0);if !rifleVao {return 0;}
     squadVao=loadModel("assets/squad.mesh",0);if !squadVao {return 0;}
+    bayVao=loadModel("assets/bay.mesh",0);if !bayVao {return 0;}
+    wallVao=loadModel("assets/bulkhead.mesh",0);if !wallVao {return 0;}
+    crewVao=loadModel("assets/crew.mesh",0);if !crewVao {return 0;}
+    smallBay=loadModel("assets/bay-far.mesh",0);if !smallBay {return 0;}
+    smallWall=loadModel("assets/bulkhead-far.mesh",0);if !smallWall {return 0;}
+    smallCrew=loadModel("assets/crew-far.mesh",0);if !smallCrew {return 0;}
+    carrierMesh=loadModel("assets/lander.mesh",0);if !carrierMesh {return 0;}
+    missileMesh=loadModel("assets/missile.mesh",0);if !missileMesh {return 0;}
     chargeVao=loadModel("assets/charge.mesh",0);if !chargeVao {return 0;}
     screenVao=render_array(d);globalsBuffer=render_buffer(d);mudUniforms=render_buffer(d);
+    airUniforms=render_buffer(d);damageUniforms=render_buffer(d);
+    riderA=render_buffer(d);riderB=render_buffer(d);
     render_gl(d,"glDepthFunc",0x0203,0,0,0,0,0);
     return startEngine() && initLandscape(d);
 }
@@ -238,29 +314,62 @@ fn paint(w,h) {
     render_gl(d,"glBindBufferBase",0x8a11,0,globalsBuffer,0,0,0);
     render_upload(d,mudUniforms,0x8a11,mudBytes(),mudPacket(),0x88e0);
     render_gl(d,"glBindBufferBase",0x8a11,1,mudUniforms,0,0,0);
+    render_upload(d,airUniforms,0x8a11,airBytes(),airPacket(),0x88e0);
+    render_gl(d,"glBindBufferBase",0x8a11,2,airUniforms,0,0,0);
+    render_upload(d,damageUniforms,0x8a11,damageBytes(),damagePacket(),0x88e0);
+    render_gl(d,"glBindBufferBase",0x8a11,3,damageUniforms,0,0,0);
+    render_upload(d,riderA,0x8a11,riderBytes(0),riderPacket(0),0x88e0);
+    render_gl(d,"glBindBufferBase",0x8a11,4,riderA,0,0,0);
+    render_upload(d,riderB,0x8a11,riderBytes(1),riderPacket(1),0x88e0);
+    render_gl(d,"glBindBufferBase",0x8a11,5,riderB,0,0,0);
     render_begin(d,targetBuffer,w,h);
     render_gl(d,"glEnable",0x0b71,0,0,0,0,0);
-    pass(clouds,3);
-    drawLandscape(d);
-    pass(clods,18*(152*152));
-    pass(chunks,clodVertices());
-    drawModel(spireVao,0,1);
-    if collapsed {drawWreck();}
-    drawModel(squadVao,1,12);
-    if planting || fuse {drawModel(chargeVao,3,1);}
-    render_gl(d,"glEnable",0x0be2,0,0,0,0,0);
-    render_gl(d,"glDepthMask",0,0,0,0,0,0);
-    render_gl(d,"glBlendFunc",0x0302,0x0303,0,0,0,0);
-    if showBlast() {pass(flame,3);}
-    pass(spray,6*(128+5*80+unitCount*kitParts+4*wreckCount));
-    pass(splashes,splashVertices());
-    render_gl(d,"glBlendFunc",1,1,0,0,0,0);
-    pass(curtain,144*25*6);
-    pass(effects,6*lightQuads());
-    pass(rainSheets,6*(86500));
-    render_gl(d,"glDisable",0x0be2,0,0,0,0,0);
-    render_gl(d,"glDepthMask",1,0,0,0,0,0);
-    if !craterView {render_gl(d,"glClear",0x0100,0,0,0,0,0);drawModel(rifleVao,2,1);}
+    if exteriorVisible() {
+        pass(clouds,3);
+        drawLandscape(d);
+        pass(clods,18*(152*152));
+        pass(chunks,clodVertices());
+        drawModel(spireVao,0,1);
+        if collapsed {drawWreck();}
+        drawModel(squadVao,1,12);
+        if airActive {
+            render_gl(d,"glEnable",0x0b44,0,0,0,0,0);
+            drawInstances(carrierMesh,0,fleetSize(),airframe,airModel);
+            if visibleMissiles {drawInstances(missileMesh,1,visibleMissiles,airframe,airModel);}
+            drawTeams(0,bayVao,wallVao,crewVao);
+            drawTeams(1,smallBay,smallWall,smallCrew);
+            render_gl(d,"glDisable",0x0b44,0,0,0,0,0);
+        }
+        if showCharge() {drawModel(chargeVao,3,1);}
+        render_gl(d,"glEnable",0x0be2,0,0,0,0,0);
+        render_gl(d,"glDepthMask",0,0,0,0,0,0);
+        render_gl(d,"glBlendFunc",0x0302,0x0303,0,0,0,0);
+        if showBlast() {pass(flame,3);}
+        pass(spray,6*(128+5*80+unitCount*kitParts+4*wreckCount));
+        pass(splashes,splashVertices());
+        if airActive {
+            render_gl(d,"glBlendFunc",1,0x0303,0,0,0,0);
+            pass(airFX,6*airQuads());
+        }
+        // Preserve the visible-through-field mask in the colour target.
+        render_gl(d,"glBlendFuncSeparate",1,1,0,0x0303,0,0);
+        pass(curtain,fieldVertices());
+        render_gl(d,"glBlendFunc",1,1,0,0,0,0);
+        pass(effects,6*lightQuads());
+        pass(rainSheets,6*(86500));
+        render_gl(d,"glDisable",0x0be2,0,0,0,0,0);
+        render_gl(d,"glDepthMask",1,0,0,0,0,0);
+    }
+    if aboard {drawCabinModels();}
+    if ventQuads() {
+        render_gl(d,"glEnable",0x0be2,0,0,0,0,0);
+        render_gl(d,"glDepthMask",0,0,0,0,0,0);
+        render_gl(d,"glBlendFunc",1,0x0303,0,0,0,0);
+        pass(vents,6*ventQuads());
+        render_gl(d,"glDisable",0x0be2,0,0,0,0,0);
+        render_gl(d,"glDepthMask",1,0,0,0,0,0);
+    }
+    if showWeapon() {render_gl(d,"glClear",0x0100,0,0,0,0,0);drawModel(rifleVao,2,1);}
     render_gl(d,"glDisable",0x0b71,0,0,0,0,0);
     render_begin(d,0,w,h);
     bindImage(2,render_target_texture(targetBuffer));

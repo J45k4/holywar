@@ -9,6 +9,12 @@ import "wreck.flex";
 import "mission.flex";
 import "salvos.flex";
 import "squad.flex";
+import "transport.flex";
+import "landing.flex";
+import "passengers.flex";
+import "transport_damage.flex";
+import "missiles.flex";
+import "field.flex";
 
 global TITLE=0;
 global LIVE=1;
@@ -39,19 +45,26 @@ global ammo=30;
 global refill=0;
 global cooldown=0;
 global fired=0;
-global hits=0;
+global rifleBlocks=0;
+global rifleMarks=0;
+global BLOCKED=2;
 global hitAge=999;
 global hurtFlash=0;
 global shot=0;
 global shotKind=0;
-global focused=-1;
 global gun=0;
 global profile=0;
 global beacon=0;
 global altitude=10000;
+global spireX=0;
+global spireZ=0;
+global driftX=0;
+global driftY=0;
+global driftZ=0;
 global hullTop=0;
 global hullRadius=0;
 global fieldRadius=0;
+global fieldHalfWidth=1000;
 global traceDepth=0;
 
 // Mesh header is shared with tools/import_cad.py. The simulation takes its
@@ -61,10 +74,10 @@ fn vectorFromFile(out,p) {return game_vector(out,assetWord(p),assetWord(p+4),ass
 fn dist2(x,y,z) {return x*x+y*y+z*z;}
 fn distance(a,b) {return fixed3_root(dist2(game_x(a)-game_x(b),game_y(a)-game_y(b),game_z(a)-game_z(b)));}
 // Mount record: rest pivot, tip offset, world pivot, tip, destination,
-// remaining integrity, jam tick, length, last launch tick and firing flag.
+// feed enabled, first allowed shot, length, last launch tick and firing flag.
 fn station(i) {return gun+160*i;}
-fn integrity(i) {return load64(station(i)+120);}
-fn jammedAt(i) {return load64(station(i)+128);}
+fn liveFeed(i){return load64(station(i)+120) && tick>=load64(station(i)+128);}
+fn stopFeed(i){store64(station(i)+120,0);store64(station(i)+152,0);}
 fn gunPos(i) {return station(i)+48;}
 fn muzzle(i) {return station(i)+72;}
 fn aimPoint(i) {return station(i)+96;}
@@ -75,9 +88,9 @@ fn spireHeader() {
 fn startEngine() {
     if !profile || sa_u32(profile)!=0x4853454d || sa_u32(profile+12)!=32 {return 0;}
     hullTop=assetWord(profile+188);hullRadius=assetWord(profile+192);
-    if hullTop<2000 || hullTop>100000 || hullRadius<1000 || hullRadius>20000 {return 0;}
+    if hullTop<2000 || hullTop>120000 || hullRadius<1000 || hullRadius>20000 {return 0;}
     fieldRadius=hullRadius+5000;
-    if !initSquad() {return 0;}
+    if !initSquad() || !initAirframes() {return 0;}
     gun=alloc(800);beacon=alloc(24);
     let i=0;
     while i<5 {
@@ -101,27 +114,28 @@ fn startEngine() {
     game_solid(ground,-90000,base,-90000,90000,9000,-80000);
     game_solid(ground,-90000,base,101000,90000,9000,110000);
     sight=game_freecam(0,1500,59000,0,19600,5200);
-    shot=alloc(24);input=game_input();clock60=game_clock(60,8);
+    shot=alloc(24);rifleMarks=alloc(4*32);input=game_input();clock60=game_clock(60,8);
     resetGame(TITLE);
     return 1;
 }
 
-fn aimMount(i,x,z) {
+fn pointBarrel(i) {
     let g=station(i);let p=gunPos(i);let target=aimPoint(i);
-    game_vector(target,x,terrainAt(x,z),z);
+    let x=game_x(target);let z=game_z(target);
     let length=game_max(distance(target,p),1);
     let barrel=load64(g+136);
     game_vector(muzzle(i),game_x(p)+(x-game_x(p))*barrel/length,
         game_y(p)+(game_y(target)-game_y(p))*barrel/length,game_z(p)+(z-game_z(p))*barrel/length);
 }
+fn aimMount(i,x,z) {
+    game_vector(aimPoint(i),x,terrainAt(x,z),z);
+    pointBarrel(i);
+}
 // The low guns rake the approach and the upper guns cover the flanks.
 // A gun can instead walk this very same burst across the player's route.
 fn mountPose(i,when) {
     let g=station(i);let p=gunPos(i);
-    if !collapsed && !integrity(i) && tick-jammedAt(i)>=jamDuration {
-        store64(g+120,mountHealth);
-    }
-    game_vector(p,game_x(g),game_y(g)+altitude,game_z(g));
+    game_vector(p,game_x(g)+spireX,game_y(g)+altitude,game_z(g)+spireZ);
     let side=1;if game_x(g)<0 {side=-1;}
     let across=46000;
     let depth=20000;
@@ -134,12 +148,22 @@ fn mountPose(i,when) {
     let z=depth+fixed3_cos(when*523+67000*i)*5/1000;
     if i==3 {x= -2600+fixed3_sin(when*1120-61000)*116/10000;}
     if i==4 {x=4800+fixed3_cos(when*910-31000)*186/10000;}
+    // The approach is under fire before the doors open. Sweep the flanks
+    // of the landing zone until the guns traverse toward the incoming squad.
+    if when< -28 {
+        let arc=fixed3_sin(when*1274+i*73900);
+        x=side*(13600+4600*i)+arc/235;
+        z=43900-5200*i+fixed3_cos(when*914+i*83600)/231;
+    }
     let phase=burstPhase(i,when);
-    let firing=integrity(i)>0 && (phase<burstTicks || when<18);
+    let firing=liveFeed(i) && (phase<burstTicks || (when>= -28 && when<18));
     store64(g+152,firing);
     if firing && !phase && state==LIVE && sweepGun<0 && when>=60 &&
        spireDistance()>fieldRadius && clearShot(i,game_x(player),game_z(player)) {beginSweep(i);}
     if sweepGun==i {aimSweep(i,when);}
+    else if airActive && i==0 && when>= -298 && when<= -288 {aimDescent(i,when);}
+    else if airActive && i==1 && when>= -28 && when<= -24 && !shipLost(1) {aimDrive(i,1,9,22);}
+    else if airActive && i==0 && when>=288 && when<=292 && !shipLost(4) {aimDrive(i,4,4,25);}
     else {aimMount(i,x,z);}
 }
 fn moveSpire() {
@@ -153,27 +177,49 @@ fn moveSpire() {
         if age>blastTicks {fallWreck();}
         return 0;
     }
-    altitude=10000+fixed3_sin(tick*365)*340/1000000;
+    // Slow translation with overlapping periods. The whole CAD assembly,
+    // projectile contacts, emitter positions and shield share this motion.
+    let x=fixed3_sin(tick*497)*1140/1000000+fixed3_sin(tick*223)/5000;
+    let y=10000+fixed3_sin(tick*631)*630/1000000+fixed3_sin(tick*253)*170/1000000;
+    let z=fixed3_sin(tick*319)*470/1000000;
+    driftX=x-spireX;driftY=y-altitude;driftZ=z-spireZ;
+    spireX=x;altitude=y;spireZ=z;
     vectorFromFile(beacon,profile+176);
-    store64(beacon+8,game_y(beacon)+altitude);
+    game_vector(beacon,game_x(beacon)+x,game_y(beacon)+y,game_z(beacon)+z);
     let i=0;while i<5 {mountPose(i,tick);i=i+1;}
 }
-fn resetGame(mode) {
-    tick=0;age=0;missionTicks=0;state=mode;hp=100;ammo=30;refill=0;trackCollapse=1;
+// An empty range for single-projectile replays and physics probes.
+fn resetRange() {
+    aboard=0;door=0;walkingDeck= -1;
+    tick=0;age=0;missionTicks=0;state=LIVE;hp=100;ammo=30;refill=0;trackCollapse=1;
     ADS=0;recoil=0;cooldown=0;speedX=0;speedZ=0;stride=0;moving=0;sprint=0;
-    hits=0;fired=0;shotKind=0;hitAge=999;hurtFlash=0;
-    focused=-1;resetMission();resetShock();resetStance();initWreck();
+    rifleBlocks=0;fired=0;shotKind=0;hitAge=999;hurtFlash=0;
+    spireX=0;spireZ=0;altitude=10000;
+    resetMission();resetShock();resetField();resetHelmet();resetStance();initWreck();
     game_place(player,0,0,59000);
     terrainInit();resetSquad();store64(player+48,1);
     game_freecam_set(sight,0,1290,59000,0,19600);
     game_input_clear(input);game_clock_reset(clock60);
     game_vector(shot,0,0,0);
     let i=0;
+    while i<4 {store64(rifleMarks+i*32+24,-10000);i=i+1;}
+    i=0;
     while i<5 {
-        store64(station(i)+120,mountHealth);store64(station(i)+128,-10000);
+        store64(station(i)+120,1);store64(station(i)+128,-1000);
         i=i+1;
     }
-    moveSpire();loadSalvos();listen();startMachine(1);
+    clearSalvos();moveSpire();listen();
+}
+fn resetGame(mode){
+    resetRange();
+    resetFleet();
+    state=mode;
+    if mode==TITLE {boardTransport();}
+    else {
+        tick=battleStart-1;
+        finishApproach();
+        startMachine(1);
+    }
     return state;
 }
 fn togglePause() {
@@ -184,12 +230,17 @@ fn togglePause() {
 }
 fn beginPlay() {
     if state==PAUSE {return togglePause();}
+    if state==TITLE {
+        state=LIVE;game_clock_reset(clock60);transportSound();
+        return state;
+    }
     if state!=LIVE {resetGame(LIVE);}
     return state;
 }
 fn playMode() {return state;}
 fn look(dx,dy) {
     if state!=LIVE {return 0;}
+    if aboard && runOut>800 {return 0;}
     if dy && !planting {restoreAim=0;}
     let scale=103-ADS*63/1000;
     game_freecam_look(sight,game_clamp(dx,-2000,2000)*scale,-game_clamp(dy,-2000,2000)*scale);
@@ -200,8 +251,29 @@ fn setInput(bits) {
     return 0;
 }
 fn toggleHud() {hud=!hud;return hud;}
-fn toggleAudio() {silent=!silent;if silent {resetSound();}else {startMachine(0);}return silent;}
+fn toggleAudio() {
+    silent=!silent;
+    if silent {resetSound();}
+    else if !aboard {startMachine(0);}
+    return silent;
+}
 fn approach(a,b,s) {return a+game_clamp(b-a,-s,s);}
+fn fieldOffset(){return game_abs(spireDistance()-fieldRadius);}
+// Catch momentum carried in from a sprint or jump, in either direction.
+fn fieldDrag(gap,limit) {
+    if gap>fieldHalfWidth+game_abs(speedX)+game_abs(speedZ) {return 0;}
+    let step=fixed3_root(speedX*speedX+speedZ*speedZ);
+    if step<=limit {return 0;}
+    if gap>fieldHalfWidth {
+        // Only slow the portion of the step that crosses the boundary.
+        let x=game_x(player)+speedX-spireX;
+        let z=game_z(player)+speedZ-spireZ;
+        let after=game_abs(fixed3_root(x*x+z*z)-fieldRadius);
+        if after>=fieldHalfWidth {return 0;}
+        limit=limit+(step-limit)*(gap-fieldHalfWidth)/(gap-after);
+    }
+    speedX=speedX*limit/step;speedZ=speedZ*limit/step;
+}
 fn walkPlayer(held,press) {
     // Movement uses the horizontal heading, independent of elevation.
     let f=(held&1)-((held>>1)&1);
@@ -214,17 +286,29 @@ fn walkPlayer(held,press) {
     sprint=approach(sprint,running*1000,90);
     ADS=approach(ADS,aim*1000,115);
     let speed=86+sprint*64/1000-ADS*47/1000;
+    // Slow the target velocity before rotating it so oblique headings
+    // and strafing still follow the player's aim inside the shield.
+    let gap=fieldOffset();
+    let limit=10+sprint*2/1000-ADS*2/1000;
+    if !collapsed && gap<=fieldHalfWidth {speed=limit;}
     if f && r {speed=speed*707/1000;}
     let yaw=game_freecam_yaw(sight);
     let s=fixed3_sin(yaw);let c=fixed3_cos(yaw);
     let accel=18;if !game_grounded(player) {accel=4;}
     speedX=approach(speedX,(f*s+r*c)*speed/1000000,accel);
     speedZ=approach(speedZ,(-f*c+r*s)*speed/1000000,accel);
+    if !collapsed {fieldDrag(gap,limit);}
     let wasGrounded=game_grounded(player);
     let jump=0;if press&16 {jump=103;}
-    game_walk(player,ground,speedX,speedZ,jump,5);
-    // The energy curtain is permeable to troops on foot.
+    let gravity=5;
+    if !collapsed && gap<=fieldHalfWidth {
+        gravity=1;jump=game_min(12,jump);
+        store64(player+40,game_clamp(load64(player+40),-11,13));
+    }
+    game_walk(player,ground,speedX,speedZ,jump,gravity);
+    avoidLanders();
     let floor=terrainAt(game_x(player),game_z(player));
+    if walkingDeck>=0 {floor=deckFloor;}
     if game_y(player)<=floor || (wasGrounded && !jump && game_y(player)-floor<210) {
         store64(player+8,floor);store64(player+40,0);store64(player+48,1);
     }
@@ -253,7 +337,7 @@ fn radiusAt(index) {
     return load8(p)+256*load8(p+1);
 }
 fn insideSkin(x,y,z) {
-    let h=y-altitude;
+    let h=y-altitude;x=x-spireX;z=z-spireZ;
     if h<0 || h>=hullTop {return 0;}
     let at=h*27/hullTop;let rem=(h*27)%hullTop;
     let r=radiusAt(at)+(radiusAt(at+1)-radiusAt(at))*rem/hullTop;
@@ -267,7 +351,8 @@ fn clearShot(i,targetX,targetZ) {
     let k=1;
     while k<512 {
         let x=game_x(p)+dx*k/512;let z=game_z(p)+dz*k/512;
-        if x*x+z*z>hullRadius*hullRadius && dx*x+dz*z>=0 {return 1;}
+        let u=x-spireX;let v=z-spireZ;
+        if u*u+v*v>hullRadius*hullRadius && dx*u+dz*v>=0 {return 1;}
         if insideSkin(x,game_y(p)+dy*k/512,z) {return 0;}
         k=k+1;
     }
@@ -276,7 +361,7 @@ fn clearShot(i,targetX,targetZ) {
 fn rayShell(limit) {
     // Intersect the sampled surface of revolution only inside the cylinder's
     // horizontal projection. This also handles firing up from the base.
-    let x=game_x(sight);let z=game_z(sight);
+    let x=game_x(sight)-spireX;let z=game_z(sight)-spireZ;
     let dx=game_freecam_fx(sight);let dz=game_freecam_fz(sight);
     let speed=fixed3_root(dx*dx+dz*dz);
     if speed<1 {return limit;}
@@ -288,29 +373,44 @@ fn rayShell(limit) {
     let far=game_min(limit,(mid+half)*1000000/speed);
     while step<far {
         let y=game_y(sight)+game_freecam_fy(sight)*step/1000000;
-        if insideSkin(x+dx*step/1000000,y,z+dz*step/1000000) {return step;}
+        if insideSkin(spireX+x+dx*step/1000000,y,spireZ+z+dz*step/1000000) {return step;}
         step=step+90;
     }
     return limit;
 }
-fn trace() {
+// Cut the rifle ray at the first contact. From inside, armour can
+// stop a shot before it reaches the opposite side of the field.
+fn trace(){
     let limit=groundRay(170000);
-    let solid=rayShell(limit);
-    traceDepth=solid;focused=-1;
-    let i=0;
-    while i<5 {
-        let a=gunPos(i);let b=muzzle(i);
-        // A short capsule over the active swivel, plus the luminous tip.
-        let d=rayBall(game_x(a),game_y(a),game_z(a),1180);
-        d=game_min(d,rayBall((game_x(a)+game_x(b))/2,(game_y(a)+game_y(b))/2,(game_z(a)+game_z(b))/2,885));
-        d=game_min(d,rayBall(game_x(b),game_y(b),game_z(b),730));
-        if d<traceDepth {
-            traceDepth=d;focused=i;
+    traceDepth=limit;
+    if !collapsed {
+        let v=missileScratch;
+        game_vector(v,game_freecam_fx(sight)*limit/1000000,
+                      game_freecam_fy(sight)*limit/1000000,game_freecam_fz(sight)*limit/1000000);
+        let part=fieldCrossing(sight,v);
+        if part {
+            traceDepth=part*limit/1000000;
+            return BLOCKED;
         }
-        i=i+1;
+        if fieldGapAt(sight,v,0)<=0 {
+            let exit=fieldExit(sight,v);
+            if exit {traceDepth=limit*exit/1000000;}
+            let wall=traceDepth;
+            traceDepth=rayShell(wall);
+            let i=0;
+            while i<5 {
+                let a=gunPos(i);let b=muzzle(i);
+                let d=rayBall(game_x(a),game_y(a),game_z(a),1180);
+                d=game_min(d,rayBall((game_x(a)+game_x(b))/2,(game_y(a)+game_y(b))/2,(game_z(a)+game_z(b))/2,885));
+                d=game_min(d,rayBall(game_x(b),game_y(b),game_z(b),730));
+                traceDepth=game_min(d,traceDepth);i=i+1;
+            }
+            if traceDepth<wall {return 1;}
+            if wall<limit {return BLOCKED;}
+        }
     }
-    if focused>=0 && !integrity(focused) {focused=-1;}
-    return solid<limit || traceDepth<limit;
+    if limit<170000 {return 4;}
+    return 0;
 }
 fn reload() {
     if ammo<30 && !refill {
@@ -319,32 +419,34 @@ fn reload() {
 }
 fn fire() {
     fired=fired+1;ammo=ammo-1;cooldown=6;
-    let solid=trace();
+    shotKind=trace();
     game_vector(shot, game_x(sight)+game_freecam_fx(sight)*traceDepth/1000000,
                       game_y(sight)+game_freecam_fy(sight)*traceDepth/1000000,
                       game_z(sight)+game_freecam_fz(sight)*traceDepth/1000000);
-    shotKind=0;if solid {shotKind=1;}else if traceDepth<170000 {shotKind=4;}
+    if clipTransportShot(sight,shot) {shotKind=1;}
     recoil=1000;hitAge=0;
     localSound(1,770,954+fired*31%100);
     if hitTrooper(sight,shot,0) {
-        gr_copy(shot,hitSpot,24);shotKind=5;focused=-1;
+        gr_copy(shot,hitSpot,24);shotKind=5;
         return 0;
     }
     if shotKind==4 {earthStrike(shot,traceDepth,0);}
-    if focused<0 {return 0;}
-    let i=focused;
-    shotKind=2;hits=hits+1;
-    store64(station(i)+120,integrity(i)-1);
-    localSound(5,380,1000+i*55);
-    if integrity(i)>0 {return 1;}
-    shotKind=3;jamGun(i);
-    return 1;
+    if shotKind==BLOCKED {
+        // Keep the small ripples attached to the drifting field. The sound
+        // still travels from the actual impact position at the instant of fire.
+        reflectRifle();
+        let mark=rifleMarks+(rifleBlocks%4)*32;
+        game_vector(mark,game_x(shot)-spireX,game_y(shot)-altitude,game_z(shot)-spireZ);
+        store64(mark+24,tick);rifleBlocks=rifleBlocks+1;
+        worldSound(24,shot,303,1570+(fired*89)%173);
+    }else if shotKind==1 {worldSound(5,shot,405,940);}
+    return 0;
 }
 fn endCamera() {
     ADS=approach(ADS,0,66);sprint=approach(sprint,0,66);
     moving=approach(moving,0,85);
     if collapsed && trackCollapse {
-        let x=game_x(sight);let z=game_z(sight);
+        let x=game_x(sight)-spireX;let z=game_z(sight)-spireZ;
         let horizontal=fixed3_root(x*x+z*z);
         let heading=fixed3_atan2_mdeg(-x,z);
         let plume=game_max(0,plumeHeight()-wreckPeak);
@@ -358,14 +460,18 @@ fn endCamera() {
 }
 fn simulate() {
     if state==PAUSE {return 0;}
-    tick=tick+1;age=age+1;hitAge=hitAge+1;hurtFlash=hurtFlash*95/100;
-    recoil=approach(recoil,0,150);shake=shake*81/100;advanceShock();stepGround();
+    if aboard {return stepTransport();}
+    let step=advanceBattleClock();
+    age=age+1;hitAge=hitAge+1;hurtFlash=hurtFlash*95/100;
+    recoil=approach(recoil,0,150);shake=shake*81/100;advanceShock();if step {stepGround();}
     let held=0;let press=0;
     if state==LIVE {
         missionTicks=missionTicks+1;
         held=game_input_held(input);press=game_input_pressed(input);
-        gr_copy(previousFeet,player,24);
-        gr_copy(previousEar,sight,24);
+        // Preserve the entire player sweep between two projectile samples.
+        if !pendingSweep {
+            gr_copy(previousFeet,player,24);gr_copy(previousEar,sight,24);
+        }
         walkPlayer(held,press);
         if waveActive || stanceMoving() {followFooting();}
         listen();
@@ -379,19 +485,19 @@ fn simulate() {
     }
     updateCharge(held);plantView(held);
     if state==WON || state==LOST {endCamera();}
-    moveSpire();stepSquad();
-    rollSalvos();
+    if step || blastTicks {stepBattle();}
+    pendingSweep=!step && !blastTicks;
     if blastTicks {followFooting();}
     if state==WON || state==LOST {listen();}
     if state==LIVE {
-        trace();
         if ((held|press)&64) && !cooldown && !refill && !planting {
             if ammo>0 {fire();}
             else {reload();}
         }
         if hitAge>=4 && !ammo && state==LIVE {reload();}
     }
-    runMachine();balanceCannons();
+    senseField();helmetTick();
+    if step || blastTicks {runMachine();balanceCannons();}
     return 1;
 }
 fn advance(now) {

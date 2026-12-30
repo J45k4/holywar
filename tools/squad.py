@@ -37,13 +37,17 @@ RIG = [
 
 class Kit(Shapes):
     def vertex(self, p, n, color, surface=0, joint=0):
-        center = RIG[joint]
+        # Alternate meshes use the same weapon and pack poses. The
+        # launcher's origin is the centre of its own rigid body.
+        if joint == 14:
+            return super().vertex(p, n, color, surface, joint)
+        center = RIG[13 if joint == 15 else joint]
         local = tuple(p[i]-center[i]*.001 for i in range(3))
         return super().vertex(local, n, color, surface, joint)
 
 
-def build():
-    s=Kit()
+def body(factory=Kit):
+    s=factory()
     for j, part in enumerate(RIG):
         struct.pack_into('<7h', s.header, 16+j*16, *part)
     struct.pack_into('<4sI', s.header, 240, b'RIG1', len(RIG))
@@ -151,6 +155,60 @@ def build():
         for j in range(5):
             b((x,.011,.05-j*.056),(.149,.02,.025),strap,.004,2)
 
+    return s
+
+
+def launcher(s):
+    # Alternative for joint 12. Half extents and mass share the last
+    # eight bytes of the rig header. Local -Z is the launch axis.
+    struct.pack_into('<4h',s.header,248,112,112,780,8600)
+    s.joint=14
+    b,t=s.box,s.tube
+    olive=0x5D6346
+    gold=0xF1A62F
+    graphite=0x171C20
+
+    def collar(a,z,r,color,end=None,edge=.004):
+        t((0,0,a),(0,0,z),r,color,1,16,end,edge)
+
+    # Insulated centre, bell, open-looking bore, warning bands and latches.
+    collar(-.755,.583,.078,olive)
+    collar(-.43,.234,.088,shell)
+    collar(-.78,-.697,.102,graphite)
+    collar(-.782,-.78,.081,0x080B0D,edge=0)
+    collar(.56,.735,.084,trim,.109)
+    collar(.704,.774,.112,graphite)
+    collar(.759,.779,.098,steel)
+    collar(.779,.782,.088,0x090B0E,edge=0)
+    collar(.782,.783,.064,0x252A28,edge=0)
+    collar(.783,.784,.057,0x07090A,edge=0)
+    for z in (-.697,-.63,.377,.49):
+        collar(z,z+.037,.082,gold)
+    for z in (-.502,-.451,.242,.315):
+        collar(z,z+.026,.092,graphite)
+    for i in range(8):
+        collar(-.361+i*.072,-.344+i*.072,.092,trim)
+    b((-.048,-.126,-.246),(.055,.122,.054),dark,.006,rx=.12)
+    b((-.109,-.052,-.267),(.197,.052,.082),canvas,.011)
+    b((-.126,.062,-.278),(.095,.12,.19),shell,.013)
+    b((-.139,.076,-.178),(.061,.053,.019),0x357894,.005)
+    b((0,.094,-.387),(.047,.03,.24),dark,.004)
+    b((0,.115,-.447),(.016,.043,.018),brass,.002)
+    for x in (-.084,.084):
+        b((x,0,.286),(.042,.083,.162),steel,.007)
+        b((x,.012,.286),(.049,.031,.083),graphite,.006)
+    # A sealed spare on the left side of the pack follows its own joint.
+    s.joint=15
+    a=(-.242,.924,.226)
+    t(a,(-.242,1.746,.226),.076,olive,1,14,edge=.007)
+    for y,c in [(.937,dark),(1.151,strap),(1.389,strap),(1.586,gold),(1.644,gold),(1.714,dark)]:
+        t((-.242,y,.226),(-.242,y+.038,.226),.082,c,1,14,edge=.002)
+    b((-.148,1.3,.214),(.119,.328,.092),strap,.012)
+
+
+def build():
+    s=body()
+    e,t,b=s.ell,s.tube,s.box
     # Upper arms, forearms and the weapon move together until struck.
     for side in (-1,1):
         s.joint=8 if side<0 else 9
@@ -174,6 +232,7 @@ def build():
     t((.137,1.326,-.718),(.137,1.329,-.822),.014,dark,1,10)
     b((.137,1.226,-.34),(.053,.151,.078),strap,.006,rx=.22)
     b((.137,1.409,-.278),(.06,.069,.086),steel,.008)
+    launcher(s)
     s.write(Path('assets/squad.mesh'))
 
 

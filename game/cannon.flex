@@ -1,6 +1,7 @@
 // The pulse trains run on the 24 kHz sample clock. A salvo can span many
 // mixer blocks, including the short spaces between visible tracers.
 global cannonEmitters=0;
+global reports=0;
 
 // Damped band-pass. Each pressure front rings through the same two bands.
 fn cannonBand(p,x,k,damping) {
@@ -55,16 +56,18 @@ fn initCannons() {
         t=t+1;
     }
     let loop=sa_clip(wave,n,24000,0);
-    cannonEmitters=alloc(40);
+    cannonEmitters=alloc(40);reports=alloc(5*24);
     let i=0;
     while i<5 {
-        store64(cannonEmitters+i*8,sa_emitter(mixer,loop,muzzle(i),1000-i*118,975+i*15,5));
+        store64(cannonEmitters+i*8,sa_emitter(mixer,loop,reports+24*i,1000-i*118,975+i*15,5));
         i=i+1;
     }
 }
 fn cannonShot(i) {
     if !mixer || silent || state!=LIVE {return 0;}
     // Renew the same voice across short gaps in the stream of tracers.
+    let source=exteriorSound(muzzle(i));if !source {return 0;}
+    gr_copy(reports+i*24,source,24);
     return sa_emit_for(load64(cannonEmitters+i*8),100,55);
 }
 // Give the barrage a shared level budget. Leave local feedback, incoming
@@ -73,10 +76,20 @@ fn balanceCannons() {
     if !mixer || silent {return 0;}
     let i=0;let voices=0;
     while i<5 {
-        if sa_emitter_voice(load64(cannonEmitters+i*8)) {voices=voices+1;}
+        let voice=sa_emitter_voice(load64(cannonEmitters+i*8));
+        if voice {
+            voices=voices+1;
+            sa_occlude(mixer,voice,aboard*(1000-door)*73/100);
+        }
         i=i+1;
     }
     let gain=game_min(1000,1180/game_max(1,voices));
+    // A close pass needs room for its stereo flybys and wet impacts.
+    // Duck the distant reports, jets and rockets as pressure builds.
+    gain=game_min(gain,game_max(125,1000-pressure*2));
     if planting || fuse {gain=gain*2/3;}
+    // The sealed hull filters the barrage until the doors part. Hull
+    // strikes and the engine are in the cabin and stay at full level.
+    if aboard {gain=gain*(390+door*61/100)/1000;}
     sa_duck(mixer,6,gain);
 }

@@ -22,11 +22,15 @@ fn prepareMud(c,strike){
 // Removing a support or lifting a rim wakes the whole affected stack.
 fn disturbWreck(at,reach){
     let x=game_x(at);let z=game_z(at);let i=0;
-    while i<wreckCount {
-        let s=section(i);
-        if load64(s+80)<=x+reach && load64(s+104)>=x-reach &&
+    while i<rigidCount {
+        let id=rigidId(i);let s=section(id);
+        if !attachedHull(id) && load64(s+80)<=x+reach && load64(s+104)>=x-reach &&
            load64(s+96)<=z+reach && load64(s+120)>=z-reach {
-            store64(load64(s+160)+168,0);
+            let island=load64(s+160);
+            store64(island+168,0);
+            // Craters from projectiles also arrive between solver ticks.
+            // Carry that wake-up through the next island rebuild.
+            store64(island+56,0);rigidRest=0;
         }
         i=i+1;
     }
@@ -51,9 +55,9 @@ fn movingSupport(s){
 }
 fn wakeOnWave(){
     let i=0;
-    while i<wreckCount {
-        let s=section(i);
-        if load64(s+56) && load64(s+88)<=terrainCeiling()+1 && movingSupport(s) {
+    while i<rigidCount {
+        let id=rigidId(i);let s=section(id);
+        if !attachedHull(id) && load64(s+56) && load64(s+88)<=terrainCeiling()+1 && movingSupport(s) {
             store64(load64(s+160)+168,0);
         }
         i=i+1;

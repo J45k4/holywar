@@ -99,8 +99,9 @@ fn sampleGroundWave(x,z,channel){
     if !wavePeak {return 0;}
     let a=x+102400;let b=z+92400;
     if a<0 || b<0 || a>=204800 || b>=204800 {return 0;}
-    let c=wavePixels+4*(a/1600+129*(b/1600))+channel;
-    let u=a%1600;let v=b%1600;
+    let i=soilIndex(a)>>3;let j=soilIndex(b)>>3;
+    let c=wavePixels+4*(i+129*j)+channel;
+    let u=a-1600*i;let v=b-1600*j;
     if u+v<=1600 {
         return (sa_s16(c)*(1600-u-v)+sa_s16(c+4)*u+sa_s16(c+516)*v)/1600;
     }

@@ -23,7 +23,7 @@ fn initMachine(data,bytes){
 }
 fn startMachine(wake){
     if !motor || silent || collapsed || state!=LIVE {return 0;}
-    game_vector(core,0,altitude+2300,0);
+    game_vector(core,spireX,altitude+2300,spireZ);
     powered=1;crossed=spireDistance()<fieldRadius;
     sa_emit(motor);
     if wake {sa_emit(bellow);}
@@ -33,16 +33,16 @@ fn turnMachine(i){
 }
 fn runMachine(){
     if !powered {return 0;}
-    game_vector(core,0,altitude+2300,0);
+    game_vector(core,spireX,altitude+2300,spireZ);
     // Let a nearby burst cut through the central roar. The wave's position
     // and pitch are preserved while the mixer's gain ramps follow pressure.
     let level=game_max(100,1000-pressure*5/4);
     let call=sa_emitter_voice(bellow);
-    if call {sa_update(mixer,call,0,game_y(core),0,1150*level/1000,1150);}
+    if call {sa_update(mixer,call,spireX,game_y(core),spireZ,1150*level/1000,1150);}
     let voice=sa_emitter_voice(motor);
     if voice {
         let surge=fixed3_sin(tick*757)*24/1000000;
-        sa_update(mixer,voice,0,game_y(core),0,388*level/1000,987+surge+planting);
+        sa_update(mixer,voice,spireX,game_y(core),spireZ,388*level/1000,987+surge+planting);
     }
     if !crossed && spireDistance()<=fieldRadius {
         crossed=1;worldSound(15,core,680,850);

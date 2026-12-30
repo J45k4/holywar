@@ -121,6 +121,25 @@ function checkMomentum(e){
   assert.ok(!e.trialHits() && !e.trialFault())
 }
 
+// Match the three frames of the mud replay. Verify the terrain itself in
+// addition to the splash and the change in reflected light in frames.py.
+function checkPlateImpact(e){
+  assert.equal(e.watchMud(1n),1n)
+  const {word}=reader(e)
+  const plate=e.section(60n)
+  const bed=()=>e.soilAt(-69073n,-52452n)
+  assert.equal(e.sectionMass(60n),24125n)
+  e.walkTicks(0n,68n)
+  assert.equal(word(plate+64n),-1)
+  const before=bed()
+  e.walkTicks(0n,27n)
+  assert.equal(word(plate+64n),Number(e.mudStart(1n))+74,"Plate first touched the ground outside the take")
+  const depth=bed()
+  assert.ok(depth<before-1200n,"The plate failed to cut into the wet soil")
+  e.walkTicks(0n,130n)
+  assert.equal(bed(),depth,"The depression disappeared with the spray")
+}
+
 export function checkWreck(e,all){
   const first=shape(e,72941n),world=e.trialWorld()
   shape(e,3453039151n) // Includes a 2.3-litre tetrahedron at the tapered end.
@@ -131,5 +150,6 @@ export function checkWreck(e,all){
   assert.deepEqual(shape(e,72941n),first)
   assert.equal(e.trialWorld(),world)
   checkMomentum(e)
+  if(all)checkPlateImpact(e)
   console.log("Closed random hulls, repeatable cuts, free fall and momentum transfer passed")
 }

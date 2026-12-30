@@ -1,7 +1,7 @@
 // Controlled probes use the same wave buffers, movement and rigid solver
 // as a normal deployment. Keep the guns quiet to isolate ground motion.
 fn quietMap(){
-    resetGame(LIVE);clearSalvos();setInput(0);
+    resetRange();setInput(0);
     let i=0;
     while i<5 {
         store64(station(i)+120,0);store64(station(i)+128,0);store64(station(i)+152,0);
@@ -42,7 +42,7 @@ fn checkGroundMotion(){
     kickGround(0,10000,5100,5300);
     walkTicks(0,6);
     if !wavePeak || game_grounded(player) || stanceMoving() || game_y(player)!=1995 {return 212;}
-    resetGame(LIVE);
+    resetRange();
     if waveActive || wavePeak || groundOffset(0,10000) || groundVelocity(0,10000) {return 213;}
     return 0;
 }
@@ -66,7 +66,7 @@ fn checkGouge(){
 fn dropSection(factor,speed,slide){
     if !trialWreck(72941) {return 0;}
     isolateWreck();terrainInit();terrainTiles();terrainUploaded();resetStance();
-    wreckCount=1;wreckLaunched=1;store64(wreckOrder,0);
+    wreckCount=1;rigidCount=1;wreckLaunched=1;store64(wreckOrder,0);
     let b=wreckBody(0);let s=section(0);
     let k=112;
     while k<144 {
@@ -135,6 +135,16 @@ fn checkExcavation(){
     return 0;
 }
 fn checkMud(){
+    // Cover every millimetre, including both sides of each grid boundary.
+    // Check signed interpolation near both ends of a crossing as well.
+    let mm=0;
+    while mm<204800 {
+        if soilIndex(mm)!=mm/200 || (soilIndex(mm)>>3)!=mm/1600 {return 67;}
+        let t=mm*48271%1000000;
+        if edgeStep(mm,t)!=mm*t/1000000 || edgeStep(-mm,t)!=(-mm)*t/1000000 ||
+           edgeStep(mm,1000000)!=mm || edgeStep(-mm,999999)!=(-mm)*999999/1000000 {return 68;}
+        mm=mm+1;
+    }
     let result=checkGroundMotion();if result {return result;}
     result=checkGouge();if result {return result;}
     result=checkExcavation();if result {return result;}

@@ -24,7 +24,7 @@ vec3 cloudscape(vec3 ray) {
     if(blasting && blastTime<2.){
         // The vent lights the cloud bank above the old roof line.
         float vent=smoothstep(u[8].x+u[8].y,u[8].x+u[8].y+22.,plumeTop);
-        vec3 head=vec3(0.,plumeTop-10.,0.)-eye;
+        vec3 head=vec3(spire.x,plumeTop-10.,spire.z)-eye;
         float angle=max(0.,1.-dot(ray,normalize(head)));
         float scatter=vent*exp(-angle*18.)*(1.-smoothstep(.85,1.88,blastTime));
         sky+=vec3(.39,.119,.039)*scatter*(.14+clouds*.65+turbulence*.42);

@@ -33,6 +33,14 @@ function renderer(g, assets) {
     if (block!==gl.INVALID_INDEX) gl.uniformBlockBinding(p,block,0)
     const soil=gl.getUniformBlockIndex(p,"Mud")
     if (soil!==gl.INVALID_INDEX) gl.uniformBlockBinding(p,soil,1)
+    const air=gl.getUniformBlockIndex(p,"Air")
+    if (air!==gl.INVALID_INDEX) gl.uniformBlockBinding(p,air,2)
+    const damage=gl.getUniformBlockIndex(p,"Damage")
+    if (damage!==gl.INVALID_INDEX) gl.uniformBlockBinding(p,damage,3)
+    for (const [i,name] of ["RidersA","RidersB"].entries()) {
+      const block=gl.getUniformBlockIndex(p,name)
+      if(block!==gl.INVALID_INDEX) gl.uniformBlockBinding(p,block,4+i)
+    }
     for (const [i,key] of ["storm","mud","passColor","font","heights","tremors"].entries()) {
       gl.uniform1i(gl.getUniformLocation(p,key),i)
     }
@@ -58,7 +66,7 @@ function renderer(g, assets) {
     attribute(2,4,gl.UNSIGNED_BYTE,true,32,24)
     attribute(3,1,gl.FLOAT,false,32,28)
   }
-  function mesh(key) {
+  function mesh(key,pipe=meshes) {
     const bytes=assets[key]
     const header=new DataView(bytes.buffer)
     const size=header.getUint32(4,true)*32
@@ -71,9 +79,10 @@ function renderer(g, assets) {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,bytes.subarray(256+size),gl.STATIC_DRAW)
     modelAttributes()
+    const slot=gl.getUniformLocation(pipe,"model")
     return function draw(kind,instances) {
-      gl.useProgram(meshes)
-      gl.uniform1i(model,kind)
+      gl.useProgram(pipe)
+      gl.uniform1i(slot,kind)
       gl.bindVertexArray(vao)
       gl.drawElementsInstanced(gl.TRIANGLES,count,gl.UNSIGNED_INT,0,instances)
     }
@@ -86,6 +95,11 @@ function renderer(g, assets) {
   const spray=program("spray.vert","spray.frag")
   const splashes=program("splash.vert","splash.frag")
   const meshes=program("mesh.vert","mesh.frag")
+  const interior=program("transport.vert","transport.frag")
+  const dust=program("cabin_fx.vert","fire.frag")
+  const airframe=program("airframe.vert","airframe.frag")
+  const airFX=program("air_fx.vert","air_fx.frag")
+  const vents=program("breach_fx.vert","air_fx.frag")
   const curtain=program("field.vert","field.frag")
   const fire=program("fire.vert","fire.frag")
   const rain=program("rain.vert","rain.frag")
@@ -96,6 +110,17 @@ function renderer(g, assets) {
   texture(1,"mud.rgba",1024,1024,gl.RGBA)
   texture(3,"type.r8",1024,512,gl.RED,false)
   const spire=mesh("spire.mesh"), squad=mesh("squad.mesh"), weapon=mesh("rifle.mesh"), charge=mesh("charge.mesh")
+  const bay=mesh("bay.mesh",interior),wall=mesh("bulkhead.mesh",interior),crew=mesh("crew.mesh",interior)
+  const lander=mesh("lander.mesh",airframe),missile=mesh("missile.mesh",airframe)
+  const smallBay=mesh("bay-far.mesh",interior),smallWall=mesh("bulkhead-far.mesh",interior),smallCrew=mesh("crew-far.mesh",interior)
+  function drawTeams(far,frames,doors,suits) {
+    const people=Number(g.drawnTroops(far)),ships=Number(g.drawnCabins(far)),kind=far?6:3
+    if(people)suits(kind+1,people)
+    if(ships) {
+      doors(kind+2,ships*2)
+      frames(kind,ships*6)
+    }
+  }
   const wreck=gl.createVertexArray(), wreckBuffer=gl.createBuffer()
   let uploaded=0n, wreckSize=0
   function drawWreck() {
@@ -177,6 +202,11 @@ function renderer(g, assets) {
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
   const mudFrame=gl.createBuffer()
+  const airFrame=gl.createBuffer(),damageFrame=gl.createBuffer()
+  gl.bindBufferBase(gl.UNIFORM_BUFFER,2,airFrame)
+  gl.bindBufferBase(gl.UNIFORM_BUFFER,3,damageFrame)
+  const riders=[gl.createBuffer(),gl.createBuffer()]
+  riders.forEach((v,i)=>gl.bindBufferBase(gl.UNIFORM_BUFFER,4+i,v))
   gl.bindBufferBase(gl.UNIFORM_BUFFER,1,mudFrame)
   gl.bindBufferBase(gl.UNIFORM_BUFFER,0,frame)
   gl.depthFunc(gl.LEQUAL)
@@ -203,34 +233,83 @@ function renderer(g, assets) {
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE) throw Error("Framebuffer setup failed")
     }
     const ptr=Number(g.drawFrame(BigInt(w),BigInt(h)))
+    for(const [i,bank] of riders.entries()) {
+      const group=BigInt(i)
+      gl.bindBuffer(gl.UNIFORM_BUFFER,bank)
+      gl.bufferData(gl.UNIFORM_BUFFER,new Uint8Array(g.memory.buffer,Number(g.riderPacket(group)),Number(g.riderBytes(group))),gl.DYNAMIC_DRAW)
+    }
+    gl.bindBuffer(gl.UNIFORM_BUFFER,damageFrame)
+    gl.bufferData(gl.UNIFORM_BUFFER,new Uint8Array(g.memory.buffer,Number(g.damagePacket()),Number(g.damageBytes())),gl.DYNAMIC_DRAW)
+    gl.bindBuffer(gl.UNIFORM_BUFFER,airFrame)
+    gl.bufferData(gl.UNIFORM_BUFFER,new Uint8Array(g.memory.buffer,Number(g.airPacket()),Number(g.airBytes())),gl.DYNAMIC_DRAW)
     gl.bindBuffer(gl.UNIFORM_BUFFER,mudFrame)
     gl.bufferData(gl.UNIFORM_BUFFER,new Uint8Array(g.memory.buffer,Number(g.mudPacket()),Number(g.mudBytes())),gl.DYNAMIC_DRAW)
     gl.bindBuffer(gl.UNIFORM_BUFFER,frame)
     gl.bufferData(gl.UNIFORM_BUFFER,new Uint8Array(g.memory.buffer,ptr,Number(g.frameBytes())),gl.DYNAMIC_DRAW)
     gl.enable(gl.DEPTH_TEST)
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-    pass(clouds,3)
-    drawTerrain()
-    pass(earth,18,152*152)
-    pass(debris,Number(g.clodVertices()))
-    spire(0,1)
-    drawWreck()
-    squad(1,12)
-    if (g.showCharge()) charge(3,1)
-    gl.enable(gl.BLEND)
-    gl.depthMask(false)
-    gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
-    const wreckCount=Number(g.wreckBodyCount())
-    if(g.showBlast()) pass(flame,3)
-    pass(spray,6,128+5*80+12*14+4*wreckCount)
-    pass(splashes,Number(g.splashVertices()))
-    gl.blendFunc(gl.ONE,gl.ONE)
-    pass(curtain,144*25*6)
-    pass(fire,6,Number(g.lightQuads()))
-    pass(rain,6,86500)
-    gl.disable(gl.BLEND)
-    gl.depthMask(true)
-    if(!g.inCraterView()) {
+    const aboard=g.inTransport()
+    if(g.exteriorVisible()) {
+      pass(clouds,3)
+      drawTerrain()
+      pass(earth,18,152*152)
+      pass(debris,Number(g.clodVertices()))
+      spire(0,1)
+      drawWreck()
+      squad(1,12)
+      const count=Number(g.fleetSize())
+      if(count) {
+        gl.enable(gl.CULL_FACE)
+        lander(0,count)
+        if(g.airRounds())missile(1,Number(g.airRounds()))
+        drawTeams(0n,bay,wall,crew)
+        drawTeams(1n,smallBay,smallWall,smallCrew)
+        gl.disable(gl.CULL_FACE)
+      }
+      if (g.showCharge()) charge(3,1)
+      gl.enable(gl.BLEND)
+      gl.depthMask(false)
+      gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
+      const wreckCount=Number(g.wreckBodyCount())
+      if(g.showBlast()) pass(flame,3)
+      pass(spray,6,128+5*80+12*14+4*wreckCount)
+      pass(splashes,Number(g.splashVertices()))
+      if(count) {
+        gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+        pass(airFX,6*Number(g.airQuads()))
+      }
+      // Mark only visible field fragments in alpha. The weapon writes
+      // opaque pixels afterwards so the exterior lens cannot warp it.
+      gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ZERO,gl.ONE_MINUS_SRC_ALPHA)
+      pass(curtain,Number(g.fieldVertices()))
+      gl.blendFunc(gl.ONE,gl.ONE)
+      pass(fire,6,Number(g.lightQuads()))
+      pass(rain,6,86500)
+      gl.disable(gl.BLEND)
+      gl.depthMask(true)
+    }
+    if(aboard) {
+      gl.enable(gl.CULL_FACE)
+      crew(1,8)
+      bay(0,6)
+      wall(2,2)
+      gl.disable(gl.CULL_FACE)
+      gl.enable(gl.BLEND)
+      gl.depthMask(false)
+      gl.blendFunc(gl.ONE,gl.ONE)
+      pass(dust,6,384)
+      gl.disable(gl.BLEND)
+      gl.depthMask(true)
+    }
+    if(g.ventQuads()) {
+      gl.enable(gl.BLEND)
+      gl.depthMask(false)
+      gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+      pass(vents,6*Number(g.ventQuads()))
+      gl.disable(gl.BLEND)
+      gl.depthMask(true)
+    }
+    if(g.showWeapon()) {
       gl.clear(gl.DEPTH_BUFFER_BIT)
       weapon(2,1)
     }
@@ -407,7 +486,10 @@ function play(game,draw) {
     if(event.metaKey || (event.ctrlKey && !keys.has(code)))return
     if(keys.has(code))event.preventDefault()
     if(event.repeat)return
-    if(code==="Enter")start()
+    if(code==="Enter") {
+      if(mode===1)game.leaveTransport()
+      else start()
+    }
     if(code==="Escape")pause()
     if(code==="KeyH")game.toggleHud()
     if(code==="KeyV")game.toggleCraterView()
@@ -487,8 +569,10 @@ async function main() {
   const ptr=Number(game.spireHeader())
   new Uint8Array(game.memory.buffer,ptr,256).set(assets["spire.mesh"].subarray(0,256))
   new Uint8Array(game.memory.buffer,Number(game.squadHeader()),256).set(assets["squad.mesh"].subarray(0,256))
+  new Uint8Array(game.memory.buffer,Number(game.landerHeader()),256).set(assets["lander.mesh"].subarray(0,256))
   if (!game.startEngine()) throw Error("The spire assembly failed validation")
-  for(const [name,init] of [["ballistics.wav",game.initSound],["spire.wav",game.initMachine]]) {
+  for(const [name,init] of [["ballistics.wav",game.initSound],["spire.wav",game.initMachine],["transport.wav",game.initTransport],
+                            ["helmet.wav",game.initHelmet]]) {
     const bank=assets[name], size=BigInt(bank.length)
     const samples=game.__flex_alloc(size)
     new Uint8Array(game.memory.buffer,Number(samples),bank.length).set(bank)

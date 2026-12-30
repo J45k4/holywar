@@ -8,15 +8,16 @@ global debrisFaults=0;
 global restTicks=24;
 
 fn initDebris(){
-    let n=unitCount*kitParts;
+    let n=suitCount()*kitParts;
     debrisWorld=alloc(ph_world_bytes_raw(n+1,n,n*16,0));
-    debrisGroups=alloc((unitCount+1)*32);
+    debrisGroups=alloc((suitCount()+1)*32);
     debrisOrder=alloc(n*8);
 }
 fn resetDebris(){
-    let n=unitCount*kitParts;
+    let n=suitCount()*kitParts;
     ph_world_init_raw(debrisWorld,n+1,n,n*16,0);
-    ph_settings_raw(debrisWorld,0x3c088889,6,0x3f333333,0x3e19999a);
+    // Resolve the longer stacks made by an armoured suit and its launcher.
+    ph_settings_raw(debrisWorld,0x3c088889,8,0x3f333333,0x3e19999a);
     ph_vset(debrisWorld+128,0,0xc11cf5c3,0);
     ph_body_add_raw(debrisWorld,0,0,0,0,0,0,0,0);
 }
@@ -73,15 +74,20 @@ fn attachment(j){
 fn separate(w,a,j,cannon){
     let parent=attachment(j);let p=pieceAt(a,j);let q=pieceAt(a,parent);
     let b=pieceBody(a,j);let base=pieceBody(a,parent);
-    let pivot=ph_scratch(w);let r=pivot+24;let s=r+24;let axis=s+24;let velocity=axis+24;
-    let temp=velocity+24;
-    let k=0;
+    let pivot=ph_scratch(w);let k=0;
     while k<24 {
         let middle=(load64(p+k)+load64(q+k))/2;
         store64(pivot+k,middle+game_clamp((load64(hitSpot+k)-middle)/7,-36,36));
         k=k+8;
     }
     let energy=(90+cannon*125)*1450/(1000+distance(hitSpot,pivot));
+    releaseJoint(pivot,b,base,energy);
+}
+// The release impulse acts at the same point on the two bodies. Both
+// the armour joints and the transport bulkheads use this solver.
+fn releaseJoint(pivot,b,base,energy){
+    let r=pivot+24;let s=r+24;let axis=s+24;let velocity=axis+24;
+    let temp=velocity+24;
     metreVector(pivot,game_x(pivot),game_y(pivot),game_z(pivot));
     ph_vsub(r,pivot,b+8);ph_vsub(s,pivot,base+8);
     ph_vsub(axis,b+8,base+8);
@@ -111,10 +117,10 @@ fn breakSuit(a,from,to,instant,cannon){
     let w=debrisWorld;
     store64(a+40,load64(w+8));
     store64(bodyGroup(load64(a+40)),a);
-    store64(a+32,game_max(1,tick));store64(a+48,0);gr_copy(a+56,hitSpot,24);
+    store64(a+32,tick+(tick==0));store64(a+48,0);gr_copy(a+56,hitSpot,24);
     let j=0;
     while j<kitParts {
-        let p=pieceAt(a,j);let r=kit(j);
+        let p=pieceAt(a,j);let r=suitBox(a,j);
         let mass=load64(r+48);
         let id=ph_box_body_raw(w,1,0,0,0,game_ph_metres(mass),game_ph_metres(game_x(r+24)),
             game_ph_metres(game_y(r+24)),game_ph_metres(game_z(r+24)));
@@ -139,11 +145,12 @@ fn strikePiece(a,j,from,to,cannon){
 // wake loose equipment. Distances are measured from each part, since the
 // pieces can have travelled well outside the original suit's bounds.
 fn disturbPieces(at,radius){
+    wakePassengers(at,radius);
     if !unitHits {return 0;}
     let reach=radius*3/2+650;
     let i=0;
-    while i<unitCount {
-        let a=trooper(i);
+    while i<unitHits {
+        let a=load64(debrisGroup(i));
         if down(a) {
             let j=0;
             while j<kitParts {
@@ -154,7 +161,7 @@ fn disturbPieces(at,radius){
                     let y=game_y(p)-game_y(at);
                     let d=game_max(160,fixed3_root(dist2(x,y,z)));
                     if d<radius && load64(a+32)!=tick {
-                        let push=(radius-d)*fixed3_root(6500000000/load64(kit(j)+48))/radius;
+                        let push=(radius-d)*fixed3_root(6500000000/load64(suitBox(a,j)+48))/radius;
                         let b=pieceBody(a,j);let dv=ph_scratch(debrisWorld);
                         metreVector(dv,x*push/d,push,z*push/d);
                         ph_vadd(b+64,b+64,dv);
@@ -292,6 +299,7 @@ fn stepDebris(w,linear,angular){
         i=i+1;
     }
     if !collidePieces(w) {return 0;}
+    let pairs=load64(w+24);
     i=0;
     while i<unitHits {
         let g=debrisGroup(i);
@@ -301,7 +309,16 @@ fn stepDebris(w,linear,angular){
     }
     let n=load64(w+24);
     store64(debrisGroup(unitHits)+24,n);
-    i=0;while i<n {ph_contact_prepare(w,ph_contact(w,i));i=i+1;}
+    i=0;
+    while i<n {
+        let c=ph_contact(w,i);
+        // The solver corrects overlap separately from kinetic velocity.
+        // A slow stack still needs those corrections before it can sleep.
+        if i<pairs && ph_lt(game_ph_metres(4),load64(c+64)) {
+            store64(load64(bodyGroup(load64(c))+8)+16,-1);
+        }
+        ph_contact_prepare(w,c);i=i+1;
+    }
     let pass=0;
     while n && pass<load64(w+168) {
         i=0;while i<n {ph_contact_solve(w,ph_contact(w,i));i=i+1;}
@@ -315,6 +332,7 @@ fn stepDebris(w,linear,angular){
             if last>first {landing(a,w,first,last);}
             let j=0;
             while j<kitParts {
+                fieldBody(w,pieceBody(a,j));
                 if !ph_integrate(w,pieceBody(a,j)) {return 0;}
                 j=j+1;
             }

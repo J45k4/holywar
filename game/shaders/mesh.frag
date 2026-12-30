@@ -43,7 +43,10 @@ vec3 equipment(vec3 n,vec3 v,vec3 p){
         vec3 light=normalize(u[25+2].xyz-worldPos);
         c+=vec3(1.,.539,.338)*(.26+.54*gunFlash(2))*pow(sat(dot(r,light)),16.)*.38;
         c*=.77+.30*smoothstep(-.046,.06,surface.y);
-        if(kind==4)c=vec3(.15,.55,.49);
+        c+=fieldRed*immersion()*(.061+.33*rim+.17*bead+.19*pow(abs(r.x),5.));
+        if(kind==4)c=mix(vec3(.15,.55,.49),vec3(.86,.153,.045),fieldLoad)
+                         *(1.-.94*interference);
+        c+=fieldRed*pulseWave*(.018+.12*rim);
     }
     return c;
 }
@@ -75,12 +78,10 @@ vec3 enamel(vec3 n,vec3 v,vec3 p) {
     if(group==17 && u[7].w>0.)base=vec3(.975,.53,.18);
     if((group>=1 && group<=5) || (group>=11 && group<=15)) {
         int i=group>10?group-11:group-1;
-        float health=u[10+i].w;
+        float powered=u[10+i].w;
         base+=vec3(.14)*pow(sat(dot(r,sun)),8.);
-        base*=.32+health*.68;
-        float t=u[15+i].w;
-        if(!blasting && t<6.)base+=hot*exp(-t*.55)*(.33+brushed.r);
-        if(pigment.r>.9 && health>0.)base+=hot*(.7+gunFlash(i));
+        base*=.32+powered*.68;
+        if(pigment.r>.9 && powered>0.)base+=hot*(.7+gunFlash(i));
     }
     if(!collapsed)for(int i=0;i<5;i++){
         vec3 offset=u[25+i].xyz-p;
@@ -159,7 +160,7 @@ void main() {
         vec3 shell=equipment(n,v,localPos)*1.32;
         float pulse=exp(-fract(-fuseSeconds*(fuseSeconds<1.6?4.:1.))*5.);
         if(kind==4){
-            float lit=fuseSeconds>0.?step(float(group),ceil(fuseSeconds)):step(float(group),planting*5.);
+            float lit=fuseSeconds>0.?step(float(group),ceil(fuseSeconds)):step(float(group),planting*7.);
             shell=mix(vec3(.073,.081,.099),hot*(1.4+pulse),lit);
         }
         color=vec4(mist(worldPos,d,shell),1.);
@@ -167,9 +168,25 @@ void main() {
     }
     vec3 base=vec3(0.);
     if(model!=1)base=enamel(n,v,worldPos);
+    if(model==0 && !collapsed)for(int i=0;i<flightTotal();i++){
+        vec4 hit=traffic[flightSlot(i)+2];
+        if(hit.w>.61)continue;
+        vec3 delta=hit.xyz-worldPos;
+        float spill=exp(-hit.w*7.)/(1.+.054*dot(delta,delta));
+        base+=vec3(.118,.486,1.)*spill*(.13+.81*sat(dot(n,normalize(delta))));
+    }
     if(model==1){
         if(d<.58)discard;
         base=equipment(n,v,localPos)*.84;
+        for(int i=0;i<flightTotal();i++){
+            int slot=flightSlot(i);
+            float t=traffic[slot+1].w;
+            if(t>.23 || traffic[slot+36].w<8.)continue;
+            vec3 rear=traffic[slot+36].xyz-1.56*normalize(traffic[slot+37].xyz);
+            vec3 delta=rear-worldPos;
+            float amount=exp(-t*24.)/(.46+dot(delta,delta));
+            base+=vec3(.98,.438,.17)*amount*(.18+sat(dot(n,normalize(delta))));
+        }
         base*=.83+.17*smoothstep(.04,.69,worldPos.y);
         base+=vec3(.39,.297,.221)*pow(sat(dot(normalize(vec3(.67,.46,-.57)),reflect(-v,n))),14.);
     }

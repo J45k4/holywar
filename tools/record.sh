@@ -6,13 +6,31 @@ mkdir -p view build
 session=$(mktemp -d build/replay.XXXX)
 trap 'rm -rf "$session"' EXIT
 record_with_sound() {
-    local name=$1 filter=vflip sound=anull rate=30 size=1600x900
+    local name=$1 filter=vflip sound=anull rate=30 size=1600x900 quality=17
     shift
-    if [[ $name == Distant ]]; then
+    if [[ $name == Distant || $name == Descent || $name == Assault || $name == Boarding || $name == Crossing || $name == Rain-Spire ]]; then
         size=1920x1080
         rate=60
         # Soften the cut into and out of the rain. Keep the mixer's timing.
-        sound=afade=t=in:d=0.025,afade=t=out:st=16.6:d=0.4
+        sound=afade=t=in:d=0.025,afade=t=out:st=22.6:d=0.4
+        if [[ $name == Rain-Spire ]]; then
+            quality=20
+            sound=afade=t=in:d=0.025,afade=t=out:st=42.65:d=0.4
+        elif [[ $name == Crossing ]]; then
+            quality=19
+            sound=afade=t=in:d=0.1,afade=t=out:st=17.7:d=0.3,volume=-2.5dB
+        elif [[ $name == Descent ]]; then
+            sound=afade=t=in:d=0.025,afade=t=out:st=15.1:d=0.4
+        elif [[ $name == Boarding ]]; then
+            sound=afade=t=in:d=0.025,afade=t=out:st=10.6:d=0.4
+        elif [[ $name == Assault ]]; then
+            sound=afade=t=in:d=0.025,afade=t=out:st=13.1:d=0.4
+        fi
+        # The first cabin hit has a sharp peak. Leave headroom for AAC
+        # reconstruction in the two recordings that include the descent.
+        if [[ $name == Rain-Spire || $name == Descent ]]; then
+            sound+=,volume=-2.5dB
+        fi
     fi
     if [[ $name == Strafe || $name == Breakup || $name == Detonation || $name == Mudfall ]]; then
         local first="01   HOLD POSITION" second="02   STEP RIGHT" cut=99
@@ -25,7 +43,7 @@ record_with_sound() {
         elif [[ $name == Detonation ]]; then
             first="01    /    67 PIECES"
             second="02    /    66 PIECES"
-            cut=258
+            cut=330
         elif [[ $name == Mudfall ]]; then
             first="01    /    CANNON"
             second="02    /    HULL PLATE"
@@ -34,13 +52,20 @@ record_with_sound() {
         fi
         local badge="font='Noto Sans':fontsize=21:fontcolor=0xffdbb0:box=1:boxborderw=12:boxcolor=0x10161d@0.84:x=w-tw-65:y=44"
         filter+=",drawtext=$badge:text='$first':enable='lt(n,$cut)'"
-        filter+=",drawtext=$badge:text='$second':enable='gte(n,$cut)'"
-        # A short dip either side of the edit prevents a discontinuity.
-        sound+=",aeval='val(ch)*min(1,abs(t-$cut/$rate)*100)':c=same"
+        # Soften the audio at each edit without changing event timing.
+        if [[ $name == Mudfall ]]; then
+            local third="03    /    TRANSPORT"
+            filter+=",drawtext=$badge:text='$second':enable='between(n,$cut,$((cut*2-1)))'"
+            filter+=",drawtext=$badge:text='$third':enable='gte(n,$((cut*2)))'"
+            sound+=",aeval='val(ch)*min(1,min(abs(t-$cut/$rate),abs(t-2*$cut/$rate))*100)':c=same"
+        else
+            filter+=",drawtext=$badge:text='$second':enable='gte(n,$cut)'"
+            sound+=",aeval='val(ch)*min(1,abs(t-$cut/$rate)*100)':c=same"
+        fi
     fi
     ./run.sh --record "$@" 3>"$session/sound.s16" | \
         ffmpeg -y -loglevel error -f rawvideo -pixel_format rgb24 -video_size "$size" -framerate "$rate" -i - \
-            -vf "$filter" -c:v libx264 -preset fast -crf 17 -pix_fmt yuv420p -threads 6 "$session/picture.mp4"
+            -vf "$filter" -c:v libx264 -preset fast -crf "$quality" -pix_fmt yuv420p -threads 6 "$session/picture.mp4"
     ffmpeg -y -loglevel error -i "$session/picture.mp4" -f s16le -ar 24000 -ac 2 -i "$session/sound.s16" \
         -c:v copy -af "$sound" -c:a aac -b:a 128k -movflags +faststart "$session/$name.mp4"
     mv "$session/$name.mp4" view/
@@ -50,6 +75,22 @@ record_with_sound() {
 if [[ "${1:-}" == demo ]]; then
     record_with_sound Rain-Spire
     exit 0
+fi
+if [[ -z "${1:-}" || "${1:-}" == drop ]]; then
+    record_with_sound Descent drop
+    if [[ "${1:-}" == drop ]]; then exit 0; fi
+fi
+if [[ -z "${1:-}" || "${1:-}" == assault ]]; then
+    record_with_sound Assault assault
+    if [[ "${1:-}" == assault ]]; then exit 0; fi
+fi
+if [[ -z "${1:-}" || "${1:-}" == boarding ]]; then
+    record_with_sound Boarding boarding
+    if [[ "${1:-}" == boarding ]]; then exit 0; fi
+fi
+if [[ -z "${1:-}" || "${1:-}" == crossing ]]; then
+    record_with_sound Crossing crossing
+    if [[ "${1:-}" == crossing ]]; then exit 0; fi
 fi
 if [[ -z "${1:-}" || "${1:-}" == distant ]]; then
     record_with_sound Distant distant

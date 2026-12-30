@@ -13,7 +13,7 @@ export function checkReleases(e) {
   const actor=e.trooper(0n)
   for(const cannon of [0n,1n]){
     e.resetGame(1n)
-    e.walkTicks(0n,cannon?125n:10n)
+    e.walkTicks(0n,cannon?126n:10n)
     if(!cannon) {e.pointAt(e.pieceAt(actor,0n)); e.fire()}
     assert.equal(e.down(actor),1n)
     const memory=new DataView(e.memory.buffer)

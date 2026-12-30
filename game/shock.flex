@@ -1,4 +1,4 @@
-// The close-pressure response is driven only by tracers striking soil.
+// The close-pressure response is driven by actual projectile contacts.
 // A one-second burst feeds a damped view spring and a bounded hearing
 // envelope. Neither moves the aiming ray or applies any damage.
 global pressure=0;
@@ -7,7 +7,7 @@ global tilt=0;
 global liftRate=0;
 global tiltRate=0;
 global shockPoint=0;
-global shockTick=-100;
+global shockTick=-1000;
 global earDamp=0;
 global dullLeft=0;
 global dullRight=0;
@@ -16,7 +16,7 @@ fn resetHearing(){
     earDamp=0;dullLeft=0;dullRight=0;
 }
 fn resetShock(){
-    pressure=0;lift=0;tilt=0;liftRate=0;tiltRate=0;shockTick=-100;
+    pressure=0;lift=0;tilt=0;liftRate=0;tiltRate=0;shockTick=-1000;
     if !shockPoint {shockPoint=alloc(24);}
     game_vector(shockPoint,0,0,0);resetHearing();
 }

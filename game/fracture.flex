@@ -43,7 +43,10 @@ fn initCuts(){
     }
     cutRng=cutSeed;cutFault=0;hullPieces=0;
 }
-fn cell(i){return load64(cutCells+i*8);}
+fn cell(i){
+    if i>=wreckLimit {return flightHull((i-wreckLimit)%airParts);}
+    return load64(cutCells+i*8);
+}
 fn newPoint(p,x,y,z){
     let n=load64(p);
     if n>=cutLimit {cutFault=1;return 0;}
@@ -228,7 +231,7 @@ fn prepareHull(){
         initCuts();wreckVersion=wreckVersion+1;
         if !cutScratch {cutScratch=alloc(cutLimit*24+128);}
         skinSolid(cell(0));hullPieces=1;
-        cutVolume=massProperties(cell(0));cutTotal=0;
+        cutVolume=skinVolume6(cell(0));cutTotal=0;
         cutTarget=56+fractureRand(19);cutAttempts=0;measuredCells=0;
         return 0;
     }
@@ -265,6 +268,21 @@ fn tetraVolume6(o,a,b,c){
     let u=game_x(b)-game_x(o);let v=game_y(b)-game_y(o);let w=game_z(b)-game_z(o);
     let r=game_x(c)-game_x(o);let s=game_y(c)-game_y(o);let t=game_z(c)-game_z(o);
     return game_abs(x*(v*t-w*s)+y*(w*r-u*t)+z*(u*s-v*r));
+}
+// The intact hull needs only a reference volume. Its first moment in
+// world millimetres can exceed 64 bits at this scale. Fan the convex
+// skin about its keel, then integrate mass and inertia on the cuts only.
+fn skinVolume6(p){
+    let keel=polyPoint(p,0);let total=0;let i=0;
+    while i<load64(p+8) {
+        let f=polyFace(p,i);let a=facePoint(p,f,0);let j=2;
+        while j<load64(f+32) {
+            total=total+tetraVolume6(keel,a,facePoint(p,f,j-1),facePoint(p,f,j));
+            j=j+1;
+        }
+        i=i+1;
+    }
+    return total;
 }
 fn tetraMoment(o,a,b,c){
     let x=(load64(a)-load64(o))/10;let y=(load64(b)-load64(o))/10;let z=(load64(c)-load64(o))/10;
@@ -354,7 +372,7 @@ fn severMount(p,index){
                 let t=(a*load64(side+k)+b*load64(up+k)-back*load64(axis+k))/1000000;
                 store64(dst+k,load64(v+k)+t);k=k+8;
             }
-            store64(dst+8,game_y(dst)-altitude);corner(p,f,id);j=j+1;
+            game_vector(dst,game_x(dst)-spireX,game_y(dst)-altitude,game_z(dst)-spireZ);corner(p,f,id);j=j+1;
         }
         endFace(p,f);end=end+1;
     }

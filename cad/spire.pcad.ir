@@ -29,7 +29,7 @@ pcad-ir 1 {
             partId = "part-band-1"
             name = "Band 1"
             transform = {
-              translation = {"x":0.0,"y":0.0,"z":75.45}
+              translation = {"x":0.0,"y":0.0,"z":150.9}
               rotation = {"x":0,"y":0,"z":0}
             }
           }
@@ -45,7 +45,7 @@ pcad-ir 1 {
             partId = "part-band-2"
             name = "Band 2"
             transform = {
-              translation = {"x":0.0,"y":0.0,"z":157.45}
+              translation = {"x":0.0,"y":0.0,"z":314.9}
               rotation = {"x":0,"y":0,"z":0}
             }
           }
@@ -61,7 +61,7 @@ pcad-ir 1 {
             partId = "part-band-3"
             name = "Band 3"
             transform = {
-              translation = {"x":0.0,"y":0.0,"z":246.45}
+              translation = {"x":0.0,"y":0.0,"z":492.9}
               rotation = {"x":0,"y":0,"z":0}
             }
           }
@@ -77,7 +77,7 @@ pcad-ir 1 {
             partId = "part-band-4"
             name = "Band 4"
             transform = {
-              translation = {"x":0.0,"y":0.0,"z":327.45}
+              translation = {"x":0.0,"y":0.0,"z":654.9}
               rotation = {"x":0,"y":0,"z":0}
             }
           }
@@ -93,7 +93,7 @@ pcad-ir 1 {
             partId = "part-band-5"
             name = "Band 5"
             transform = {
-              translation = {"x":0.0,"y":0.0,"z":415.45}
+              translation = {"x":0.0,"y":0.0,"z":830.9}
               rotation = {"x":0,"y":0,"z":0}
             }
           }
@@ -101,7 +101,7 @@ pcad-ir 1 {
             partId = "part-mount-flange"
             name = "M1 Base"
             transform = {
-              translation = {"x":-24.512995,"y":-26.286969,"z":451}
+              translation = {"x":-49.02599,"y":-52.573937,"z":902}
               rotation = {"x":90,"y":-43,"z":0}
             }
           }
@@ -109,7 +109,7 @@ pcad-ir 1 {
             partId = "part-retaining-ring"
             name = "M1 Ring"
             transform = {
-              translation = {"x":-24.512995,"y":-26.286969,"z":451}
+              translation = {"x":-49.02599,"y":-52.573937,"z":902}
               rotation = {"x":90,"y":-43,"z":0}
             }
           }
@@ -117,7 +117,7 @@ pcad-ir 1 {
             partId = "part-swivel"
             name = "M1 Pivot"
             transform = {
-              translation = {"x":-29.218784,"y":-31.333309,"z":451}
+              translation = {"x":-53.731778,"y":-57.620278,"z":902}
               rotation = {"x":90,"y":-43,"z":0}
             }
           }
@@ -125,7 +125,7 @@ pcad-ir 1 {
             partId = "part-sleeve"
             name = "M1 Sleeve"
             transform = {
-              translation = {"x":-29.218784,"y":-31.333309,"z":451}
+              translation = {"x":-53.731778,"y":-57.620278,"z":902}
               rotation = {"x":90,"y":-43,"z":0}
             }
           }
@@ -133,7 +133,7 @@ pcad-ir 1 {
             partId = "part-thermal-cuff"
             name = "M1 Cuff"
             transform = {
-              translation = {"x":-29.218784,"y":-31.333309,"z":451}
+              translation = {"x":-53.731778,"y":-57.620278,"z":902}
               rotation = {"x":90,"y":-43,"z":0}
             }
           }
@@ -141,7 +141,7 @@ pcad-ir 1 {
             partId = "part-emitter-rim"
             name = "M1 Rim"
             transform = {
-              translation = {"x":-29.218784,"y":-31.333309,"z":451}
+              translation = {"x":-53.731778,"y":-57.620278,"z":902}
               rotation = {"x":90,"y":-43,"z":0}
             }
           }
@@ -149,7 +149,7 @@ pcad-ir 1 {
             partId = "part-emitter-lens"
             name = "M1 Tip"
             transform = {
-              translation = {"x":-29.218784,"y":-31.333309,"z":451}
+              translation = {"x":-53.731778,"y":-57.620278,"z":902}
               rotation = {"x":90,"y":-43,"z":0}
             }
           }
@@ -157,7 +157,7 @@ pcad-ir 1 {
             partId = "part-mount-flange"
             name = "M2 Base"
             transform = {
-              translation = {"x":29.224177,"y":-28.22146,"z":377}
+              translation = {"x":58.448355,"y":-56.44292,"z":754}
               rotation = {"x":90,"y":46,"z":0}
             }
           }
@@ -165,7 +165,7 @@ pcad-ir 1 {
             partId = "part-retaining-ring"
             name = "M2 Ring"
             transform = {
-              translation = {"x":29.224177,"y":-28.22146,"z":377}
+              translation = {"x":58.448355,"y":-56.44292,"z":754}
               rotation = {"x":90,"y":46,"z":0}
             }
           }
@@ -173,7 +173,7 @@ pcad-ir 1 {
             partId = "part-swivel"
             name = "M2 Pivot"
             transform = {
-              translation = {"x":34.187622,"y":-33.014603,"z":377}
+              translation = {"x":63.4118,"y":-61.236063,"z":754}
               rotation = {"x":90,"y":46,"z":0}
             }
           }
@@ -181,7 +181,7 @@ pcad-ir 1 {
             partId = "part-sleeve"
             name = "M2 Sleeve"
             transform = {
-              translation = {"x":34.187622,"y":-33.014603,"z":377}
+              translation = {"x":63.4118,"y":-61.236063,"z":754}
               rotation = {"x":90,"y":46,"z":0}
             }
           }
@@ -189,7 +189,7 @@ pcad-ir 1 {
             partId = "part-thermal-cuff"
             name = "M2 Cuff"
             transform = {
-              translation = {"x":34.187622,"y":-33.014603,"z":377}
+              translation = {"x":63.4118,"y":-61.236063,"z":754}
               rotation = {"x":90,"y":46,"z":0}
             }
           }
@@ -197,7 +197,7 @@ pcad-ir 1 {
             partId = "part-emitter-rim"
             name = "M2 Rim"
             transform = {
-              translation = {"x":34.187622,"y":-33.014603,"z":377}
+              translation = {"x":63.4118,"y":-61.236063,"z":754}
               rotation = {"x":90,"y":46,"z":0}
             }
           }
@@ -205,7 +205,7 @@ pcad-ir 1 {
             partId = "part-emitter-lens"
             name = "M2 Tip"
             transform = {
-              translation = {"x":34.187622,"y":-33.014603,"z":377}
+              translation = {"x":63.4118,"y":-61.236063,"z":754}
               rotation = {"x":90,"y":46,"z":0}
             }
           }
@@ -213,7 +213,7 @@ pcad-ir 1 {
             partId = "part-mount-flange"
             name = "M3 Base"
             transform = {
-              translation = {"x":-13.345726,"y":-38.758804,"z":277}
+              translation = {"x":-26.691453,"y":-77.517607,"z":554}
               rotation = {"x":90,"y":-19,"z":0}
             }
           }
@@ -221,7 +221,7 @@ pcad-ir 1 {
             partId = "part-retaining-ring"
             name = "M3 Ring"
             transform = {
-              translation = {"x":-13.345726,"y":-38.758804,"z":277}
+              translation = {"x":-26.691453,"y":-77.517607,"z":554}
               rotation = {"x":90,"y":-19,"z":0}
             }
           }
@@ -229,7 +229,7 @@ pcad-ir 1 {
             partId = "part-swivel"
             name = "M3 Pivot"
             transform = {
-              translation = {"x":-15.592147,"y":-45.282882,"z":277}
+              translation = {"x":-28.937873,"y":-84.041686,"z":554}
               rotation = {"x":90,"y":-19,"z":0}
             }
           }
@@ -237,7 +237,7 @@ pcad-ir 1 {
             partId = "part-sleeve"
             name = "M3 Sleeve"
             transform = {
-              translation = {"x":-15.592147,"y":-45.282882,"z":277}
+              translation = {"x":-28.937873,"y":-84.041686,"z":554}
               rotation = {"x":90,"y":-19,"z":0}
             }
           }
@@ -245,7 +245,7 @@ pcad-ir 1 {
             partId = "part-thermal-cuff"
             name = "M3 Cuff"
             transform = {
-              translation = {"x":-15.592147,"y":-45.282882,"z":277}
+              translation = {"x":-28.937873,"y":-84.041686,"z":554}
               rotation = {"x":90,"y":-19,"z":0}
             }
           }
@@ -253,7 +253,7 @@ pcad-ir 1 {
             partId = "part-emitter-rim"
             name = "M3 Rim"
             transform = {
-              translation = {"x":-15.592147,"y":-45.282882,"z":277}
+              translation = {"x":-28.937873,"y":-84.041686,"z":554}
               rotation = {"x":90,"y":-19,"z":0}
             }
           }
@@ -261,7 +261,7 @@ pcad-ir 1 {
             partId = "part-emitter-lens"
             name = "M3 Tip"
             transform = {
-              translation = {"x":-15.592147,"y":-45.282882,"z":277}
+              translation = {"x":-28.937873,"y":-84.041686,"z":554}
               rotation = {"x":90,"y":-19,"z":0}
             }
           }
@@ -269,7 +269,7 @@ pcad-ir 1 {
             partId = "part-mount-flange"
             name = "M4 Base"
             transform = {
-              translation = {"x":-32.679489,"y":-23.743039,"z":111}
+              translation = {"x":-65.358979,"y":-47.486078,"z":222}
               rotation = {"x":90,"y":-54,"z":0}
             }
           }
@@ -277,7 +277,7 @@ pcad-ir 1 {
             partId = "part-retaining-ring"
             name = "M4 Ring"
             transform = {
-              translation = {"x":-32.679489,"y":-23.743039,"z":111}
+              translation = {"x":-65.358979,"y":-47.486078,"z":222}
               rotation = {"x":90,"y":-54,"z":0}
             }
           }
@@ -285,7 +285,7 @@ pcad-ir 1 {
             partId = "part-swivel"
             name = "M4 Pivot"
             transform = {
-              translation = {"x":-38.261707,"y":-27.798757,"z":111}
+              translation = {"x":-70.941196,"y":-51.541796,"z":222}
               rotation = {"x":90,"y":-54,"z":0}
             }
           }
@@ -293,7 +293,7 @@ pcad-ir 1 {
             partId = "part-sleeve"
             name = "M4 Sleeve"
             transform = {
-              translation = {"x":-38.261707,"y":-27.798757,"z":111}
+              translation = {"x":-70.941196,"y":-51.541796,"z":222}
               rotation = {"x":90,"y":-54,"z":0}
             }
           }
@@ -301,7 +301,7 @@ pcad-ir 1 {
             partId = "part-thermal-cuff"
             name = "M4 Cuff"
             transform = {
-              translation = {"x":-38.261707,"y":-27.798757,"z":111}
+              translation = {"x":-70.941196,"y":-51.541796,"z":222}
               rotation = {"x":90,"y":-54,"z":0}
             }
           }
@@ -309,7 +309,7 @@ pcad-ir 1 {
             partId = "part-emitter-rim"
             name = "M4 Rim"
             transform = {
-              translation = {"x":-38.261707,"y":-27.798757,"z":111}
+              translation = {"x":-70.941196,"y":-51.541796,"z":222}
               rotation = {"x":90,"y":-54,"z":0}
             }
           }
@@ -317,7 +317,7 @@ pcad-ir 1 {
             partId = "part-emitter-lens"
             name = "M4 Tip"
             transform = {
-              translation = {"x":-38.261707,"y":-27.798757,"z":111}
+              translation = {"x":-70.941196,"y":-51.541796,"z":222}
               rotation = {"x":90,"y":-54,"z":0}
             }
           }
@@ -325,7 +325,7 @@ pcad-ir 1 {
             partId = "part-mount-flange"
             name = "M5 Base"
             transform = {
-              translation = {"x":32.679489,"y":-23.743039,"z":111}
+              translation = {"x":65.358979,"y":-47.486078,"z":222}
               rotation = {"x":90,"y":54,"z":0}
             }
           }
@@ -333,7 +333,7 @@ pcad-ir 1 {
             partId = "part-retaining-ring"
             name = "M5 Ring"
             transform = {
-              translation = {"x":32.679489,"y":-23.743039,"z":111}
+              translation = {"x":65.358979,"y":-47.486078,"z":222}
               rotation = {"x":90,"y":54,"z":0}
             }
           }
@@ -341,7 +341,7 @@ pcad-ir 1 {
             partId = "part-swivel"
             name = "M5 Pivot"
             transform = {
-              translation = {"x":38.261707,"y":-27.798757,"z":111}
+              translation = {"x":70.941196,"y":-51.541796,"z":222}
               rotation = {"x":90,"y":54,"z":0}
             }
           }
@@ -349,7 +349,7 @@ pcad-ir 1 {
             partId = "part-sleeve"
             name = "M5 Sleeve"
             transform = {
-              translation = {"x":38.261707,"y":-27.798757,"z":111}
+              translation = {"x":70.941196,"y":-51.541796,"z":222}
               rotation = {"x":90,"y":54,"z":0}
             }
           }
@@ -357,7 +357,7 @@ pcad-ir 1 {
             partId = "part-thermal-cuff"
             name = "M5 Cuff"
             transform = {
-              translation = {"x":38.261707,"y":-27.798757,"z":111}
+              translation = {"x":70.941196,"y":-51.541796,"z":222}
               rotation = {"x":90,"y":54,"z":0}
             }
           }
@@ -365,7 +365,7 @@ pcad-ir 1 {
             partId = "part-emitter-rim"
             name = "M5 Rim"
             transform = {
-              translation = {"x":38.261707,"y":-27.798757,"z":111}
+              translation = {"x":70.941196,"y":-51.541796,"z":222}
               rotation = {"x":90,"y":54,"z":0}
             }
           }
@@ -373,7 +373,7 @@ pcad-ir 1 {
             partId = "part-emitter-lens"
             name = "M5 Tip"
             transform = {
-              translation = {"x":38.261707,"y":-27.798757,"z":111}
+              translation = {"x":70.941196,"y":-51.541796,"z":222}
               rotation = {"x":90,"y":54,"z":0}
             }
           }
@@ -381,7 +381,7 @@ pcad-ir 1 {
             partId = "part-optic-bezel"
             name = "Optic"
             transform = {
-              translation = {"x":0.0,"y":-23.428958,"z":496}
+              translation = {"x":0.0,"y":-46.857917,"z":992}
               rotation = {"x":90,"y":0,"z":0}
             }
           }
@@ -389,7 +389,7 @@ pcad-ir 1 {
             partId = "part-beacon-lens"
             name = "Sensor"
             transform = {
-              translation = {"x":0.0,"y":-23.428958,"z":496}
+              translation = {"x":0.0,"y":-46.857917,"z":992}
               rotation = {"x":90,"y":0,"z":0}
             }
           }
@@ -397,7 +397,7 @@ pcad-ir 1 {
             partId = "part-status-lens"
             name = "Light 1A"
             transform = {
-              translation = {"x":-1.308563,"y":-37.472336,"z":76}
+              translation = {"x":-2.617126,"y":-74.944673,"z":152}
               rotation = {"x":90,"y":-2,"z":0}
             }
           }
@@ -405,7 +405,7 @@ pcad-ir 1 {
             partId = "part-status-lens"
             name = "Light 1B"
             transform = {
-              translation = {"x":1.308563,"y":-37.472336,"z":76}
+              translation = {"x":2.617126,"y":-74.944673,"z":152}
               rotation = {"x":90,"y":2,"z":0}
             }
           }
@@ -413,7 +413,7 @@ pcad-ir 1 {
             partId = "part-status-lens"
             name = "Light 2A"
             transform = {
-              translation = {"x":-1.39654,"y":-39.991668,"z":158}
+              translation = {"x":-2.79308,"y":-79.983336,"z":316}
               rotation = {"x":90,"y":-2,"z":0}
             }
           }
@@ -421,7 +421,7 @@ pcad-ir 1 {
             partId = "part-status-lens"
             name = "Light 2B"
             transform = {
-              translation = {"x":1.39654,"y":-39.991668,"z":158}
+              translation = {"x":2.79308,"y":-79.983336,"z":316}
               rotation = {"x":90,"y":2,"z":0}
             }
           }
@@ -429,7 +429,7 @@ pcad-ir 1 {
             partId = "part-status-lens"
             name = "Light 3A"
             transform = {
-              translation = {"x":-1.406289,"y":-40.270841,"z":247}
+              translation = {"x":-2.812577,"y":-80.541681,"z":494}
               rotation = {"x":90,"y":-2,"z":0}
             }
           }
@@ -437,7 +437,7 @@ pcad-ir 1 {
             partId = "part-status-lens"
             name = "Light 3B"
             transform = {
-              translation = {"x":1.406289,"y":-40.270841,"z":247}
+              translation = {"x":2.812577,"y":-80.541681,"z":494}
               rotation = {"x":90,"y":2,"z":0}
             }
           }
@@ -445,7 +445,7 @@ pcad-ir 1 {
             partId = "part-status-lens"
             name = "Light 4A"
             transform = {
-              translation = {"x":-1.402045,"y":-40.149325,"z":328}
+              translation = {"x":-2.804091,"y":-80.29865,"z":656}
               rotation = {"x":90,"y":-2,"z":0}
             }
           }
@@ -453,7 +453,7 @@ pcad-ir 1 {
             partId = "part-status-lens"
             name = "Light 4B"
             transform = {
-              translation = {"x":1.402045,"y":-40.149325,"z":328}
+              translation = {"x":2.804091,"y":-80.29865,"z":656}
               rotation = {"x":90,"y":2,"z":0}
             }
           }
@@ -461,7 +461,7 @@ pcad-ir 1 {
             partId = "part-status-lens"
             name = "Light 5A"
             transform = {
-              translation = {"x":-1.366373,"y":-39.127809,"z":416}
+              translation = {"x":-2.732746,"y":-78.255618,"z":832}
               rotation = {"x":90,"y":-2,"z":0}
             }
           }
@@ -469,7 +469,7 @@ pcad-ir 1 {
             partId = "part-status-lens"
             name = "Light 5B"
             transform = {
-              translation = {"x":1.366373,"y":-39.127809,"z":416}
+              translation = {"x":2.732746,"y":-78.255618,"z":832}
               rotation = {"x":90,"y":2,"z":0}
             }
           }
@@ -515,78 +515,78 @@ pcad-ir 1 {
               type = "sketchLine"
               sketchId = "native-sketch-1"
               p0 = {"x":0,"y":0}
-              p1 = {"x":4.2707,"y":0.65}
+              p1 = {"x":8.54141,"y":1.3}
             }
             id "native-entity-2" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":4.2707,"y":0.65}
-              p1 = {"x":8.17837,"y":2.4}
+              p0 = {"x":8.54141,"y":1.3}
+              p1 = {"x":16.35674,"y":4.8}
             }
             id "native-entity-3" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":8.17837,"y":2.4}
-              p1 = {"x":11.74395,"y":5}
+              p0 = {"x":16.35674,"y":4.8}
+              p1 = {"x":23.48791,"y":10}
             }
             id "native-entity-4" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":11.74395,"y":5}
-              p1 = {"x":15.6295,"y":9}
+              p0 = {"x":23.48791,"y":10}
+              p1 = {"x":31.259,"y":18}
             }
             id "native-entity-5" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":15.6295,"y":9}
-              p1 = {"x":19.92698,"y":15}
+              p0 = {"x":31.259,"y":18}
+              p1 = {"x":39.85396,"y":30}
             }
             id "native-entity-6" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":19.92698,"y":15}
-              p1 = {"x":24.24871,"y":23}
+              p0 = {"x":39.85396,"y":30}
+              p1 = {"x":48.49742,"y":46}
             }
             id "native-entity-7" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":24.24871,"y":23}
-              p1 = {"x":28.38191,"y":33}
+              p0 = {"x":48.49742,"y":46}
+              p1 = {"x":56.76382,"y":66}
             }
             id "native-entity-8" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":28.38191,"y":33}
-              p1 = {"x":32.16718,"y":45}
+              p0 = {"x":56.76382,"y":66}
+              p1 = {"x":64.33437,"y":90}
             }
             id "native-entity-9" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":32.16718,"y":45}
-              p1 = {"x":35.4521,"y":59}
+              p0 = {"x":64.33437,"y":90}
+              p1 = {"x":70.90421,"y":118}
             }
             id "native-entity-10" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":35.4521,"y":59}
-              p1 = {"x":38.05381,"y":74.9}
+              p0 = {"x":70.90421,"y":118}
+              p1 = {"x":76.10763,"y":149.8}
             }
             id "native-entity-11" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":38.05381,"y":74.9}
-              p1 = {"x":37.49518,"y":75.45}
+              p0 = {"x":76.10763,"y":149.8}
+              p1 = {"x":74.99035,"y":150.9}
             }
             id "native-entity-12" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":37.49518,"y":75.45}
-              p1 = {"x":0,"y":75.45}
+              p0 = {"x":74.99035,"y":150.9}
+              p1 = {"x":0,"y":150.9}
             }
             id "native-entity-13" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":75.45}
+              p0 = {"x":0,"y":150.9}
               p1 = {"x":0,"y":0}
             }
             id "native-revolve-1" {
@@ -653,56 +653,56 @@ pcad-ir 1 {
             id "native-entity-1" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":76.55}
-              p1 = {"x":37.49518,"y":76.55}
+              p0 = {"x":0,"y":153.1}
+              p1 = {"x":74.99035,"y":153.1}
             }
             id "native-entity-2" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":37.49518,"y":76.55}
-              p1 = {"x":38.33183,"y":77.1}
+              p0 = {"x":74.99035,"y":153.1}
+              p1 = {"x":76.66367,"y":154.2}
             }
             id "native-entity-3" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":38.33183,"y":77.1}
-              p1 = {"x":39.66828,"y":91}
+              p0 = {"x":76.66367,"y":154.2}
+              p1 = {"x":79.33656,"y":182}
             }
             id "native-entity-4" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":39.66828,"y":91}
-              p1 = {"x":40.29334,"y":104}
+              p0 = {"x":79.33656,"y":182}
+              p1 = {"x":80.58668,"y":208}
             }
             id "native-entity-5" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.29334,"y":104}
-              p1 = {"x":40.47267,"y":121}
+              p0 = {"x":80.58668,"y":208}
+              p1 = {"x":80.94535,"y":242}
             }
             id "native-entity-6" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.47267,"y":121}
-              p1 = {"x":40.70989,"y":156.9}
+              p0 = {"x":80.94535,"y":242}
+              p1 = {"x":81.41977,"y":313.8}
             }
             id "native-entity-7" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.70989,"y":156.9}
-              p1 = {"x":40.01604,"y":157.45}
+              p0 = {"x":81.41977,"y":313.8}
+              p1 = {"x":80.03209,"y":314.9}
             }
             id "native-entity-8" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.01604,"y":157.45}
-              p1 = {"x":0,"y":157.45}
+              p0 = {"x":80.03209,"y":314.9}
+              p1 = {"x":0,"y":314.9}
             }
             id "native-entity-9" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":157.45}
-              p1 = {"x":0,"y":76.55}
+              p0 = {"x":0,"y":314.9}
+              p1 = {"x":0,"y":153.1}
             }
             id "native-revolve-1" {
               name = "Full turn"
@@ -769,24 +769,24 @@ pcad-ir 1 {
               type = "sketchLine"
               sketchId = "native-sketch-1"
               p0 = {"x":0,"y":0}
-              p1 = {"x":37.39518,"y":0}
+              p1 = {"x":74.79035,"y":0}
             }
             id "native-entity-2" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":37.39518,"y":0}
-              p1 = {"x":37.39518,"y":1.1}
+              p0 = {"x":74.79035,"y":0}
+              p1 = {"x":74.79035,"y":2.2}
             }
             id "native-entity-3" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":37.39518,"y":1.1}
-              p1 = {"x":0,"y":1.1}
+              p0 = {"x":74.79035,"y":2.2}
+              p1 = {"x":0,"y":2.2}
             }
             id "native-entity-4" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":1.1}
+              p0 = {"x":0,"y":2.2}
               p1 = {"x":0,"y":0}
             }
             id "native-revolve-1" {
@@ -853,44 +853,44 @@ pcad-ir 1 {
             id "native-entity-1" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":158.55}
-              p1 = {"x":40.01604,"y":158.55}
+              p0 = {"x":0,"y":317.1}
+              p1 = {"x":80.03209,"y":317.1}
             }
             id "native-entity-2" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.01604,"y":158.55}
-              p1 = {"x":40.72214,"y":159.1}
+              p0 = {"x":80.03209,"y":317.1}
+              p1 = {"x":81.44427,"y":318.2}
             }
             id "native-entity-3" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.72214,"y":159.1}
-              p1 = {"x":40.91441,"y":204}
+              p0 = {"x":81.44427,"y":318.2}
+              p1 = {"x":81.82882,"y":408}
             }
             id "native-entity-4" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.91441,"y":204}
-              p1 = {"x":40.99457,"y":245.9}
+              p0 = {"x":81.82882,"y":408}
+              p1 = {"x":81.98915,"y":491.8}
             }
             id "native-entity-5" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.99457,"y":245.9}
-              p1 = {"x":40.29539,"y":246.45}
+              p0 = {"x":81.98915,"y":491.8}
+              p1 = {"x":80.59077,"y":492.9}
             }
             id "native-entity-6" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.29539,"y":246.45}
-              p1 = {"x":0,"y":246.45}
+              p0 = {"x":80.59077,"y":492.9}
+              p1 = {"x":0,"y":492.9}
             }
             id "native-entity-7" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":246.45}
-              p1 = {"x":0,"y":158.55}
+              p0 = {"x":0,"y":492.9}
+              p1 = {"x":0,"y":317.1}
             }
             id "native-revolve-1" {
               name = "Full turn"
@@ -957,24 +957,24 @@ pcad-ir 1 {
               type = "sketchLine"
               sketchId = "native-sketch-1"
               p0 = {"x":0,"y":0}
-              p1 = {"x":39.91604,"y":0}
+              p1 = {"x":79.83209,"y":0}
             }
             id "native-entity-2" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":39.91604,"y":0}
-              p1 = {"x":39.91604,"y":1.1}
+              p0 = {"x":79.83209,"y":0}
+              p1 = {"x":79.83209,"y":2.2}
             }
             id "native-entity-3" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":39.91604,"y":1.1}
-              p1 = {"x":0,"y":1.1}
+              p0 = {"x":79.83209,"y":2.2}
+              p1 = {"x":0,"y":2.2}
             }
             id "native-entity-4" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":1.1}
+              p0 = {"x":0,"y":2.2}
               p1 = {"x":0,"y":0}
             }
             id "native-revolve-1" {
@@ -1041,44 +1041,44 @@ pcad-ir 1 {
             id "native-entity-1" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":247.55}
-              p1 = {"x":40.29539,"y":247.55}
+              p0 = {"x":0,"y":495.1}
+              p1 = {"x":80.59077,"y":495.1}
             }
             id "native-entity-2" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.29539,"y":247.55}
-              p1 = {"x":40.99614,"y":248.1}
+              p0 = {"x":80.59077,"y":495.1}
+              p1 = {"x":81.99227,"y":496.2}
             }
             id "native-entity-3" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.99614,"y":248.1}
-              p1 = {"x":40.97544,"y":290}
+              p0 = {"x":81.99227,"y":496.2}
+              p1 = {"x":81.95087,"y":580}
             }
             id "native-entity-4" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.97544,"y":290}
-              p1 = {"x":40.87785,"y":326.9}
+              p0 = {"x":81.95087,"y":580}
+              p1 = {"x":81.7557,"y":653.8}
             }
             id "native-entity-5" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.87785,"y":326.9}
-              p1 = {"x":40.1738,"y":327.45}
+              p0 = {"x":81.7557,"y":653.8}
+              p1 = {"x":80.3476,"y":654.9}
             }
             id "native-entity-6" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.1738,"y":327.45}
-              p1 = {"x":0,"y":327.45}
+              p0 = {"x":80.3476,"y":654.9}
+              p1 = {"x":0,"y":654.9}
             }
             id "native-entity-7" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":327.45}
-              p1 = {"x":0,"y":247.55}
+              p0 = {"x":0,"y":654.9}
+              p1 = {"x":0,"y":495.1}
             }
             id "native-revolve-1" {
               name = "Full turn"
@@ -1145,24 +1145,24 @@ pcad-ir 1 {
               type = "sketchLine"
               sketchId = "native-sketch-1"
               p0 = {"x":0,"y":0}
-              p1 = {"x":40.19539,"y":0}
+              p1 = {"x":80.39078,"y":0}
             }
             id "native-entity-2" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.19539,"y":0}
-              p1 = {"x":40.19539,"y":1.1}
+              p0 = {"x":80.39078,"y":0}
+              p1 = {"x":80.39078,"y":2.2}
             }
             id "native-entity-3" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.19539,"y":1.1}
-              p1 = {"x":0,"y":1.1}
+              p0 = {"x":80.39078,"y":2.2}
+              p1 = {"x":0,"y":2.2}
             }
             id "native-entity-4" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":1.1}
+              p0 = {"x":0,"y":2.2}
               p1 = {"x":0,"y":0}
             }
             id "native-revolve-1" {
@@ -1229,50 +1229,50 @@ pcad-ir 1 {
             id "native-entity-1" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":328.55}
-              p1 = {"x":40.1738,"y":328.55}
+              p0 = {"x":0,"y":657.1}
+              p1 = {"x":80.3476,"y":657.1}
             }
             id "native-entity-2" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.1738,"y":328.55}
-              p1 = {"x":40.86968,"y":329.1}
+              p0 = {"x":80.3476,"y":657.1}
+              p1 = {"x":81.73936,"y":658.2}
             }
             id "native-entity-3" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.86968,"y":329.1}
-              p1 = {"x":40.68166,"y":368}
+              p0 = {"x":81.73936,"y":658.2}
+              p1 = {"x":81.36331,"y":736}
             }
             id "native-entity-4" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.68166,"y":368}
-              p1 = {"x":40.48774,"y":397}
+              p0 = {"x":81.36331,"y":736}
+              p1 = {"x":80.97548,"y":794}
             }
             id "native-entity-5" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.48774,"y":397}
-              p1 = {"x":39.91562,"y":414.9}
+              p0 = {"x":80.97548,"y":794}
+              p1 = {"x":79.83124,"y":829.8}
             }
             id "native-entity-6" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":39.91562,"y":414.9}
-              p1 = {"x":39.15166,"y":415.45}
+              p0 = {"x":79.83124,"y":829.8}
+              p1 = {"x":78.30332,"y":830.9}
             }
             id "native-entity-7" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":39.15166,"y":415.45}
-              p1 = {"x":0,"y":415.45}
+              p0 = {"x":78.30332,"y":830.9}
+              p1 = {"x":0,"y":830.9}
             }
             id "native-entity-8" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":415.45}
-              p1 = {"x":0,"y":328.55}
+              p0 = {"x":0,"y":830.9}
+              p1 = {"x":0,"y":657.1}
             }
             id "native-revolve-1" {
               name = "Full turn"
@@ -1339,24 +1339,24 @@ pcad-ir 1 {
               type = "sketchLine"
               sketchId = "native-sketch-1"
               p0 = {"x":0,"y":0}
-              p1 = {"x":40.0738,"y":0}
+              p1 = {"x":80.1476,"y":0}
             }
             id "native-entity-2" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.0738,"y":0}
-              p1 = {"x":40.0738,"y":1.1}
+              p0 = {"x":80.1476,"y":0}
+              p1 = {"x":80.1476,"y":2.2}
             }
             id "native-entity-3" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":40.0738,"y":1.1}
-              p1 = {"x":0,"y":1.1}
+              p0 = {"x":80.1476,"y":2.2}
+              p1 = {"x":0,"y":2.2}
             }
             id "native-entity-4" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":1.1}
+              p0 = {"x":0,"y":2.2}
               p1 = {"x":0,"y":0}
             }
             id "native-revolve-1" {
@@ -1423,92 +1423,92 @@ pcad-ir 1 {
             id "native-entity-1" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":416.55}
-              p1 = {"x":39.15166,"y":416.55}
+              p0 = {"x":0,"y":833.1}
+              p1 = {"x":78.30332,"y":833.1}
             }
             id "native-entity-2" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":39.15166,"y":416.55}
-              p1 = {"x":39.78431,"y":417.1}
+              p0 = {"x":78.30332,"y":833.1}
+              p1 = {"x":79.56862,"y":834.2}
             }
             id "native-entity-3" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":39.78431,"y":417.1}
-              p1 = {"x":37.03482,"y":444}
+              p0 = {"x":79.56862,"y":834.2}
+              p1 = {"x":74.06963,"y":888}
             }
             id "native-entity-4" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":37.03482,"y":444}
-              p1 = {"x":34.67361,"y":458}
+              p0 = {"x":74.06963,"y":888}
+              p1 = {"x":69.34722,"y":916}
             }
             id "native-entity-5" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":34.67361,"y":458}
-              p1 = {"x":32.0296,"y":470}
+              p0 = {"x":69.34722,"y":916}
+              p1 = {"x":64.0592,"y":940}
             }
             id "native-entity-6" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":32.0296,"y":470}
-              p1 = {"x":28.97621,"y":481}
+              p0 = {"x":64.0592,"y":940}
+              p1 = {"x":57.95242,"y":962}
             }
             id "native-entity-7" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":28.97621,"y":481}
-              p1 = {"x":25.50353,"y":491}
+              p0 = {"x":57.95242,"y":962}
+              p1 = {"x":51.00705,"y":982}
             }
             id "native-entity-8" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":25.50353,"y":491}
-              p1 = {"x":22.04163,"y":499}
+              p0 = {"x":51.00705,"y":982}
+              p1 = {"x":44.08326,"y":998}
             }
             id "native-entity-9" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":22.04163,"y":499}
-              p1 = {"x":18.23179,"y":506}
+              p0 = {"x":44.08326,"y":998}
+              p1 = {"x":36.46358,"y":1012}
             }
             id "native-entity-10" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":18.23179,"y":506}
-              p1 = {"x":14.74917,"y":511}
+              p0 = {"x":36.46358,"y":1012}
+              p1 = {"x":29.49834,"y":1022}
             }
             id "native-entity-11" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":14.74917,"y":511}
-              p1 = {"x":11.07017,"y":515}
+              p0 = {"x":29.49834,"y":1022}
+              p1 = {"x":22.14035,"y":1030}
             }
             id "native-entity-12" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":11.07017,"y":515}
-              p1 = {"x":7.03729,"y":518}
+              p0 = {"x":22.14035,"y":1030}
+              p1 = {"x":14.07458,"y":1036}
             }
             id "native-entity-13" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":7.03729,"y":518}
-              p1 = {"x":3.52754,"y":519.5}
+              p0 = {"x":14.07458,"y":1036}
+              p1 = {"x":7.05507,"y":1039.0}
             }
             id "native-entity-14" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":3.52754,"y":519.5}
-              p1 = {"x":0,"y":520}
+              p0 = {"x":7.05507,"y":1039.0}
+              p1 = {"x":0,"y":1040}
             }
             id "native-entity-15" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":520}
-              p1 = {"x":0,"y":416.55}
+              p0 = {"x":0,"y":1040}
+              p1 = {"x":0,"y":833.1}
             }
             id "native-revolve-1" {
               name = "Full turn"
@@ -1575,24 +1575,24 @@ pcad-ir 1 {
               type = "sketchLine"
               sketchId = "native-sketch-1"
               p0 = {"x":0,"y":0}
-              p1 = {"x":39.05166,"y":0}
+              p1 = {"x":78.10332,"y":0}
             }
             id "native-entity-2" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":39.05166,"y":0}
-              p1 = {"x":39.05166,"y":1.1}
+              p0 = {"x":78.10332,"y":0}
+              p1 = {"x":78.10332,"y":2.2}
             }
             id "native-entity-3" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":39.05166,"y":1.1}
-              p1 = {"x":0,"y":1.1}
+              p0 = {"x":78.10332,"y":2.2}
+              p1 = {"x":0,"y":2.2}
             }
             id "native-entity-4" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":1.1}
+              p0 = {"x":0,"y":2.2}
               p1 = {"x":0,"y":0}
             }
             id "native-revolve-1" {
@@ -2374,44 +2374,44 @@ pcad-ir 1 {
             id "native-entity-1" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":-6}
-              p1 = {"x":5,"y":-6}
+              p0 = {"x":0,"y":-12}
+              p1 = {"x":10,"y":-12}
             }
             id "native-entity-2" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":5,"y":-6}
-              p1 = {"x":5,"y":0.5}
+              p0 = {"x":10,"y":-12}
+              p1 = {"x":10,"y":1.0}
             }
             id "native-entity-3" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":5,"y":0.5}
-              p1 = {"x":4,"y":1.3}
+              p0 = {"x":10,"y":1.0}
+              p1 = {"x":8,"y":2.6}
             }
             id "native-entity-4" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":4,"y":1.3}
-              p1 = {"x":2.6,"y":1.3}
+              p0 = {"x":8,"y":2.6}
+              p1 = {"x":5.2,"y":2.6}
             }
             id "native-entity-5" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":2.6,"y":1.3}
-              p1 = {"x":2.6,"y":0.6}
+              p0 = {"x":5.2,"y":2.6}
+              p1 = {"x":5.2,"y":1.2}
             }
             id "native-entity-6" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":2.6,"y":0.6}
-              p1 = {"x":0,"y":0.6}
+              p0 = {"x":5.2,"y":1.2}
+              p1 = {"x":0,"y":1.2}
             }
             id "native-entity-7" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":0.6}
-              p1 = {"x":0,"y":-6}
+              p0 = {"x":0,"y":1.2}
+              p1 = {"x":0,"y":-12}
             }
             id "native-revolve-1" {
               name = "Full turn"
@@ -2477,32 +2477,32 @@ pcad-ir 1 {
             id "native-entity-1" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":0.6}
-              p1 = {"x":2.55,"y":0.6}
+              p0 = {"x":0,"y":1.2}
+              p1 = {"x":5.1,"y":1.2}
             }
             id "native-entity-2" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":2.55,"y":0.6}
-              p1 = {"x":2.55,"y":1.3}
+              p0 = {"x":5.1,"y":1.2}
+              p1 = {"x":5.1,"y":2.6}
             }
             id "native-entity-3" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":2.55,"y":1.3}
-              p1 = {"x":1.6,"y":2.25}
+              p0 = {"x":5.1,"y":2.6}
+              p1 = {"x":3.2,"y":4.5}
             }
             id "native-entity-4" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":1.6,"y":2.25}
-              p1 = {"x":0,"y":2.5}
+              p0 = {"x":3.2,"y":4.5}
+              p1 = {"x":0,"y":5.0}
             }
             id "native-entity-5" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":2.5}
-              p1 = {"x":0,"y":0.6}
+              p0 = {"x":0,"y":5.0}
+              p1 = {"x":0,"y":1.2}
             }
             id "native-revolve-1" {
               name = "Full turn"
@@ -2568,26 +2568,26 @@ pcad-ir 1 {
             id "native-entity-1" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":-0.8}
-              p1 = {"x":0.65,"y":-0.8}
+              p0 = {"x":0,"y":-1.6}
+              p1 = {"x":1.3,"y":-1.6}
             }
             id "native-entity-2" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0.65,"y":-0.8}
-              p1 = {"x":0.65,"y":0.22}
+              p0 = {"x":1.3,"y":-1.6}
+              p1 = {"x":1.3,"y":0.44}
             }
             id "native-entity-3" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0.65,"y":0.22}
-              p1 = {"x":0,"y":0.22}
+              p0 = {"x":1.3,"y":0.44}
+              p1 = {"x":0,"y":0.44}
             }
             id "native-entity-4" {
               type = "sketchLine"
               sketchId = "native-sketch-1"
-              p0 = {"x":0,"y":0.22}
-              p1 = {"x":0,"y":-0.8}
+              p0 = {"x":0,"y":0.44}
+              p1 = {"x":0,"y":-1.6}
             }
             id "native-revolve-1" {
               name = "Full turn"

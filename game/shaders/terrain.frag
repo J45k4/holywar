@@ -69,8 +69,8 @@ vec3 landscape(vec3 ray,vec3 p,float d) {
     vec3 spark=vec3(0.);
     float shelter=0.;
     float wet=water*.73+.27*smoothstep(.1,.52,ridges);
-    vec3 shadowDir=vec3(-eye.x,0.,-eye.z)/max(length(eye.xz),.001);
-    float under=exp(-sq(length(xz)/10.));
+    vec3 shadowDir=vec3(spire.x-eye.x,0.,spire.z-eye.z)/max(distance(eye.xz,spire.xz),.001);
+    float under=exp(-sq(distance(xz,spire.xz)/10.));
     float shadow=pow(sat(dot(shadowDir.xz,normalize(ray.xz))),116.)*(.44*water+.12);
     col*=1.-(.44*under+shadow)*(collapsed?exp(-u[5].z*2.):1.);
     for(int i=0;i<5;i++){
@@ -96,9 +96,82 @@ vec3 landscape(vec3 ray,vec3 p,float d) {
             shade=max(shade,(1.-smoothstep(.08,.38,offset+flow.x*.32))*water*.65);
         }
     }
+    // A separate bound per landing team rejects the empty stretches of
+    // mud. The shadow widens for a fallen suit and follows its actual root.
+    for(int i=0;i<shipTotal();i++){
+        vec4 bounds=hulls[728+i];
+        if(any(lessThan(xz,bounds.xy))||any(greaterThan(xz,bounds.zw)))continue;
+        for(int j=0;j<8;j++){
+            vec4 unit=hulls[608+i*8+j];
+            if(unit.w<.5 || unit.w>2.5)continue;
+            vec2 delta=xz-unit.xz;
+            float contact=exp(-dot(delta,delta)*(unit.w==1.?4.7:2.8));
+            shade=max(shade,contact*(1.-smoothstep(.42,1.58,unit.y-p.y)));
+        }
+    }
     col*=1.-shade*.76;
-    float zone=abs(length(xz)-u[8].w);
-    if(u[7].w>0.) col+=arc*(.26*exp(-zone*.68)+.35*exp(-zone*7.));
+    // Soft contact under the hull, plus broken streaks from engines and
+    // detonations in the same puddles as the cannon reflections.
+    for(int i=0;i<shipTotal();i++){
+        vec4 ship=traffic[1+i*2];
+        if(lostShip(i)){
+            vec4 origin=hulls[hullSlot(i)];
+            float fire=exp(-origin.w*4.);
+            spark+=vec3(1.,.345,.087)*fire*sparkle(ray,xz,origin.xyz,.74)*1.24;
+            // Keep the shadows under the separated masses, never under
+            // the empty flight path left behind after a shoot-down.
+            vec4 bounds=hulls[hullSlot(i)+83];
+            if(any(lessThan(xz,bounds.xy))||any(greaterThan(xz,bounds.zw)))continue;
+            for(int j=0;j<11;j++){
+                vec4 part=hulls[jointSlot(i,j)];
+                vec2 delta=xz-part.xz;
+                float r=hulls[j+1].w;
+                float shade=exp(-max(0.,part.y-r*.5)*.49)*exp(-dot(delta,delta)/(.48*r*r));
+                col*=1.-.62*shade;
+            }
+            continue;
+        }
+        if(ship.y>32.)continue;
+        vec2 delta=xz-ship.xz;
+        float height=max(0.,ship.y);
+        float falloff=exp(-.112*height);
+        col*=1.-.63*falloff*exp(-dot(delta,delta)/(32.+height));
+        if(ship.w>.02){
+            float wash=exp(-dot(delta,delta)*.014)*falloff;
+            float stripe=sparkle(ray,xz,ship.xyz,.49);
+            spark+=vec3(.19,.57,1.)*ship.w*(wash*.46+stripe*.266*exp(-height*.036));
+        }
+    }
+    for(int i=0;i<flightTotal();i++){
+        int m=flightSlot(i);
+        float age=traffic[m+3].w;
+        if(age<.88){
+            vec3 impact=traffic[m].xyz;
+            float flame=exp(-age*5.2);
+            float glow=exp(-.215*distance(xz,impact.xz));
+            col+=hot*flame*glow*.84;
+            spark+=vec3(1.,.424,.112)*flame*(1.15*sparkle(ray,xz,impact,.22)+glow*1.47);
+        }
+        vec4 hit=traffic[m+2];
+        if(hit.w<.59)spark+=arc*exp(-hit.w*6.)*sparkle(ray,xz,hit.xyz,.24)*.68;
+    }
+    float zone=abs(distance(xz,spire.xz)-u[8].w);
+    if(!collapsed){
+        // Centre the reflection on the curtain so both edges of the
+        // full band light up together, even on an oblique approach.
+        vec2 radial=fieldContact.xz-spire.xz;
+        vec2 delta=xz-spire.xz-radial*(u[8].w/max(.001,length(radial)));
+        float contact=fieldProximity()*exp(-.079*dot(delta,delta));
+        col+=arc*(1.-contact)*(.26*exp(-zone*.68)+.35*exp(-zone*7.));
+        if(contact>.001){
+            float edge=abs(zone-fieldContact.w);
+            float band=1.-smoothstep(-.06,.08,zone-fieldContact.w);
+            float trace=exp(-edge*24.);
+            col.gb*=1.-contact*(.34*band+.27*trace);
+            col+=fieldRed*contact*(.19*exp(-edge*3.1)+.16*band+.82*trace);
+            spark+=fieldRed*contact*(.34*exp(-edge*1.4)+.14*band+.65*trace);
+        }
+    }
     if(blasting){
         float t=blastTime;
         float dBlast=distance(xz,chargePos.xz);
@@ -148,9 +221,9 @@ vec3 landscape(vec3 ray,vec3 p,float d) {
         col*=.47+.53*smoothstep(.24,.56,dBomb);
         col+=hot*((.09+.29*pulse)*exp(-dBomb*1.64)+.77*exp(-abs(dBomb-14.)*6.));
     }else if(u[5].y==1.){
-        float atBase=length(xz);
-        float guide=1.-smoothstep(12.,27.,length(eye.xz));
-        float marks=.30+.70*smoothstep(.10,.12,fract(atan(p.z,p.x+.0001)*2.54648));
+        float atBase=distance(xz,spire.xz);
+        float guide=1.-smoothstep(12.,27.,distance(eye.xz,spire.xz));
+        float marks=.30+.70*smoothstep(.10,.12,fract(atan(p.z-spire.z,p.x-spire.x+.0001)*2.54648));
         col+=vec3(.35,.68,1.)*guide*(marks*exp(-abs(atBase-3.)*19.)+.19*exp(-atBase*1.5));
     }
     // Light from the shell splashes catches the broken patches of water.

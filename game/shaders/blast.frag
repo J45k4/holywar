@@ -22,8 +22,10 @@ void main(){
     float roof=gap+u[8].y;
     float top=plumeTop-chargePos.y;
     float bottom=min(-.15,pitFloor-chargePos.y-.2);
-    float reach=5.+19.*(1.-exp(-t*2.7));
-    float radius=reach+length(chargePos.xz);
+    float reach=5.+(5.+3.4*u[8].z)*(1.-exp(-t*2.7));
+    // After clearing the crown the head spills past the rising plates.
+    float vent=smoothstep(roof,roof+24.,top);
+    float radius=reach+u[8].z*1.25*vent+distance(chargePos.xz,spire.xz);
     // Intersect a capped cylinder, including views straight up from the base.
     float a=max(.00001,dot(ray.xz,ray.xz));
     float b=dot(offset.xz,ray.xz);
@@ -41,13 +43,13 @@ void main(){
     float remain=1.;
     float first=farD;
     vec3 light=vec3(0.);
-    float baseRadius=1.5+6.9*(1.-exp(-t*4.8));
+    float baseRadius=1.5+(1.5+1.32*u[8].z)*(1.-exp(-t*4.8));
     float topFade=1.-smoothstep(1.30,2.50,t);
     for(int i=0;i<28;i++,d+=stepSize){
         vec3 p=offset+ray*d;
         // Connect the actual case to the axis of the hovering hull.
         float y=max(0.,p.y);
-        p.xz+=chargePos.xz*smoothstep(0.,gap,y);
+        p.xz+=(chargePos.xz-spire.xz)*smoothstep(0.,gap,y);
         float swept=y/max(.1,top);
         // Contained in the hull, the jet expands into a rolling head
         // above the crown. The foot reaches down to the moving floor.
@@ -55,7 +57,7 @@ void main(){
         p.xz+=vec2(.88,-.43)*t*t*swept;
         float capShape=sqrt(max(0.,1.-sq(max(0.,swept-.80)/.20)));
         float head=exp(-sq((swept-.84)*6.));
-        float width=baseRadius*(.46+.55*exp(-y*.21)+.36*outside+(.30+1.04*outside)*head)*capShape;
+        float width=baseRadius*(.46+.55*exp(-y*.21)+.54*outside+(.30+1.52*outside)*head)*capShape;
         float r=length(p.xz);
         if(r>width*1.52+.8)continue;
         // Advect faster through the centre. Fold smaller scales back into
@@ -78,7 +80,7 @@ void main(){
         float core=1.-smoothstep(.04,1.18,r/max(.1,width));
         float fuel=.64*core+.18+noise*.86-.14*swept;
         float heat=sat(fuel*1.7+.24-age*1.38-smoothstep(1.03,1.84,t)*.60
-                       +outside*(.28*smoothstep(.86,1.30,t)-.13*head));
+                       +outside*(.44*vent-.08*head));
         vec3 smoke=mix(vec3(.085,.075,.078),vec3(.394,.382,.364),sat(.5+detail+noise*.46));
         smoke+=.12*vec3(.83,.91,1.)*swept;
         vec3 flame=vec3(1.,.165,.034)*smoothstep(.03,.61,heat);

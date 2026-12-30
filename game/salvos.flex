@@ -1,10 +1,11 @@
 // Each luminous streak has one ballistic body. The renderer reads the same
 // previous and current endpoints that the terrain and player sweeps use.
 // Head, launch point, aim at launch, previous head, tick, status, arc, body hit,
-// passed listener. A body hit excludes splash damage from the same tracer.
+// passed listener, transport hit and the associated hull perforation.
 // A negative status retains the clipped final segment for one impact frame.
+global battleStart=-336;
 global rounds=0;
-global roundBytes=136;
+global roundBytes=152;
 global previousFeet=0;
 global previousEar=0;
 global passPoint=0;
@@ -27,7 +28,7 @@ global alongZ=0;
 
 // Stagger the five feeds by half a second. Only the aim changes for a
 // directed pass. Cadence, muzzle, flight, impacts and sound are shared.
-fn burstPhase(i,when){return (when+i*30+12)%150;}
+fn burstPhase(i,when){return (when+i*30+12+450)%150;}
 fn beginSweep(i){
     // Take one lead estimate for the entire belt. Walk the impacts outward
     // from the spire so strafing, even after the first splash, beats the pass.
@@ -61,6 +62,40 @@ fn roundPosition(b,t,out){
         game_y(a)+(game_y(p)-game_y(a))*t/n+arch,
         game_z(a)+(game_z(p)-game_z(a))*t/n);
 }
+fn roundArch(a,p){return game_min(3000,distance(a,p)*33/1000);}
+// Solve for a point on the normal parabola at the predicted crossing
+// time. After launch the shell can miss, pass through or land.
+fn aimCrossing(i,travel,x,y,z){
+    let p=aimPoint(i);let a=muzzle(i);
+    game_vector(p,x,y,z);
+    let k=0;
+    while k<3 {
+        pointBarrel(i);
+        let rise=4*roundArch(a,p)*travel*(burstFlight-travel)/(burstFlight*burstFlight);
+        game_vector(p,game_x(a)+(x-game_x(a))*burstFlight/travel,
+            game_y(a)+(y-game_y(a)-rise)*burstFlight/travel,
+            game_z(a)+(z-game_z(a))*burstFlight/travel);
+        k=k+1;
+    }
+}
+fn aimDescent(i,when){
+    // Walk the belt across the actual doors. Aiming farther into the bay
+    // would send a shot from the high mount through the roof first.
+    let step=when+298;let travel=24+step/2;
+    let x= -975+step*185;
+    let y=approachHeight(when+travel)+1860+fixed3_cos(step*108000)*260/1000000;
+    aimCrossing(i,travel,x,y,60400);
+}
+fn aimDrive(i,ship,part,travel){
+    // Lead a descending engine with the last two observed deck positions.
+    // The fleet advances later in this tick, hence the extra tick of lead.
+    let s=lander(ship);let old=airframeState(ship);let box=airBox(part);
+    let p=aimPoint(i);
+    offsetPose(p,s,s+24,game_x(box),game_y(box),game_z(box));
+    let dt=travel+1;
+    aimCrossing(i,travel,game_x(p)+(game_x(s)-game_x(old))*dt,
+        game_y(p)+(game_y(s)-game_y(old))*dt,game_z(p)+(game_z(s)-game_z(old))*dt);
+}
 fn launch(i,t){
     let j=0;
     while j<slots && load64(roundAt(i,j)+104) {j=j+1;}
@@ -68,16 +103,19 @@ fn launch(i,t){
     let b=roundAt(i,j);
     gr_copy(b+24,muzzle(i),24);gr_copy(b+48,aimPoint(i),24);
     store64(b+96,t);store64(b+104,1);
-    store64(b+112,game_min(3000,distance(b+24,b+48)*33/1000));
-    store64(b+120,0);store64(b+128,0);
-    roundPosition(b,tick-t,b);
-    roundPosition(b,game_max(0,tick-t-1),b+72);
+    store64(b+112,roundArch(b+24,b+48));
+    store64(b+120,0);store64(b+128,0);store64(b+136,0);store64(b+144,0);
+    let elapsed=tick-t;
+    roundPosition(b,elapsed,b);
+    roundPosition(b,game_max(0,elapsed-1),b+72);
     store64(station(i)+144,t);
-    if t>=0 {cannonShot(i);}
+    cannonShot(i);
     launched=launched+1;
     return b;
 }
 fn clearSalvos(){
+    // Isolated tracer and equipment replays start with a quiet sky.
+    airActive=0;resetMissiles();resetDeflections();
     resetSound();
     if !rounds {
         rounds=alloc(5*slots*roundBytes);strikes=alloc(85*32);splashInfo=alloc(5*8);
@@ -89,19 +127,25 @@ fn clearSalvos(){
     j=0;while j<5 {store64(station(j)+144,-1000);j=j+1;}
     launched=0;sweepGun=-1;sweepStart=0;sweepHit=0;dodged=0;
 }
-fn loadSalvos(){
-    clearSalvos();
-    let i=0;
-    while i<5 {
-        // Deploy into an ongoing barrage. The first volley hits on tick 8.
-        let t=8-burstFlight;
-        while t<=0 {
-            mountPose(i,t);
-            launch(i,t);
-            t=t+2;
-        }
-        i=i+1;
-    }
+// The world clock crosses zero as the player clears the ramp. No change
+// of scene, trajectories, terrain or sound sources occurs at that instant.
+fn stepBattle(){
+    moveSpire();
+    if airBodies && (!blastTicks || age<blastTicks) {fallWreck();}
+    stepSquad();advanceFleet();stepPassengers();rollSalvos();stepDeflections();stepFleet();
+    if lostShips {sampleCrashes();}
+}
+fn approachBattle(){
+    if tick<battleStart {return 0;}
+    stepGround();stepBattle();balanceCannons();
+}
+// A skip advances the same actors through the rest of the approach. Do
+// not play the missed audio or count time against the player's mission.
+fn finishApproach(){
+    let mute=silent;silent=1;
+    tick=game_max(tick,battleStart-1);
+    while tick<0 {tick=tick+1;approachBattle();}
+    silent=mute;
 }
 // Stop the player's motion at the same instant a tracer meets the terrain.
 // The remainder of a sidestep cannot run into an already spent round.
@@ -113,7 +157,7 @@ fn axisAt(from,to,until){
 // or jump that crosses the tracer between two simulation ticks.
 // A near miss can shake the camera, but only a real hit takes health.
 fn passPlayer(i,b,until){
-    if state!=LIVE || load64(b+120) {return 0;}
+    if state!=LIVE || tick<=0 || load64(b+120) {return 0;}
     let p=b+72;
     let x=game_x(p)-game_x(previousFeet);
     let y=game_y(p)-game_y(previousFeet);
@@ -142,7 +186,7 @@ fn passPlayer(i,b,until){
 // on the actual, soil-clipped segment can whistle past. Never extrapolate
 // through the ground or trigger a second time on the way out.
 fn passEar(b,until) {
-    if state!=LIVE || load64(b+120) || load64(b+128) || !mixer || silent {return 0;}
+    if state!=LIVE || tick<=0 || load64(b+120) || load64(b+128) || !mixer || silent {return 0;}
     let from=b+72;
     let x=game_x(from)-game_x(previousEar);
     let y=game_y(from)-game_y(previousEar);
@@ -164,9 +208,12 @@ fn passEar(b,until) {
 }
 fn strikeGround(i,b,until){
     let x=game_x(b);let z=game_z(b);
-    let radius=1050+(i*193+tick*139)%390;
-    let depth=397+(i*73+tick*91)%121;
-    if crater(x,z,radius,depth) {disturbPieces(b,radius);}
+    let radius=1050+(i*193+game_abs(tick)*139)%390;
+    let depth=397+(i*73+game_abs(tick)*91)%121;
+    if crater(x,z,radius,depth) {
+        disturbPieces(b,radius);
+        if rigidCount {disturbWreck(b,radius*3/2);}
+    }
     let spot=splashAt(i);
     gr_copy(spot,b,24);store64(spot+24,tick);
     let info=splashInfo+i*8;
@@ -174,6 +221,10 @@ fn strikeGround(i,b,until){
     gr_copy(splashHistory(i,at),spot,32);
     store64(info,(at+1)%16);
     if state!=LIVE {return 0;}
+    if tick<=0 {
+        earthStrike(b,planarDistance(sight,b),1);
+        return 0;
+    }
     let dx=x-axisAt(previousFeet,player,until);
     let dz=z-axisAt(previousFeet+16,player+16,until);
     let d=fixed3_root(dx*dx+dz*dz);
@@ -192,8 +243,10 @@ fn advanceRound(i,b){
     // same trajectory continues past its original aim until it meets soil.
     roundPosition(b,tick-load64(b+96),b);
     let hit=groundContact(b+72,b);
+    openFiringPort(i,b+72,b);
     let until=hit;if !hit {until=1000000;}
     // Autocannon rounds penetrate the kit and continue to their own crater.
+    if airActive {traceAirframe(b,until);}
     hitTrooper(b+72,b,until);
     passPlayer(i,b,until);
     passEar(b,until);
@@ -218,10 +271,10 @@ fn rollSalvos(){
         let g=station(i);
         if load64(g+152) {
             // Short gaps in each burst keep the stream moving at 30 fps.
-            if tick%2==0 && (tick/2+3*i)%9!=8 {launch(i,tick);}
+            if tick%2==0 && ((tick<=0 && tick>= -28) || (tick/2+3*i+180)%9!=8) {launch(i,tick);}
         }else if i==sweepGun && !flying {
-            // A jam can shorten a pass. Score it only once all its actual
-            // rounds have met the ground, including any delayed by craters.
+            // Score only once all rounds have met the ground, including
+            // any delayed by craters or left flying when a feed stopped.
             if state==LIVE && !sweepHit && load64(g+144)>=sweepStart {dodged=dodged+1;}
             sweepGun=-1;
         }

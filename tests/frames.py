@@ -1,10 +1,13 @@
 """Visual regressions which successful shaders or gl.getError cannot catch."""
 from math import cos, sin, tau
+import sys
 from pathlib import Path
 from PIL import Image, ImageStat
 
 
 def read(name):
+    if "--gpu" in sys.argv and name.startswith("web-"):
+        name="gpu-"+name[4:]
     with Image.open(Path("build") / f"{name}.png") as im:
         return im.convert("RGB")
 
@@ -26,6 +29,93 @@ def colors(image):
 def main():
     for screen in ("web-title","web-pause","check-finish"):
         assert pixel(read(screen),.065,.585)==(255,187,126), f"Missing menu in {screen}"
+    def sparks(im):
+        return sum(r>235 and g>125 and b<126 for r,g,b in colors(region(im,(.18,.14,.40,.48))))
+    def electric(frame,box):
+        return sum(b>212 and b>r+55 and g>r+24 for r,g,b in colors(region(frame,box)))
+    def fireball(frame,box):
+        return sum(r>234 and r>g+19 and g>b+43 for r,g,b in colors(region(frame,box)))
+
+    # The same cabin and door geometry must survive both GL hosts. Count
+    # overhead lights apart from the door and amber sparks apart from the HUD.
+    for host in ("check","web"):
+        cabin,strike,hatch=(read(f"{host}-{name}") for name in ("cabin","strike","hatch"))
+        bay=(.04,.08,.96,.46)
+        red_lights=sum(r>169 and r>g+75 and r>b+78 for r,g,b in colors(region(cabin,bay)))
+        green_lights=sum(g>149 and g>r+65 for r,g,b in colors(region(hatch,bay)))
+        assert red_lights>3000 and green_lights>6000, f"Missing deployment lights in {host}"
+        # The nearest soldier's blue helmet light is visible against the
+        # red wall, including while the squad braces and the camera rolls.
+        for moment in (cabin,strike):
+            helmet=region(moment,(.12,.31,.28,.45))
+            assert sum(g>115 and b>135 and g>r+22 and b>r+29 for r,g,b in colors(helmet))>8, \
+                f"Missing standing soldier in {host}"
+        assert sparks(strike)>sparks(cabin)+100, f"Missing hull impact in {host}"
+        pierce,breach,smoke=(read(f"{host}-{name}") for name in ("pierce","breach","smoke"))
+        # The hot flash precedes the cooler holes. Smoke disperses up
+        # across the dark, still-closed hatch before the landing lights.
+        vents=(.44,.32,.56,.47)
+        floor=(.391,.61,.619,.73)
+        assert fireball(pierce,(.43,.34,.57,.60))>900, f"Missing incoming belt in {host}"
+        def hot_rim(im):
+            return sum(r>222 and 100<g<226 and b<106 for r,g,b in colors(region(im,floor)))
+        assert hot_rim(breach)>hot_rim(smoke)+.00009*breach.width*breach.height, f"Missing hot floor exits in {host}"
+        def haze(im):
+            return ImageStat.Stat(region(im,vents)).mean[2]
+        assert haze(smoke)>haze(cabin)+10, f"Missing haze over the torn hatch in {host}"
+        door=(.46,.395,.54,.56)
+        assert ImageStat.Stat(region(cabin,door)).mean[1]<50, f"Unsealed cabin in {host}"
+        assert ImageStat.Stat(region(hatch,door)).mean[1]>80, f"Missing field beyond hatch in {host}"
+        # The port transport stays airborne while the starboard transport
+        # loses thrust and breaks up. Two rockets burst left of the shield.
+        play,shield,missiles=(read(f"{host}-{name}") for name in ("play","shield","missiles"))
+        salvo=read(f"{host}-salvo")
+        assert electric(salvo,(.08,.2,.34,.6))>salvo.width*salvo.height*.00065, f"Missing port transport in {host}"
+        starboard=(.67,.14,.96,.58)
+        assert fireball(play,starboard)>1400 and electric(play,starboard)<50, f"Missing ship breakup in {host}"
+        assert fireball(missiles,starboard)<100, f"Stationary airburst in {host}"
+        assert electric(shield,(.385,.27,.615,.69))>1400, f"Missing shield response in {host}"
+        # The lower cannon fires through a luminous rim. Sample eight
+        # directions so a tracer or a solid flash cannot stand in for it.
+        w,h=missiles.size
+        x,y=round(w*.467),round(h*.386)
+        core=min(missiles.getpixel((x,y)))
+        rim=0
+        for i in range(8):
+            angle=tau*i/8
+            ray=((x+round(cos(angle)*r),y+round(sin(angle)*r))
+                 for r in range(round(h*.006),round(h*.017)+1))
+            rim+=max(min(missiles.getpixel(p)) for p in ray)>max(180,core+48)
+        assert rim>=6, f"Missing open firing port in {host}"
+        for box in ((0,.57,.125,.92),(.145,.57,.38,.92)):
+            assert fireball(salvo,box)>750, f"Missing missile detonation in {host}"
+        assert fireball(missiles,(.7,.57,1,.95))>2000, f"Missing fast shoulder rocket impact in {host}"
+    # Ride inside ship 03 while the deck is still hidden from outside
+    # cameras. Check the same hatch after landing, followed by the two
+    # guards on 04 and the player's team seen from the ramp in WebGL.
+    team,opened,guards=(read(f"check-{name}") for name in ("team","open","guards"))
+    assert sum(r>160 and r>g+76 and r>b+78 for r,g,b in colors(team))>7000, "Missing red cabin in 03"
+    seal=(.46,.43,.54,.57)
+    assert ImageStat.Stat(region(team,seal)).mean[1]<40, "Open or misted hatch before touchdown"
+    assert ImageStat.Stat(region(opened,seal)).mean[1]>75, "The doors of 03 failed to part"
+    manifest=read("web-manifest")
+    for name,frame in (("03",opened),("04",guards),("07",manifest)):
+        lamps=sum(g>140 and g>r+55 and g>b+10 for r,g,b in colors(frame))
+        assert lamps>4000, f"Missing open bay lights in {name}"
+    for x in (.15,.66):
+        helmet=region(guards,(x,.22,x+.19,.55))
+        assert sum(g>106 and b>135 and g>r+22 and b>g+8 for r,g,b in colors(helmet))>42, \
+            f"Missing helmet in 04 at {x}"
+    # In 07 the nearest pair have fallen across the previously clear aisle.
+    # Check the reflective shoulder strips of the next pair behind them.
+    for x in (.297,.645):
+        patch=region(manifest,(x,.42,x+.033,.47))
+        assert sum(g>115 and g>r+42 and g>b+14 and b>68 for r,g,b in colors(patch))>20, \
+            f"Missing standing survivor in 07 at {x}"
+    for x in (.355,.535):
+        suit=region(manifest,(x,.68,x+.055,.748))
+        assert sum(g<55 for r,g,b in colors(suit))>.55*suit.width*suit.height, \
+            f"Missing fallen soldier in 07 at {x}"
     play=read("web-play")
     assert min(pixel(play,.05,.97))>200, "Health bar missing in WebGL"
     mud=region(play,(.3,.935,.5,.984))
@@ -60,9 +150,26 @@ def main():
     assert sum(r>220 and r-g>55 and r-b>55 for r,g,b in colors(stream))>200, "Missing WebGL burst"
     assert sum(r>g+15 and r>b+15 and g<107 and r<175 for r,g,b in colors(plume))>plume.width*plume.height*.36, "Missing burst spray"
     assert sum(r>245 and g>166 and b<169 for r,g,b in colors(mouth))>mouth.width*mouth.height*.13, "Missing tracer flash"
-    for screen in ("check-plant","web-plant"):
-        pixels=region(read(screen),(.3,.15,.7,.98))
-        assert sum(r>190 and g>120 and b<120 for r,g,b in colors(pixels))>180, f"Missing charge in {screen}"
+    # The two-metre layer lights both sides of the view and the ground.
+    # Check each side separately, keeping clear of the HUD and weapon.
+    def red_fraction(frame,box):
+        area=region(frame,box)
+        return sum(r>g+57 and r>b+54 for r,g,b in colors(area))/(area.width*area.height)
+    for host in ("check","web"):
+        crossing=read(f"{host}-crossing")
+        plant=read(f"{host}-plant")
+        for box in ((.10,.18,.35,.57),(.65,.18,.90,.57),(.19,.60,.71,.83)):
+            assert red_fraction(crossing,box)>.18, f"Missing red shield layer in {host}"
+            assert red_fraction(plant,box)<.05, f"Shield glow followed player in {host}"
+        pixels=region(plant,(.3,.15,.7,.98))
+        assert sum(r>190 and g>120 and b<120 for r,g,b in colors(pixels))>180, f"Missing charge in {host}"
+        # On the arming frame the camera still looks down at the charge.
+        # Sample each of the seven countdown sectors away from the centre lamp.
+        armed=read(f"{host}-armed")
+        for x,y in ((.5,.732),(.564,.683),(.574,.586),(.531,.518),(.469,.518),(.426,.586),(.436,.683)):
+            sector=region(armed,(x-.012,y-.016,x+.012,y+.016))
+            lit=sum(r>190 and g>125 and b<156 for r,g,b in colors(sector))
+            assert lit>sector.width*sector.height*.35, f"Unlit charge sector in {host} at {x},{y}"
     for screen in ("check-ignition","web-ignition"):
         assert min(ImageStat.Stat(read(screen)).mean)>220, f"Missing detonation flash in {screen}"
     # As the whiteout recedes the base should still be incandescent,
@@ -104,17 +211,25 @@ def main():
     # The same plate hits the same patch of mud in these three frames.
     # Measure each side of its crown, away from the flying hull.
     approach,landing,rut=map(read,("check-mud-before","check-mud","check-rut"))
-    for x in (.18,.69):
+    for x in (.28,.59):
         def spray_fraction(frame):
-            area=region(frame,(x,.21,x+.14,.415))
+            area=region(frame,(x,.335,x+.12,.505))
             mud=sum(r>g+3 and r>b+4 and g<85 and r<140 for r,g,b in colors(area))
             return mud/(area.width*area.height)
         assert spray_fraction(landing)>.40, "Missing mud from heavy landing"
         assert max(map(spray_fraction,(approach,rut)))<.12, "Wreckage spray timing"
-    bed=(.37,.49,.64,.55)
-    soil_change=ImageStat.Stat(region(rut,bed)).mean[0]-ImageStat.Stat(region(approach,bed)).mean[0]
-    assert soil_change>19, "Missing exposed soil after the plate bounced away"
-    print("Rendered HUD, terrain, tracer, splash, charge, rising blast, crown, crater, broken spire, heavy impact and victory passed")
+    # The far lip catches the sky and the inner wall falls into shadow.
+    # Both changes outlast the spray.
+    def light(frame,box):
+        return ImageStat.Stat(region(frame,box)).mean[0]
+    lip=(.41,.454,.49,.465)
+    wall=(.49,.47,.54,.49)
+    assert light(rut,lip)-light(approach,lip)>15 and light(approach,wall)-light(rut,wall)>15, \
+        "Missing exposed soil after the plate bounced away"
+    parked,crash=map(read,("check-parked","check-crash"))
+    pod=(.335,.18,.59,.69)
+    assert fireball(crash,pod)>fireball(parked,pod)+1500, "Missing fragment strike on the parked ship"
+    print("Rendered transport, guards, disembarkation, hull strike, perforations, cabin smoke, open hatch, transport breakups, shield deflections and crossings, missile impacts, HUD, terrain, tracer, splash, charge, rising blast, crown, crater, broken spire, heavy impact and victory passed")
 
 
 if __name__=="__main__":

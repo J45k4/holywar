@@ -3,6 +3,10 @@ import "../game/replay.flex";
 import "effects.flex";
 import "wreck.flex";
 import "mud.flex";
+import "transport.flex";
+import "air.flex";
+import "passengers.flex";
+import "field.flex";
 
 fn walkTicks(mask,n) {
     setInput(mask);
@@ -17,10 +21,10 @@ fn pointAt(p) {
 // Round up to the first audible sample at 24 kHz. Distances are in mm.
 fn soundTravelSamples(source){return (distance(sight,source)*24+342)/343;}
 fn checkCannonSound(){
-    watchBurst();
+    resetRange();watchBurst();
     let src=load64(cannonEmitters);let voice=0;
     let firedAt=0;let hitAt=0;let heardHit=0;let heardGun=0;
-    let gunDue=0;let impactDue=0;let afterJam=0;
+    let gunDue=0;let impactDue=0;let afterStop=0;
     let impactLeft=0;let impactRight=0;let gunLeft=0;let gunRight=0;
     while tick<240 {
         burstTick();
@@ -40,7 +44,7 @@ fn checkCannonSound(){
         if id {
             if !heardGun {heardGun=tick;voice=id;}
             if id!=voice {return 113;}
-            if !integrity(0) {afterJam=1;}
+            if !liveFeed(0) {afterStop=1;}
         }
         // This isolated volley has one gun voice plus its wet impacts.
         if !heardHit && sa_active(mixer)>1 {heardHit=tick;}
@@ -52,10 +56,12 @@ fn checkCannonSound(){
         if id && !heardHit {gunLeft=gunLeft+l;gunRight=gunRight+r;}
     }
     if firedAt!=30 || hitAt-firedAt!=burstFlight || launched!=16 || detonations!=launched {return 114;}
-    if heardGun!=gunDue || heardHit!=impactDue || heardGun>=hitAt || !afterJam {return 115;}
+    if heardGun!=gunDue || heardHit!=impactDue || heardGun>=hitAt || !afterStop {return 115;}
     if impactLeft<=impactRight || gunRight<=gunLeft || sa_active(mixer) || sa_pending(mixer) {return 116;}
     resetGame(LIVE);toggleHud();
-    if !sa_pending(mixer) {return 117;}
+    // Fast-forwarding the approach must not enqueue every skipped sound.
+    if sa_pending(mixer) || sa_active(mixer) {return 117;}
+    walkTicks(0,4);if !sa_pending(mixer) {return 117;}
     toggleAudio();walkTicks(0,20);
     if sa_active(mixer) || sa_pending(mixer) {return 118;}
     toggleAudio();walkTicks(0,8);
@@ -65,7 +71,7 @@ fn checkCannonSound(){
     beginPlay();return 0;
 }
 fn checkFlybys(){
-    resetGame(LIVE);watchFlyby();
+    resetRange();watchFlyby();
     let passes=0;let left=0;let right=0;let leftFar=0;let rightFar=0;
     while tick<294 {
         flybyTick();
@@ -86,7 +92,7 @@ fn checkFlybys(){
     if passes!=9 || launched!=51 || detonations!=launched || hp!=100 {return 125;}
     if left*2<leftFar*3 || right*2<rightFar*3 || left+right<15000000 {return 126;}
     if sa_active(mixer) || sa_pending(mixer) {return 127;}
-    toggleHud();resetGame(LIVE);clearSalvos();
+    toggleHud();resetRange();tick=1;
     let b=roundAt(0,0);
     gr_copy(previousEar,sight,24);
     // A round heading toward us stops short against the earth. Extending
@@ -108,32 +114,40 @@ fn checkFlybys(){
 }
 fn checkGround(){
     resetGame(LIVE);
-    if terrainAt(0,59000)!=0 || terrainRows()!=1025 {return 50;}
+    if soilAt(0,59000)!=0 || terrainRows()!=1025 {return 50;}
     terrainTiles();terrainUploaded();
-    if terrainRows() || terrainCount() {return 51;}
-    // The first normal shells were already in the air on deployment.
-    let dest=roundAt(2,0)+48;
+    let marked=terrainCount();
+    if terrainRows() || !marked || marked>=256 {return 51;}
+    // The close volley is only one part of the ongoing approach fire.
+    // Follow this specific round from deployment to its real contact.
+    let slot=0;
+    while slot<slots && load64(roundAt(2,slot)+96)!= -28 {slot=slot+1;}
+    if slot==slots || !detonations || !missileHits {return 52;}
+    let b=roundAt(2,slot);let dest=b+48;
     let x=game_x(dest);let z=game_z(dest);
+    // The early rocket impacts move the soil. The round crosses the
+    // surface on tick eight, after the rest of the volley starts landing.
     walkTicks(0,7);
-    if detonations || terrainAt(x,z) {return 52;}
+    if load64(b+104)!=1 || soilAt(x,z) {return 52;}
+    let earlier=detonations;
     walkTicks(0,1);
-    if detonations!=5 || terrainAt(x,z)> -360 || terrainRows()<=0 {return 53;}
+    if detonations-earlier!=4 || load64(b+104)!= -1 || soilAt(x,z)> -360 || terrainRows()<=0 {return 53;}
     terrainTiles();
-    if terrainCount()<=0 || terrainCount()>=100 {return 54;}
+    if terrainCount()<marked || terrainCount()>=marked+100 {return 54;}
     terrainUploaded();
     // The opening pass cuts a trench toward us. The old position stays
     // level until the actual tracers have walked close enough to dig it.
     walkTicks(0,144);
-    if sweepGun!=2 || hp!=100 || terrainAt(0,59000) || terrainAt(0,51000)> -250 {return 55;}
+    if sweepGun!=2 || hp!=100 || soilAt(0,59000) || soilAt(0,51000)> -250 {return 55;}
     walkTicks(0,41);
-    let floor=terrainAt(0,59000);
-    let rim=terrainAt(1400,59000);
-    if floor> -600 || rim<100 || terrainAt(2600,59000)!=0 {return 56;}
+    let floor=soilAt(0,59000);
+    let rim=soilAt(1400,59000);
+    if floor> -600 || rim<100 || soilAt(2600,59000)!=0 {return 56;}
     // Freeze the feeds and walk across the trench, perpendicular to the burst.
     let i=0;
     while i<5 {store64(station(i)+120,0);store64(station(i)+128,tick);i=i+1;}
     walkTicks(0,32);
-    if !game_grounded(player) || game_abs(game_y(player)-floor)>1 {return 57;}
+    if !game_grounded(player) || game_abs(game_y(player)-terrainAt(0,59000))>1 {return 57;}
     game_freecam_set(sight,0,floor+1290,59000,90000,-58000);
     let d=groundRay(170000);
     if d>1800 || d<800 {return 58;}
@@ -147,14 +161,14 @@ fn checkGround(){
         if game_y(player)<terrainAt(game_x(player),game_z(player)) {return 60;}
         i=i+1;
     }
-    if highest<90 || !game_grounded(player) || game_y(player)!=0 {return 61;}
+    if highest<90 || !game_grounded(player) || game_y(player)!=terrainAt(game_x(player),game_z(player)) {return 61;}
     // Overlap changes the existing geometry even after the initial shock fades.
-    if terrainAt(0,59000)!=floor {return 62;}
+    if soilAt(0,59000)!=floor {return 62;}
     crater(0,59000,1350,510);
-    if terrainAt(0,59000)>=floor || terrainAt(0,59000)< -2400 {return 63;}
+    if soilAt(0,59000)>=floor || soilAt(0,59000)< -2400 {return 63;}
     togglePause();let n=detonations;walkTicks(0,200);
     if n!=detonations {return 64;}
-    resetGame(LIVE);terrainTiles();
+    resetRange();terrainTiles();
     if detonations || terrainCount() || terrainAt(0,59000) || terrainAt(x,z) {return 65;}
     game_place(player,0,0,-59000);
     if clearShot(2,game_x(player),game_z(player)) {return 66;}
@@ -162,7 +176,7 @@ fn checkGround(){
     return 0;
 }
 fn groundedShot(){
-    resetGame(LIVE);clearSalvos();
+    resetRange();
     let i=0;
     while i<5 {store64(station(i)+120,0);store64(station(i)+128,0);i=i+1;}
     game_vector(muzzle(0),0,3600,0);
@@ -206,26 +220,28 @@ fn checkTracers(){
 
     // At a quarter tick this tracer has already stopped. The player's
     // last 112 mm of travel must not turn the near miss into a body hit.
-    b=groundedShot();
+    b=groundedShot();tick=1;
     game_vector(previousFeet,0,0,0);game_place(player,150,0,0);
     game_vector(b+72,450,1250,-500);game_vector(b,450,1000,0);
     if passPlayer(0,b,250000) || hp!=100 {return 84;}
     if !passPlayer(0,b,1000000) || hp!=88 {return 85;}
 
     // A tracer can damage the player by contact or splash, exactly once.
-    b=groundedShot();game_place(player,0,0,0);walkTicks(0,burstFlight);
+    b=groundedShot();game_place(player,0,0,0);
+    while tick<burstFlight {simulate();}
     if hp!=88 || !load64(b+120) || detonations!=1 || !hurtFlash || hurtFlash>=540 {return 79;}
-    b=groundedShot();game_place(player,1400,0,0);walkTicks(0,burstFlight);
+    b=groundedShot();game_place(player,1400,0,0);
+    while tick<burstFlight {simulate();}
     if hp!=98 || load64(b+120) || hurtFlash!=90 {return 80;}
-    // Jamming a gun before the pass sends no rounds. A mid-burst jam
+    // Stopping the feed before the pass sends no rounds. A mid-burst stop
     // leaves the front of the stream airborne, with a shorter trench.
-    resetGame(LIVE);walkTicks(0,76);store64(station(2)+120,0);jamGun(2);
+    resetGame(LIVE);walkTicks(0,76);stopFeed(2);
     walkTicks(0,91);
-    if hp!=100 || terrainAt(0,59000) || load64(station(2)+144)>=78 {return 81;}
+    if hp!=100 || soilAt(0,59000) || load64(station(2)+144)>=78 {return 81;}
     resetGame(LIVE);walkTicks(0,132);
     if hp!=100 || sweepGun!=2 || load64(station(2)+144)!=132 {return 82;}
-    store64(station(2)+120,0);jamGun(2);walkTicks(0,61);
-    if hp>=100 || terrainAt(0,59000)> -300 || terrainAt(0,64000) ||
+    stopFeed(2);walkTicks(0,61);
+    if hp>=100 || soilAt(0,59000)> -300 || soilAt(0,64000) ||
        sweepGun>=0 || dodged || load64(station(2)+144)!=132 {return 83;}
     return 0;
 }
@@ -274,7 +290,10 @@ fn checkPass(history,strafe){
         if loss {damaged=damaged+1;}
         oldHits=direct;
     }
-    if count!=35 || contacts!=count || first!=78+burstFlight || sweepGun>=0 {return 139;}
+    // The broken transport sends a wave through the landing zone.
+    // A falling surface can keep the first round in flight one tick longer.
+    let nominal=78+burstFlight;
+    if count!=35 || contacts!=count || first<nominal || first>nominal+1 || sweepGun>=0 {return 139;}
     if game_z(history)>48000 || game_z(history+(contacts-1)*40)<64000 {return 140;}
     if !strafe && (hp>=60 || hp<=0 || damaged<4 || dodged) {return 141;}
     if strafe && (hp!=100 || dodged!=1 || terrainAt(0,59000)> -500) {return 142;}
@@ -287,10 +306,10 @@ fn checkBursts(){
     result=checkPass(history,8);if result {return result;}
     // Bring just the middle mount online for its first directed pass. Each
     // launch queues one pulse. They arrive as one continuous spatial voice.
-    resetGame(LIVE);clearSalvos();
+    resetRange();
     let i=0;
     while i<5 {store64(station(i)+120,0);store64(station(i)+128,0);i=i+1;}
-    store64(station(2)+128,78-jamDuration);
+    store64(station(2)+120,1);store64(station(2)+128,78);
     let voice=0;let heard=0;let due=0;
     while tick<225 {
         simulate();
@@ -305,8 +324,46 @@ fn checkBursts(){
     }
     if heard!=due || heard>=114 || launched!=35 || detonations!=35 || hp>=100 {return 146;}
     resetGame(LIVE);
-    while tick<456 {dodgeTick();}
+    while localTick()<dodgeTake {dodgeTick();}
     if hp!=100 || dodged!=3 || spireDistance()>plantRadius {return 143;}
+    return 0;
+}
+fn checkFieldPassage(){
+    // Hold the moving hull still off the origin to measure the full two metres
+    // independently of the direction it happens to be drifting.
+    resetRange();spireX=930;spireZ=407;
+    let mid=spireZ+fieldRadius;
+    game_place(player,spireX,0,mid+fieldHalfWidth);store64(player+48,1);
+    if fieldHalfWidth!=1000 {return 19;}
+    let i=0;
+    while i<200 {
+        walkPlayer(1,0);
+        if speedZ!= -10 || speedX {return 20;}
+        i=i+1;
+    }
+    if game_z(player)!=mid-fieldHalfWidth || hp!=100 {return 21;}
+    walkPlayer(1,0);walkPlayer(1,0);
+    if speedZ>= -10 {return 22;}
+    // Sprint back out. The first 75 mm are clear, leaving half a tick
+    // under drag. A jump must not carry full sprint speed through.
+    game_freecam_set(sight,spireX,1290,mid-fieldHalfWidth-75,180000,0);
+    game_place(player,spireX,0,mid-fieldHalfWidth-75);store64(player+48,1);
+    sprint=1000;speedZ=150;walkPlayer(33,16);
+    if game_z(player)!=mid-fieldHalfWidth+6 || game_grounded(player) || game_y(player)<=0 {return 23;}
+    walkPlayer(33,0);
+    if speedZ!=12 {return 24;}
+    i=0;
+    while i<100 {walkPlayer(33,0);i=i+1;}
+    if game_z(player)<=mid || game_z(player)>=mid+fieldHalfWidth {return 25;}
+    walkPlayer(0,0);walkPlayer(9,0);
+    if speedX>=0 || speedZ<=0 || speedX*speedX+speedZ*speedZ>144 {return 26;}
+    walkPlayer(2,0);
+    if speedZ>=0 {return 27;}
+    walkPlayer(0,0);
+    if speedX || speedZ {return 28;}
+    collapsed=1;i=0;
+    while i<5 {walkPlayer(1,0);i=i+1;}
+    if speedZ<86 {return 29;}
     return 0;
 }
 fn checkMission(){
@@ -314,7 +371,7 @@ fn checkMission(){
     if toggleCraterView() || plumeHeight() {return 253;}
     walkTicks(PLANT,95);
     if planting || fuse || state!=LIVE {return 90;}
-    resetGame(LIVE);walkTicks(33,393);walkTicks(0,12);
+    resetGame(LIVE);walkTicks(33,552);walkTicks(0,12);
     if !game_grounded(player) || spireDistance()>plantRadius || fuse {return 91;}
     walkTicks(PLANT,30);
     if planting!=30 || fuse || game_freecam_pitch(sight)> -47000 {return 92;}
@@ -327,10 +384,13 @@ fn checkMission(){
     walkTicks(PLANT,plantDuration-1);
     if planting!=plantDuration-1 || fuse {return 95;}
     walkTicks(PLANT,1);
-    if fuse!=fuseDuration || planting || game_y(charge)!=terrainAt(game_x(charge),game_z(charge)) {return 96;}
+    if fuse!=7*60 || planting || game_y(charge)!=terrainAt(game_x(charge),game_z(charge)) {return 96;}
     togglePause();walkTicks(0,90);togglePause();
     if fuse!=fuseDuration || collapsed {return 97;}
-    walkTicks(0,fuseDuration-1);
+    // The old five-second deadline must still leave two seconds to escape.
+    walkTicks(0,5*60);
+    if fuse!=2*60 || blastTicks || state!=LIVE {return 105;}
+    walkTicks(0,2*60-1);
     if fuse!=1 || collapsed || state!=LIVE || !cutReady || wreckCount || blastTicks {return 98;}
     walkTicks(0,1);
     if collapsed || state!=LOST || hp || !caught || blastTicks<4 || !waveActive {return 99;}
@@ -353,25 +413,27 @@ fn checkMission(){
         i=i+1;
     }
     if !up || up!=wreckLaunched || still+up!=wreckCount {return 237;}
-    walkTicks(0,20);
+    let transit=(hullTop+ruptureStep-1)/ruptureStep;
+    walkTicks(0,transit+1);
     if wreckLaunched!=wreckCount || !wreckCollisions || wreckPeak<=hullTop+altitude {return 238;}
     let roof=altitude+hullTop;
     if plumeHeight()>=roof || game_grounded(player) || !toggleCraterView() {return 254;}
-    walkTicks(0,35);
+    walkTicks(0,38);
     if plumeHeight()<roof+40000 || !game_grounded(player) ||
        game_y(player)!=terrainAt(game_x(player),game_z(player)) || game_y(player)> -4050 {return 255;}
     beginPlay();
-    if fuse || planting || collapsed || caught || hp!=100 || detonations || wreckCount || wreckHits ||
-       cutReady || blastTicks || wreckLaunched || waveActive || wreckDents || stanceMoving() ||
+    if fuse || planting || collapsed || caught || hp!=100 || !detonations || !missileHits || wreckCount || wreckHits ||
+       cutReady || blastTicks || wreckLaunched || !waveActive || wreckDents || stanceMoving() ||
        inCraterView() || plumeHeight() || soilAt(0,0) {return 100;}
 
     // Run the full mission through real control inputs, with one invariant
     // per tick: every launch is either still moving or has made one crater.
-    let armed=0;let previous=0;
-    while tick<1524 {
-        demoTick();
-        if fuse && !armed {armed=tick;}
-        if collapsed && (!armed || tick<armed+fuseDuration) {return 101;}
+    let armed=0;let previous=detonations;
+    // Include the longer fall from the crown. Still bound a failed run.
+    while localTick()<demoIgnition()+720 && (!collapsed || age<660) {
+        let before=tick;demoTick();
+        if fuse && !armed {armed=localTick();}
+        if collapsed && (!armed || localTick()<armed+fuseDuration) {return 101;}
         if collapsed && age==blastTicks {split=checkSplit();if split {return split;}}
         let live=0;let contacts=0;let i=0;
         while i<5*slots {
@@ -381,10 +443,13 @@ fn checkMission(){
             if status<0 {contacts=contacts+1;}
             i=i+1;
         }
-        if launched!=live+detonations || contacts!=detonations-previous {return 102;}
+        // The clipped segment stays visible until the next battle step.
+        if launched!=live+detonations {return 102;}
+        if tick==before && detonations!=previous {return 102;}
+        if tick!=before && contacts!=detonations-previous {return 102;}
         previous=detonations;
     }
-    if state!=WON || !collapsed || hp<1 || hits!=5 || dodged<1 || !armed {return 103;}
+    if state!=WON || !collapsed || hp!=100 || rifleBlocks!=5 || dodged!=4 || !armed {return 103;}
     if planarDistance(player,charge)<dangerRadius || launched!=detonations || launched<1000 {return 104;}
     return checkLandings();
 }
@@ -415,6 +480,7 @@ fn checkSimulation(samples,bytes) {
     if initSound(samples,bytes-1) || !initSound(samples,bytes) {return 121;}
     if sa_sound_speed(mixer)!=343000 {return 121;}
     beginPlay();
+    if !leaveTransport() {return 13;}
     let audio=checkCannonSound();if audio {return audio;}
     audio=checkFlybys();if audio {return audio;}
     walkTicks(1,60);let speed=59000-game_z(player);
@@ -425,11 +491,11 @@ fn checkSimulation(samples,bytes) {
     resetGame(LIVE);look(874,0);walkTicks(1,60);
     if game_x(player)<4800 || game_abs(59000-game_z(player))>50 {return 4;}
     walkTicks(16,12);if game_grounded(player) || game_y(player)<700 {return 5;}
-    walkTicks(0,42);if !game_grounded(player) || game_y(player) {return 6;}
+    walkTicks(0,42);if !game_grounded(player) || game_y(player)!=terrainAt(game_x(player),game_z(player)) {return 6;}
     togglePause();let before=tick;look(80,100);walkTicks(11,120);
     if tick!=before || game_freecam_pitch(sight)!=19600 {return 7;}
     togglePause();walkTicks(0,2);if state!=LIVE {return 8;}
-    resetGame(LIVE);walkTicks(33,390);
+    resetGame(LIVE);walkTicks(33,552);
     if spireDistance()>plantRadius || hp>=100 || hp<=0 {return 9;}
     // Quick tap between fixed ticks still triggers exactly one shot.
     setInput(64);setInput(0);walkTicks(0,10);
@@ -437,39 +503,43 @@ fn checkSimulation(samples,bytes) {
     walkTicks(256,1);walkTicks(0,90);if !refill {return 11;}
     walkTicks(0,1);if ammo!=30 || refill {return 12;}
     let bursts=checkBursts();if bursts {return bursts;}
-    resetGame(LIVE);walkTicks(0,300);
+    resetGame(LIVE);walkTicks(0,420);
     if state!=LOST || hp!=0 {return 15;}
     beginPlay();if hp!=100 || state!=LIVE || ammo!=30 {return 16;}
-    // A solid body blocks the target on its far side.
-    game_vector(sight,-game_x(gunPos(2))*15,game_y(gunPos(2)),-game_z(gunPos(2))*15);
-    pointAt(gunPos(2));trace();if focused==2 {return 17;}
+    // A shot inside the curtain can hit armour but still cannot jam a
+    // mount. A shot back out of the field also stops on its near face.
+    game_freecam_set(sight,0,game_y(gunPos(2)),fieldRadius-900,0,0);
+    pointAt(gunPos(2));fire();
+    if shotKind!=1 || !liveFeed(2) || rifleBlocks || collapsed {return 17;}
+    game_freecam_set(sight,0,1290,fieldRadius-900,180000,0);
+    if trace()!=BLOCKED || game_abs(traceDepth-900)>2 {return 18;}
     resetGame(LIVE);
-    // Rifle fire can jam every gun but never wins the encounter.
+    // Five real rounds at each CAD mount while the field drifts. None
+    // may pass the first crossing, interrupt a feed or end the mission.
     let k=0;
     while k<5 {
         let shots=fired;
-        let t=0;
-        while integrity(k) && t<220 {
+        while fired-shots<5 && tick<151 {
             pointAt(gunPos(k));
             walkTicks(64|128,1);
-            if hitAge==0 && shotKind==3 && jammedAt(k)!=tick {return 31;}
-            t=t+1;
+            if !hitAge && (shotKind!=BLOCKED || game_abs(fieldGap(game_x(shot),game_y(shot),game_z(shot)))>65000 ||
+                traceDepth>=distance(sight,gunPos(k))) {return 31;}
         }
-        if integrity(k)>0 || fired-shots!=mountHealth {return 20+k;}
+        if !liveFeed(k) || fired-shots!=5 {return 20+k;}
         if collapsed || state!=LIVE {return 30+k;}
         k=k+1;
     }
-    if state!=LIVE || hits!=25 || fired!=25 || collapsed || fuse {return 40;}
+    if state!=LIVE || rifleBlocks!=25 || ammo!=5 || fired!=25 || collapsed || fuse ||
+       sweepGun!=2 || load64(station(2)+144)<140 || spireX<900 || spireZ<200 || altitude<10500 {return 40;}
     let block=soundBlock(400);
     let varied=0;
     k=0;while k<400 {if sa_s16(block+4*k)!=sa_s16(block+4*k+2) {varied=1;}k=k+1;}
     if !varied {return 41;}
     toggleAudio();block=soundBlock(400);
     k=0;while k<200 {if load64(block+k*8) {return 42;}k=k+1;}
-    walkTicks(0,jammedAt(0)+jamDuration-tick);
-    if integrity(0)!=mountHealth || integrity(4)!=0 || collapsed {return 44;}
-    resetGame(LIVE);if fired || hits || collapsed || integrity(0)!=mountHealth {return 43;}
-    let result=checkGround();if result {return result;}
+    resetGame(LIVE);if fired || rifleBlocks || collapsed || !liveFeed(0) {return 43;}
+    let result=checkFieldPassage();if result {return result;}
+    result=checkGround();if result {return result;}
     result=checkTracers();if result {return result;}
     result=checkShock();if result {return result;}
     result=checkPieces();if result {return result;}
@@ -479,7 +549,7 @@ fn checkSimulation(samples,bytes) {
     result=checkPacing();if result {return result;}
     return checkMission();
 }
-fn checkAudioFile(name,machine){
+fn checkAudioFile(name,bank){
     let file=syscall(2,name,0,0,0,0,0);
     if file<0 {return 122;}
     let bytes=syscall(8,file,0,2,0,0,0);
@@ -488,7 +558,9 @@ fn checkAudioFile(name,machine){
     let samples=alloc(bytes);
     if syscall(0,file,samples,bytes,0,0,0)!=bytes {return 124;}
     syscall(3,file,0,0,0,0,0);
-    if machine {return checkMachine(samples,bytes);}
+    if bank==3 {return checkHelmet(samples,bytes);}
+    if bank==2 {return checkTransport(samples,bytes);}
+    if bank==1 {return checkMachine(samples,bytes);}
     return checkSimulation(samples,bytes);
 }
 fn main() {
@@ -498,7 +570,16 @@ fn main() {
     file=syscall(2,"assets/squad.mesh",0,0,0,0,0);
     if file<0 || syscall(0,file,squadHeader(),256,0,0,0)!=256 {return 147;}
     syscall(3,file,0,0,0,0,0);
+    file=syscall(2,"assets/lander.mesh",0,0,0,0,0);
+    if file<0 || syscall(0,file,landerHeader(),256,0,0,0)!=256 {return 147;}
+    syscall(3,file,0,0,0,0,0);
     let result=checkAudioFile("assets/ballistics.wav",0);
     if result {return result;}
-    return checkAudioFile("assets/spire.wav",1);
+    result=checkAudioFile("assets/spire.wav",1);
+    if result {return result;}
+    result=checkAudioFile("assets/transport.wav",2);
+    if result {return result;}
+    result=checkAir();
+    if result {return result;}
+    return checkAudioFile("assets/helmet.wav",3);
 }

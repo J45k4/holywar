@@ -94,6 +94,8 @@ def main():
             cursor('set',636,398)
             cursor('press','button1')
             cursor('release','button1')
+            snap('drop')
+            run('wtype','-k','Return')
             snap('play')
             cursor('press','button3')
             cursor('move',-40,6)

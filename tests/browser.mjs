@@ -9,9 +9,12 @@ import assert from "node:assert/strict"
 
 const profile=await mkdtemp(resolve("build/web-test-"))
 const url=pathToFileURL(resolve("build/Rain-Spire.html")).href
+const hardware=process.argv.includes("--gpu")
+const gpu=hardware?["--enable-gpu","--use-angle=gl"]:
+  ["--use-angle=swiftshader","--enable-unsafe-swiftshader"]
 const chrome=spawn(process.env.CHROMIUM || "chromium",[
   "--headless=new","--mute-audio","--disable-audio-output","--no-first-run","--disable-default-apps","--disable-background-networking",
-  "--disable-extensions","--use-angle=swiftshader","--enable-unsafe-swiftshader",
+  "--disable-extensions",...gpu,
   "--remote-debugging-pipe","--user-data-dir="+profile,"about:blank"
 ],{stdio:["ignore","ignore","ignore","pipe","pipe"],env:{...process.env,PULSE_SERVER:"unix:"+profile+"/no-audio"}})
 const closed=once(chrome,"exit")
@@ -69,8 +72,47 @@ async function frames(n,step=0) {
 async function rendered() {
   return evaluate(`(()=>{
     const gl=document.querySelector("canvas").getContext("webgl2")
-    const frame=new Float32Array(996*4)
+    const frame=new Float32Array(1023*4)
     gl.getBufferSubData(gl.UNIFORM_BUFFER,0,frame)
+    const traffic=new Float32Array(952*4)
+    const primary=gl.getParameter(gl.UNIFORM_BUFFER_BINDING)
+    gl.bindBuffer(gl.UNIFORM_BUFFER,gl.getIndexedParameter(gl.UNIFORM_BUFFER_BINDING,2))
+    gl.getBufferSubData(gl.UNIFORM_BUFFER,0,traffic)
+    const hulls=new Float32Array(1022*4)
+    gl.bindBuffer(gl.UNIFORM_BUFFER,gl.getIndexedParameter(gl.UNIFORM_BUFFER_BINDING,3))
+    gl.getBufferSubData(gl.UNIFORM_BUFFER,0,hulls)
+    gl.bindBuffer(gl.UNIFORM_BUFFER,primary)
+    const [lost,cannonHits,shardHits,airDents]=hulls
+    const [deck,thrown,offboard,riderHits]=hulls.subarray(607*4,608*4)
+    const bores=Array.from({length:7},(_,i)=>{
+      const start=(791+17*i)*4
+      return Array.from({length:hulls[start]},(_,j)=>Array.from(hulls.subarray(start+4+j*8,start+12+j*8)))
+    })
+    const deckHoles=Array.from({length:bores[6].length},(_,i)=>{
+      const k=(966+6*8+i)*4
+      return Array.from(hulls.subarray(k,k+4))
+    })
+    const losses=Array.from({length:8},(_,j)=>frame[4*(956+j)+3]).filter(phase=>phase===4).length
+    const [ships,flights,deflections,strikes]=traffic
+    const aircraft=Array.from({length:ships},(_,i)=>{
+      const offset=4*(12+84*i)
+      const [damage,joint,elapsed,cause]=hulls.subarray(offset+4,offset+8)
+      const parts=damage<1 ? [] : Array.from({length:11},(_,j)=>
+        Array.from(hulls.subarray(offset+8+12*j,offset+11+12*j)))
+      const [gate,onboard]=hulls.subarray(4*(600+i),4*(601+i))
+      const team=Array.from({length:8},(_,j)=>{
+        const k=4*(608+8*i+j)
+        return Array.from(hulls.subarray(k,k+4))
+      })
+      return {damage,joint,elapsed,cause,parts,gate,onboard,team}
+    })
+    const missiles=[]
+    for(let i=0;i<flights;i++){
+      const m=4*(16+39*i)
+      missiles.push({phase:traffic[m+3],age:traffic[m+7],bounce:traffic[m+11],impact:traffic[m+15],source:traffic[m+147],
+                     speed:60*Math.hypot(...traffic.subarray(m+4,m+7)),fall:-60*traffic[m+5],
+                     roll:traffic[m+151],thrust:traffic[m+155]})
+    }
     // Sample the same tracer endpoints and mud contacts WebGL draws.
     const mount=2, heads=[], splashes=[]
     for(let i=0;i<24;i++) {
@@ -88,6 +130,8 @@ async function rendered() {
     const [plumes,impacts,foot,neck]=frame.subarray(368*4,369*4)
     const [transit,front,speed,lifted]=frame.subarray(369*4,370*4)
     const [tip,radius,floor,overhead]=frame.subarray(370*4,371*4)
+    const [aboard,hatch,runOut,altitude]=frame.subarray(371*4,372*4)
+    const [hit,side]=frame.subarray(965*4,966*4)
     const poses=[]
     for(let i=0;i<bodies;i++){
       const start=4*(732+3*i)
@@ -95,7 +139,17 @@ async function rendered() {
     }
     return {locked:document.pointerLockElement===gl.canvas, tick:Math.round(frame[3]*60), aimX:frame[12], aimY:frame[13],
             plates,bodies,peak,landed,poses,age:frame[22],eye:frame[1],
+            aboard,hatch,runOut,altitude,hit,side,ships,missiles,deflections,strikes,
+            lost,cannonHits,shardHits,airDents,aircraft,deck,thrown,offboard,riderHits,bores,losses,deckHoles,
+            launches:traffic[60],rockets:traffic[61],blocks:frame[38],shot:frame[39],
+            spire:Array.from(frame.subarray(996*4,996*4+3)),
+            fieldGap:frame[996*4+3],fieldHalfWidth:frame[1001*4+3],
+            battleTime:frame[1002*4],immersion:frame[1002*4+1],inside:frame[1002*4+2],
+            heldBreath:frame[1003*4+1],transits:frame[1003*4+3],
+            gun:Array.from(frame.subarray(12*4,12*4+3)),
+            armed:[0,1,2,3,4].filter(i=>frame[(10+i)*4+3]===1).length,
             tip,radius,floor,overhead,roof:frame[32]+frame[33],
+            hullHeight:frame[33],hullRadius:frame[34],fieldRadius:frame[35],
             wave,pitch,roll,dents,plumes,impacts,foot,neck,transit,front,speed,lifted,
             pressure:frame[126], tilt:frame[124], broken:frame[4*372+3]<0, spread,
             state:frame[21], hp:frame[26], x:frame[0], z:frame[2], ads:frame[15], alive:frame[31],
@@ -126,6 +180,32 @@ async function waitForCanvas(width) {
     await frames(1)
   }
 }
+// Exercise the real Web Audio queue with no route to a sound device.
+async function offlineAudio(samples) {
+  await evaluate(`(()=>{
+    const graph=window.testSound=new OfflineAudioContext(2,${samples},24000)
+    class Speakerless {
+      start=window.testNow
+      destination=graph.destination
+      get currentTime(){return (window.testNow-this.start)/1000}
+      async resume(){this.state="running"}
+      async suspend(){this.state="suspended"}
+      async close(){this.state="closed"}
+      createBuffer(...args){return graph.createBuffer(...args)}
+      createBufferSource(){return graph.createBufferSource()}
+    }
+    Object.defineProperty(window,"AudioContext",{value:Speakerless,configurable:true})
+  })()`)
+}
+async function audioLevels(windows) {
+  return evaluate(`(async()=>{
+    const pcm=await testSound.startRendering()
+    return [0,1].map(ear=>${JSON.stringify(windows)}.map(([from,to])=>{
+      const channel=pcm.getChannelData(ear).subarray(from,to)
+      return Math.sqrt(channel.reduce((a,b)=>a+b*b,0)/channel.length)
+    }))
+  })()`)
+}
 // Run the unmodified offline game inside the file viewer's sandbox. Input
 // goes to the outer page. Read the actual camera from the child renderer.
 async function checkEmbeddedLook(clock) {
@@ -154,15 +234,65 @@ async function checkEmbeddedLook(clock) {
   const stopped=await rendered()
   await frames(3,33)
   assert.equal((await rendered()).aimX,stopped.aimX)
+  // Unmute 264 ms into the flight. The first strike is on the left,
+  // 1.036 s later, with another short delay for propagation and buffering.
+  await offlineAudio(36000)
+  await key("KeyM",true);await key("KeyM",false)
+  await frames(45,1000/30)
+  await key("KeyM",true);await key("KeyM",false)
+  const cabin=await audioLevels([[2400,16800],[27960,34080]])
+  assert.ok(cabin[0][0]>.02 && cabin[1][0]>.02 && cabin[0][1]>cabin[0][0]*2 &&
+            cabin[0][1]>cabin[1][1]*1.2,JSON.stringify(cabin))
+  console.log("The embedded transport unmuted and rendered its engine and first impact on the left")
+  await frames(44,133.334)
+  await offlineAudio(57600)
+  await key("KeyM",true);await key("KeyM",false)
+  await frames(72,1000/30)
+  await key("KeyM",true);await key("KeyM",false)
+  // Correlate with the rising horn through real mixing, scheduling and
+  // limiting. Look for its four onsets and silence after the green light.
+  const calls=await evaluate(`(async()=>{
+    const pcm=await testSound.startRendering()
+    const n=3600, x=pcm.getChannelData(0)
+    const phase=Array.from({length:n},(_,i)=>2*Math.PI*i*(587+i/28)/24000)
+    const c=phase.map(Math.cos), s=phase.map(Math.sin)
+    function strength(at){
+      let re=0, im=0
+      for(let i=0;i<n;i++){re+=x[at+i]*c[i];im+=x[at+i]*s[i]}
+      return Math.hypot(re,im)*2/n
+    }
+    let peak=0
+    for(let i=4800;i<12000;i+=16)if(strength(i)>strength(peak))peak=i
+    return [0,6400,19200,25600,44800].map(dt=>strength(peak+dt))
+  })()`)
+  assert.ok(calls.slice(0,4).every(v=>v>.032) && calls[4]<.018,JSON.stringify(calls))
+  console.log("Web Audio rendered two pairs of rising alarm calls and stopped at hatch release")
   await key("Escape",true)
   await key("Escape",false)
   await frames(2,100)
   assert.equal((await rendered()).state,2)
+  await key("Enter",true)
+  await key("Enter",false)
+  await frames(2)
+  assert.equal((await rendered()).aboard,1,"Resume skipped the descent")
+  await key("Enter",true)
+  await key("Enter",false)
+  await frames(2)
+  assert.equal((await rendered()).aboard,0,"Could not skip the descent in an embedded frame")
+  await key("KeyS",true)
+  await frames(8,133.334)
+  await key("KeyS",false)
+  const inside=await rendered()
+  assert.ok(inside.deck===7 && inside.z>63 && inside.eye>1.4 && inside.aircraft[6].gate===1)
+  assert.equal(inside.bores[6].length,5)
+  assert.equal(inside.aircraft[6].team.filter(p=>p[3]===4).length,2)
+  await snapshot("reboard")
+  console.log("Backed up the ramp onto the raised deck after skipping the descent")
   console.log("Sandboxed mouse look, edge turning and pause passed without pointer lock")
 }
 async function snapshot(name) {
   const {data}=await command("Page.captureScreenshot",{format:"png"})
-  await writeFile("build/web-"+name+".png",Buffer.from(data,"base64"))
+  await writeFile((hardware?"build/gpu-":"build/web-")+name+".png",Buffer.from(data,"base64"))
   console.log("Captured",name)
 }
 try {
@@ -175,6 +305,9 @@ try {
   const clock={
     source:`
       Object.defineProperty(window,'AudioContext',{value:undefined,configurable:true})
+      // Match the native mission take for the pixel tests. The standalone
+      // simulation exercises the other fracture patterns separately.
+      Math.random=()=>360746/4294967296
       window.testNow=1000
       const raf=window.requestAnimationFrame.bind(window)
       window.requestAnimationFrame=cb=>raf(()=>cb(window.testNow))
@@ -189,60 +322,208 @@ try {
   assert.equal((await rendered()).state,0)
   assert.equal(await evaluate("typeof AudioContext"),"undefined")
   await checkLook(true)
+  const orbit=await rendered()
+  assert.ok(orbit.aboard && orbit.altitude>200000 && !orbit.hatch && !orbit.heads.length)
+  assert.equal(orbit.ships,0)
+  await frames(6,133.334)
+  await snapshot("cabin")
+  await frames(4,133.334)
+  const jolt=await rendered()
+  assert.ok(jolt.hit>.47 && jolt.side===-1 && jolt.altitude<orbit.altitude && jolt.aboard)
+  await frames(2,133.334)
+  await snapshot("strike")
+  await frames(46,133.334)
+  const beforeBurst=await rendered()
+  assert.ok(!beforeBurst.bores[6].length && !beforeBurst.losses && beforeBurst.altitude>15)
+  await frames(2,133.334)
+  const breach=await rendered()
+  assert.ok(breach.bores[6].length===4 && breach.losses===1 && !breach.hatch)
+  await snapshot("pierce")
+  await frames(2,133.334)
+  await snapshot("breach")
+  const descent=await rendered()
+  assert.ok(descent.altitude>0 && descent.aboard && !descent.hatch && descent.launches>=2 &&
+            descent.tick< -216 && descent.splashes.length,JSON.stringify(descent))
+  assert.ok(descent.cannonHits===5 && descent.bores[6].length===5 && descent.losses===2)
+  assert.ok(descent.deckHoles.every(([x,y,z,age],i)=>
+    Math.abs(x)<1.1 && Math.abs(y-.18)<.001 && z>2.4 && z<3.1 && age>0 && age<descent.bores[6][i][3]))
+  assert.ok(descent.bores[6].every(([x,y,z,age,dx,dy,dz,part])=>
+    Math.abs(x)<1 && y>1.6 && z>4.2 && age>=0 && dy<-.75 && dz<-.55 && part===2))
+  await frames(4,133.334)
+  await snapshot("smoke")
+  const touchdown=await rendered()
+  assert.ok(!touchdown.altitude && !touchdown.hatch && touchdown.aboard && touchdown.hp===100)
+  assert.ok(touchdown.launches>descent.launches && touchdown.deflections>0)
+  await frames(10,133.334)
+  const opening=await rendered()
+  assert.ok(opening.hatch>.3 && opening.hatch<.7 && !opening.altitude)
+  assert.ok(opening.rockets && opening.strikes && opening.deflections>touchdown.deflections && opening.plumes)
+  await frames(4,133.334)
+  await snapshot("hatch")
+  const ramp=await rendered()
+  assert.ok(ramp.hatch===1 && ramp.runOut>0 && ramp.z<orbit.z && ramp.aboard)
+  assert.equal(ramp.ships,6)
+  assert.ok(ramp.aircraft.every(ship=>ship.onboard===8 && !ship.gate &&
+    ship.team.every(person=>person[3]===0)))
+  await frames(11,133.334)
+  const departing=await rendered()
+  assert.ok(departing.aboard && departing.tick===-16 && departing.heads.length>=7 && departing.hp===100)
+  assert.ok(departing.missiles.some(m=>m.source>=8 && m.phase===1) && departing.strikes>opening.strikes)
+  await frames(2,133.334)
+  const deployed=await rendered()
+  assert.ok(!deployed.aboard && deployed.locked && deployed.z===59 && deployed.hp===100 && deployed.tick===0)
+  assert.equal(deployed.hullHeight,104)
+  assert.ok(Math.abs(deployed.hullRadius-8.2)<.003 && Math.abs(deployed.fieldRadius-deployed.hullRadius-5)<.001)
+  assert.ok(deployed.launches>=departing.launches && deployed.deflections>=departing.deflections && deployed.strikes>=departing.strikes)
+  assert.ok(deployed.missiles.some(m=>m.age>.5 && m.source>=8))
+  assert.ok(!departing.lost && deployed.lost===1 && deployed.cannonHits===8 &&
+            deployed.aircraft[1].damage===1 && deployed.aircraft[1].cause===1)
+  assert.equal(deployed.thrown,8)
+  assert.ok(deployed.aircraft[1].team.every(person=>person[3]===2 && person[1]>14))
+  assert.ok(deployed.aircraft[6].onboard===6 && deployed.aircraft[6].gate===1)
+  assert.equal(deployed.bores[1].length,3)
+  assert.deepEqual(deployed.bores[6].map(b=>b.slice(0,3)),descent.bores[6].map(b=>b.slice(0,3)))
+  assert.deepEqual(deployed.aircraft[6].team.map(person=>person[3]),[4,4,0,0,0,0,0,0])
+  // Turn back without advancing time. The world model now contains the
+  // same two files of soldiers that stood beside the player in transit.
+  await move(1968,468)
+  await frames(2)
+  await snapshot("manifest")
+  await move(220,280)
+  await frames(2)
+  assert.equal((await rendered()).aimX,deployed.aimX)
+  console.log("Five live rounds pierced the descending transport and two soldiers fell before touchdown")
   await key("ShiftLeft",true)
   await key("KeyW",true)
   await frames(2,133.334)
   await snapshot("play")
-  assert.equal((await rendered()).state,1)
-  await frames(47,133.334)
+  const approach=await rendered()
+  assert.equal(approach.state,1)
+  assert.equal(approach.ships,7)
+  assert.ok(approach.missiles.some(m=>m.source===0 && m.phase===2 && m.bounce===0))
+  assert.ok(approach.missiles.filter(m=>m.phase===2 && m.bounce<m.age).length>=2)
+  assert.ok(approach.missiles.every(m=>m.source!==1 || m.age>approach.aircraft[1].elapsed))
+  assert.ok(approach.aircraft[1].parts.every((p,i)=>
+    Math.hypot(...p.map((x,k)=>x-deployed.aircraft[1].parts[i][k]))>.25))
+  assert.ok(approach.strikes>deployed.strikes && approach.armed===5)
+  await frames(4,133.334)
+  const shield=await rendered()
+  assert.ok(shield.deflections>deployed.deflections && shield.strikes>approach.strikes)
+  assert.ok(shield.missiles.some(m=>m.source===0 && m.phase===2 && m.bounce<m.age))
+  const inbound=shield.missiles.find(m=>m.source===9 && m.phase===1 && m.age<.4)
+  assert.ok(inbound && inbound.speed>75)
+  assert.equal(shield.rockets,deployed.rockets+1)
+  await frames(2,133.334)
+  await snapshot("shield")
+  const turn=await rendered()
+  const rocket=turn.missiles.find(m=>m.source===9 && m.phase===2)
+  assert.ok(rocket && rocket.age<.7 && rocket.bounce<.2 && rocket.thrust>0 && rocket.roll!==0)
+  assert.ok(rocket.speed>inbound.speed*.7)
+  assert.ok(turn.deflections>=shield.deflections+2)
+  await frames(2,133.334)
+  const tumbling=(await rendered()).missiles.find(m=>m.source===9 && m.phase===2)
+  assert.ok(tumbling && tumbling.roll!==rocket.roll && tumbling.thrust!==rocket.thrust)
+  await frames(3,133.334)
+  const hits=await rendered()
+  assert.ok(hits.offboard===4 && hits.losses===2 && hits.aircraft[6].onboard===2)
+  assert.ok(hits.aircraft[6].team.slice(0,2).every(person=>person[3]===4 && person[1]<.9))
+  assert.ok(hits.aircraft[6].team.slice(2,6).every(person=>person[2]<59.2 && person[3]===1))
+  assert.ok(hits.aircraft[6].team.slice(6).every(person=>person[2]>66 && person[3]===0))
+  assert.ok(hits.strikes>shield.strikes && hits.alive && hits.hp===100)
+  const diver=hits.missiles.find(m=>m.source===9 && m.phase===3)
+  assert.ok(diver && diver.impact<diver.bounce && diver.bounce-diver.impact<.8 &&
+            diver.speed>50 && diver.fall>40)
+  assert.ok(hits.missiles.some(m=>m.phase===3 && m.bounce>m.age))
+  await frames(7,133.334)
+  const reflected=await rendered()
+  assert.ok(reflected.strikes>=hits.strikes+2 && reflected.alive && reflected.plumes>=4)
+  assert.ok(reflected.missiles.some(m=>m.phase===3 && m.impact<m.bounce && m.bounce<m.age))
+  assert.ok(reflected.missiles.some(m=>m.source>=8 && m.bounce<m.age))
+  assert.ok(reflected.spire[0]>.9 && reflected.spire[1]>10.5 && reflected.spire[2]>.25)
+  for(let i=0;i<3;i++)
+    assert.ok(Math.abs((reflected.gun[i]-deployed.gun[i])-(reflected.spire[i]-deployed.spire[i]))<.002)
+  console.log("The spire and mounts drifted together while ship and infantry rounds bounced off its shield")
+  await frames(19,133.334)
+  const entering=await rendered()
+  assert.equal(entering.fieldHalfWidth,1)
+  assert.ok(entering.fieldGap>.75 && entering.fieldGap<entering.fieldHalfWidth)
+  await frames(9,133.334)
+  const crossing=await rendered()
+  assert.ok(crossing.fieldGap<.1 && crossing.tick-entering.tick===72)
+  assert.ok(Math.abs((entering.z-crossing.z)-.864)<.002,"Sprint bypassed shield drag")
+  assert.ok(crossing.heldBreath && crossing.immersion===1)
+  assert.ok(crossing.battleTime-entering.battleTime<.69 && crossing.battleTime>entering.battleTime)
+  assert.ok(crossing.transits>entering.transits && entering.transits>deployed.transits)
+  await snapshot("crossing")
+  await frames(10,133.334)
+  const leaving=await rendered()
+  assert.ok(leaving.fieldGap>.75 && leaving.fieldGap<leaving.fieldHalfWidth)
+  assert.ok(Math.abs((crossing.z-leaving.z)-.960)<.002,"Drag ended before the inner edge")
+  await frames(11,133.334)
   await key("KeyW",false)
   await key("ShiftLeft",false)
   const atBase=await rendered()
   assert.ok(Math.abs(atBase.z)<3 && atBase.hp>0 && atBase.hp<100, JSON.stringify(atBase))
+  assert.ok(!atBase.heldBreath && !atBase.immersion && atBase.inside===1)
+  assert.ok(atBase.cannonHits>=11 && atBase.lost>=2 && atBase.airDents>0)
+  assert.equal(atBase.thrown,16)
+  assert.ok(atBase.aircraft[2].onboard===2 && atBase.aircraft[3].onboard===2 && atBase.offboard>=16)
+  console.log("All seven ships carried troops. Two broke up in flight and the survivors deployed from three ramps")
+  console.log("Tracers broke two moving ships apart and the wreckage dug into the mud")
   await move(220,280)
   await key("KeyE",true)
   await frames(6,133.334)
   const placing=await rendered()
   assert.ok(placing.planting>.4 && placing.planting<.7 && !placing.fuse, JSON.stringify(placing))
   await snapshot("plant")
-  await frames(6,133.334)
+  // Finish the 90-tick plant on the exact arming frame.
+  await frames(5,133.334)
+  await frames(1,2*1000/60+.001)
   await key("KeyE",false)
-  assert.ok((await rendered()).fuse>4)
+  const armedCharge=await rendered()
+  assert.equal(armedCharge.fuse,7)
+  await snapshot("armed")
+  await frames(1,100)
   await key("ShiftLeft",true)
   await key("KeyW",true)
+  await frames(16,133.334)
+  const returning=await rendered()
+  assert.ok(returning.fieldGap<returning.fieldHalfWidth && returning.fuse>4 && returning.heldBreath)
   await frames(20,133.334)
+  const escaped=await rendered()
+  assert.ok(escaped.z< -15 && escaped.fuse>2 && escaped.alive,JSON.stringify(escaped))
+  assert.ok(!escaped.heldBreath && !escaped.immersion && !escaped.inside)
+  await snapshot("escape")
+  // Open the distance by another 7 m to see the plume vent above
+  // the roof. Turn back and sample the flash before the hull ruptures.
+  await frames(6,133.334)
   await key("KeyW",false)
   await key("ShiftLeft",false)
-  const escaped=await rendered()
-  assert.ok(escaped.z< -15 && escaped.fuse>0 && escaped.alive,JSON.stringify(escaped))
-  await snapshot("escape")
-  // Turn back towards the case and sample the flash while the pressure
-  // front is still in the air beneath the intact hull.
-  await key("ArrowRight",true)
-  await frames(16,133.334)
-  await key("ArrowRight",false)
+  await move(1968,280)
+  await frames(9,133.334)
   const toFlash=Math.round((await rendered()).fuse*60)+2
   assert.ok(toFlash>0 && toFlash<=8)
   await frames(1,toFlash*1000/60+.001)
   const flash=await rendered()
+  assert.equal(flash.tick-armedCharge.tick,7*60+2)
   await snapshot("ignition")
   assert.ok(flash.transit>flash.age && flash.front>1 && flash.front<10 && flash.alive && !flash.bodies)
   await frames(1,133.334)
   const rising=await rendered()
   assert.ok(rising.front>10 && rising.lifted>0 && rising.lifted<rising.bodies)
-  assert.ok(rising.floor<flash.floor && rising.tip<rising.roof && rising.impacts===0)
+  assert.ok(rising.floor<flash.floor && rising.tip<rising.roof && rising.impacts===rising.airDents)
   await frames(1,133.334)
   const finished=await rendered()
   assert.ok(finished.state===3 && !finished.alive && !finished.fuse,JSON.stringify(finished))
   assert.ok(finished.plates>=56 && finished.plates<=74 && finished.bodies===finished.plates+5)
-  await frames(3,133.334)
+  await frames(6,133.334)
   const crown=await rendered()
   await snapshot("crown")
   assert.ok(crown.tip>crown.roof+24 && crown.front>=crown.tip-.51 && crown.overhead===0)
-  await frames(5,133.334)
+  await frames(2,133.334)
   const flying=await rendered()
   await snapshot("wreck")
-  assert.ok(flying.peak>42 && flying.age>1 && flying.age<2)
+  assert.ok(flying.peak>104 && flying.age>1 && flying.age<2)
   assert.equal(flying.bodies,finished.bodies)
   assert.equal(flying.lifted,flying.bodies)
   const spinning=flying.poses.filter((pose,i)=>{
@@ -264,27 +545,16 @@ try {
   await snapshot("landing")
   assert.ok(!landing.overhead && Math.abs(landing.x-flying.x)<.001 && Math.abs(landing.z-flying.z)<.001)
   assert.ok(landing.wave>0 && landing.plumes>0 && landing.impacts>6 && landing.dents===landing.impacts)
-  await frames(21,133.334)
+  // The spinning upper sections can stay above the field for over 8 s.
+  await frames(31,133.334)
   const landed=await rendered()
-  assert.ok(landed.landed>landed.bodies*.8 && landed.peak<flying.peak,"Missing wreckage contacts")
+  assert.ok(landed.landed>landed.bodies*.8 && landed.peak<flying.peak,"Missing wreckage contacts "+landed.landed+"/"+landed.bodies)
   assert.ok(landed.dents>=landing.dents && landed.impacts===landed.dents)
   await key("KeyV",true);await key("KeyV",false)
   await frames(1,17)
   assert.equal((await rendered()).overhead,1)
   console.log("Crossed the field, planted with E, escaped and watched",flying.bodies,"bodies fall")
-  await evaluate(`(()=>{
-    const graph=window.testSound=new OfflineAudioContext(2,80400,24000)
-    class Speakerless {
-      start=window.testNow
-      destination=graph.destination
-      get currentTime(){return (window.testNow-this.start)/1000}
-      async resume(){this.state="running"}
-      async close(){this.state="closed"}
-      createBuffer(...args){return graph.createBuffer(...args)}
-      createBufferSource(){return graph.createBufferSource()}
-    }
-    Object.defineProperty(window,"AudioContext",{value:Speakerless})
-  })()`)
+  await offlineAudio(80400)
   await key("Enter",true)
   await key("Enter",false)
   // Redeploy resets the fixed-step clock. Feed it a zero-time frame before
@@ -294,9 +564,18 @@ try {
   assert.equal(redeployed.tick,0)
   assert.equal(redeployed.bodies,0)
   assert.equal(redeployed.alive,1)
-  for(const field of ["dents","wave","pitch","roll","foot","neck","plumes","transit","front","lifted","overhead","tip","floor"])
-    assert.equal(redeployed[field],0,field+" persisted across deployments")
-  await frames(59,1000/30)
+  for(const field of ["dents","wave","pitch","roll","foot","neck","plumes","transit","front","lifted","overhead",
+                      "tip","floor","launches","rockets","deflections","strikes","armed","blocks","shot"])
+    assert.equal(redeployed[field],deployed[field],field+" differed after redeployment")
+  assert.deepEqual(redeployed.missiles,deployed.missiles)
+  assert.deepEqual(redeployed.aircraft,deployed.aircraft)
+  // Sample the aircraft and two ground impacts from the same stationary
+  // position as native, before the second impact moves out of view.
+  await frames(6,1000/30)
+  await snapshot("salvo")
+  await frames(44,1000/30)
+  await snapshot("missiles")
+  await frames(9,1000/30)
   // Wait for the first visible contacts. Step right across the incoming
   // stream and watch the same rounds continue down the abandoned route.
   const incoming=await rendered()
@@ -318,10 +597,14 @@ try {
   await snapshot("splash")
   await frames(9,1000/30)
   const shock=await rendered()
-  assert.ok(shock.pressure>.7 && shock.hp===100 && shock.tilt<0 && shock.spread>1.5,JSON.stringify(shock))
+  assert.ok(shock.pressure>.7 && shock.hp===100 && shock.tilt<0,JSON.stringify(shock))
+  // The rifle tumbles back towards the torso as both fall into the trench.
+  assert.ok(shock.broken && shock.spread>incoming.spread+.25 && shock.spread<splash.spread)
   console.log("The tracer broke the suit apart and the nearby burst kicked the view without damage")
   await key("KeyD",false)
+  await key("ArrowUp",true)
   await frames(18,1000/30)
+  await key("ArrowUp",false)
   const safe=await rendered()
   assert.ok(safe.hp===100 && safe.dodged===1 && safe.x>3 && safe.splashes.some(v=>Math.abs(v[1]-59)<.5),
             JSON.stringify(safe))
@@ -329,16 +612,9 @@ try {
   await frames(4,1000/30)
   await key("KeyM",true)
   await key("KeyM",false)
-  const sound=await evaluate(`(async()=>{
-    const pcm=await testSound.startRendering()
-    const rms=(ear,from,to)=>{
-      const channel=pcm.getChannelData(ear).subarray(from,to)
-      return Math.sqrt(channel.reduce((a,b)=>a+b*b,0)/channel.length)
-    }
-    // At 343 m/s the opening reports already overlap the rain by 0.2 s.
-    // Compare 20–100 ms of rain with the first 250–550 ms of the battle.
-    return [0,1].map(ear=>[rms(ear,480,2400),rms(ear,6000,13200),rms(ear,60000,71040),rms(ear,67920,73080)])
-  })()`)
+  // At 343 m/s the opening reports already overlap the rain by 0.2 s.
+  // Compare 20–100 ms of rain with the first 250–550 ms of the battle.
+  const sound=await audioLevels([[480,2400],[6000,13200],[57000,68400],[67920,73080]])
   for(const [rain,burst,impact] of sound)
     assert.ok(rain>.005 && burst>rain*2 && impact>rain*3 && impact>burst,JSON.stringify(sound))
   // Measure impact loudness across both channels. The far ear gets
@@ -352,7 +628,10 @@ try {
   await mouse("mousePressed","right",2)
   await mouse("mousePressed","left",3)
   await frames(4,100)
-  assert.equal((await rendered()).ads,1)
+  const firing=await rendered()
+  assert.equal(firing.ads,1)
+  assert.ok(firing.shot===2 && firing.blocks===4 && firing.armed===5 && firing.alive && !firing.fuse,JSON.stringify(firing))
+  console.log("Aimed rifle fire stopped at the field and all five cannons stayed online")
   await snapshot("aim")
   await mouse("mouseReleased","left",2)
   await mouse("mouseReleased","right",0)

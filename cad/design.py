@@ -7,7 +7,11 @@ import json
 from math import cos, sin, radians, sqrt
 from pathlib import Path
 
+# Keep the original meridian stations as the design grid. Scale the skin
+# and its fittings in the sketches, leaving the five gun assemblies at
+# their original size on the larger hull.
 HEIGHT, RADIUS = 520, 41
+HULL_SCALE = 2
 # Vertical positions from the nose, azimuth measured from -Y toward X.
 STATIONS = [(451, -43), (377, 46), (277, -19), (111, -54), (111, 54)]
 SHELL = '#525963'
@@ -50,10 +54,16 @@ def turn(name, color, profile):
     return key
 
 
+def skin(name, color, profile):
+    return turn(name, color, [(r*HULL_SCALE, z*HULL_SCALE) for r,z in profile])
+
+
 def place(part, name, z=0, angle=None, distance=0):
     a = radians(angle or 0)
     rot = xyz(90, angle, 0) if angle is not None else xyz(0,0,0)
-    center = xyz(distance*sin(a), -distance*cos(a), z)
+    # All axial stations are on the meridian grid. Radial distances are
+    # final dimensions so the gun pivots keep their 6.9 mm stand-off.
+    center = xyz(distance*sin(a), -distance*cos(a), z*HULL_SCALE)
     instances.append(dict(id='occ-'+name.lower().replace(' ', '-'), partId=part, name=name,
                           transform=dict(translation=center, rotation=rot)))
 
@@ -82,10 +92,10 @@ def main():
                            368,397,444,458,470,481,491,499,506,511,515,518,519.5]
               if a+1.1 < z < b-1.1 or (not a and z == .65) or (b==HEIGHT and z==519.5)]
         outline = lower + [(radius(z),z) for z in zs] + upper
-        place(turn(name+' shell', SHELL if i%2 else '#4c535d', outline), name)
+        place(skin(name+' shell', SHELL if i%2 else '#4c535d', outline), name)
         if a:
             r = radius(a) - .8
-            place(turn('Band '+str(i),DARK,[(0,0),(r,0),(r,1.1),(0,1.1)]), 'Band '+str(i),a-.55)
+            place(skin('Band '+str(i),DARK,[(0,0),(r,0),(r,1.1),(0,1.1)]), 'Band '+str(i),a-.55)
     socket = turn('Mount flange', TRIM, [(0,-4),(9.8,-4),(9.8,1),(9.0,1.7),(8,1.7),
                                           (8,2.7),(6.1,3.8),(0,3.8)])
     ring = turn('Retaining ring',BRONZE,[(8.05,1.75),(8.85,1.75),(8.85,2.25),(8.05,2.25)])
@@ -101,15 +111,15 @@ def main():
     for i,(z,az) in enumerate(STATIONS, 1):
         for part, label, off in [(socket,'Base',0),(ring,'Ring',0),(swivel,'Pivot',6.9),
                                 (housing,'Sleeve',6.9),(cuff,'Cuff',6.9),(end,'Rim',6.9),(tip,'Tip',6.9)]:
-            place(part, f'M{i} {label}', z, az, radius(z)+off)
-    eye = turn('Optic bezel',DARK,[(0,-6),(5,-6),(5,.5),(4,1.3),(2.6,1.3),(2.6,.6),(0,.6)])
-    lens = turn('Beacon lens',RED,[(0,.6),(2.55,.6),(2.55,1.3),(1.6,2.25),(0,2.5)])
+            place(part, f'M{i} {label}', z, az, HULL_SCALE*radius(z)+off)
+    eye = skin('Optic bezel',DARK,[(0,-6),(5,-6),(5,.5),(4,1.3),(2.6,1.3),(2.6,.6),(0,.6)])
+    lens = skin('Beacon lens',RED,[(0,.6),(2.55,.6),(2.55,1.3),(1.6,2.25),(0,2.5)])
     for p,n in [(eye,'Optic'),(lens,'Sensor')]:
-        place(p, n, HEIGHT-24,0,radius(HEIGHT-24))
-    lights = turn('Status lens',AMBER,[(0,-.8),(.65,-.8),(.65,.22),(0,.22)])
+        place(p, n, HEIGHT-24,0,HULL_SCALE*radius(HEIGHT-24))
+    lights = skin('Status lens',AMBER,[(0,-.8),(.65,-.8),(.65,.22),(0,.22)])
     for i,z in enumerate(joins[1:-1],1):
         for a,label in [(-2,'A'),(2,'B')]:
-            place(lights, f'Light {i}{label}',z,a,radius(z)-.7)
+            place(lights, f'Light {i}{label}',z,a,HULL_SCALE*(radius(z)-.7))
 
     assembly = dict(id='rain-spire',type='assembly',name='Rain Spire',
                     data=dict(id='rain-spire',name='Rain Spire',instances=instances,meshBudget='large',

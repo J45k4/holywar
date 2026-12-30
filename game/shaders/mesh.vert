@@ -24,6 +24,13 @@ void main() {
     vec3 p=position;
     coverage=1.;
     if(model==1){
+        // The last four suits exchange the rifle for a launcher and a
+        // spare tube. Both follow the physical weapon and pack if dropped.
+        bool heavy=gl_InstanceID>=8;
+        if((group==12 && heavy) || (group>=14 && !heavy)){
+            gl_Position=vec4(0.,0.,2.,1.);return;
+        }
+        if(group>=14)group-=2;
         int slot=384+2*(gl_InstanceID*14+group);
         vec4 q=u[slot+1];
         p=spin(p,q);
@@ -38,7 +45,7 @@ void main() {
         float change=sin(PI*u[5].x);
         float bob=sin(phase)*walk;
         float lift=cos(phase*2.)*walk;
-        float idle=sin(seconds*2.15);
+        float idle=sin(helmetTime*2.15)*(1.-holdingBreath);
         float freeHand=1.-ads;
         if(group==1)p.y-=pow(change,5.)*.26;
         if(group==2){
@@ -48,6 +55,12 @@ void main() {
         float pitch=freeHand*(-.176+lift*.012+.0037*idle-.10*run+.22*change)+kick*.035;
         float yaw=freeHand*(-.042+.013*bob+.091*run-.087*change);
         float roll=freeHand*(bob*.035-run*.34+change*.89);
+        // The field rattles the weapon around its grip. Bracing the
+        // optic reduces the excursion and never perturbs the shot ray.
+        float tension=fieldLoad*(.16+.84*freeHand);
+        pitch+=tension*(.009*sin(helmetTime*94.)+.005*sin(helmetTime*137.));
+        yaw+=tension*(.007*sin(helmetTime*113.)+.004*sin(helmetTime*79.));
+        roll+=tension*(.013*sin(helmetTime*83.)+.021*interference);
         p.xy=rot(roll)*p.xy;n.xy=rot(roll)*n.xy;
         p.yz=rot(pitch)*p.yz;n.yz=rot(pitch)*n.yz;
         p.xz=rot(yaw)*p.xz;n.xz=rot(yaw)*n.xz;
@@ -55,6 +68,7 @@ void main() {
                vec3(0.,-.081,-.189),ads);
         p.z+=.047*kick;
         float lower=smoothstep(.0,.21,planting)+smoothstep(4.62,5.0,fuseSeconds);
+        if(aboard)lower=1.-smoothstep(.54,.975,runOut);
         p.y-=lower*.46;
         p.x+=lower*.11;
         mat3 basis=mat3(rightDir,upDir,-forwardDir);
@@ -72,7 +86,7 @@ void main() {
         }else p+=chargePos;
     }
     if(model==0){
-        p.y+=u[8].x;
+        p+=spire;
         if(group>=1 && group<=5){
             int i=group-1;
             vec3 center=u[10+i].xyz;
@@ -93,7 +107,7 @@ void main() {
                 gl_Position=vec4(0.,0.,2.,1.);return;
             }
             id=hullCount+(group>10?group-11:group-1);
-            p.y-=u[8].x;
+            p-=spire;
         }
         int slot=732+3*id;
         // Keep the cutaway readable as a large plate passes through the

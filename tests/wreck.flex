@@ -21,12 +21,15 @@ fn checkSupportSpans(){
 fn checkSplit(){
     if cutFault || wreckFaults || hullPieces<56 || hullPieces>74 || wreckCount!=hullPieces+5 {return 190;}
     if !cutVolume || game_abs(cutVolume-cutTotal)*5000>cutVolume {return 191;}
-    if load64(wreckWorld+8)!=wreckCount+1 || wreckHits || wreckTouchdowns || wreckRest {return 192;}
+    let used=wreckCount+1;
+    if airBodies {used=wreckLimit+airBodies+1;}
+    if load64(wreckWorld+8)!=used || rigidCount!=wreckCount+airBodies ||
+       wreckHits!=airDents || wreckTouchdowns || wreckRest {return 192;}
     let i=0;
     while i<wreckCount {
         let p=cell(i);let s=section(i);let b=wreckBody(i);
         if load64(p)<4 || load64(p+8)<4 || load64(p+96)<=0 || load64(p+104)<=0 {return 193;}
-        if game_x(s)!=game_x(p+72) || game_z(s)!=game_z(p+72) || game_y(s)!=altitude+game_y(p+72) {return 194;}
+        if game_x(s)!=game_x(p+72)+spireX || game_z(s)!=game_z(p+72)+spireZ || game_y(s)!=altitude+game_y(p+72) {return 194;}
         if load64(s+48)!=1000000 || load64(s+64)!= -1 {return 195;}
         let k=112;
         while k<144 {
@@ -50,8 +53,8 @@ fn checkLandings(){
     }
     if holes<i/2 {return 240;}
     // A final landing can wake a previously stationary support.
-    while age<1800 && (wreckRest<wreckCount || waveActive || stanceMoving()) && !wreckFaults {simulate();}
-    if wreckRest!=wreckCount || wreckFaults || waveActive || stanceMoving() || shake {return 200;}
+    while age<1800 && (rigidRest<rigidCount || waveActive || stanceMoving()) && !wreckFaults {simulate();}
+    if rigidRest!=rigidCount || wreckRest!=wreckCount || wreckFaults || waveActive || stanceMoving() || shake {return 200;}
     i=0;
     while i<wreckCount {
         let s=section(i);let p=cell(i);let b=wreckBody(i);
@@ -68,7 +71,7 @@ fn checkLandings(){
 }
 // Test-only accessors for independent geometry and momentum measurements.
 fn trialWreck(seed){
-    resetGame(LIVE);seedWreck(seed);clearSalvos();detonateCharge();
+    resetRange();seedWreck(seed);detonateCharge();
     if soilAt(0,0)>=0 {return 0;}
     while age<blastTicks {simulate();}
     if checkSplit() {return 0;}

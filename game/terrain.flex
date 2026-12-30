@@ -47,12 +47,17 @@ fn terrainTiles(){
     }
     return tiles;
 }
+// Floor(mm/200) for in-bounds coordinates. The reciprocal is ceil(2^32/200).
+// Its rounding error over the 204,800 mm map is below 1/200 of a cell.
+// Reuse the index for the remainder in both the soil and wave grids.
+fn soilIndex(mm){return (mm*21474837)>>32;}
 // Match terrain.vert's diagonal exactly, including cells with a tilted rim.
 fn soilAt(x,z) {
     let a=x+102400;let b=z+92400;
     if a<0 || b<0 || a>=204800 || b>=204800 {return 0;}
-    let c=address(a/200,b/200);
-    let s=a%200;let t=b%200;
+    let i=soilIndex(a);let j=soilIndex(b);
+    let c=address(i,j);
+    let s=a-200*i;let t=b-200*j;
     if s+t<=200 {
         return (sa_s16(c)*(200-s-t)+sa_s16(c+4)*s+sa_s16(c+4100)*t)/200;
     }
@@ -132,20 +137,26 @@ fn terrainChanged(x0,z0,x1,z1){
     dirtyLo=game_min(dirtyLo,z0);dirtyHi=game_max(dirtyHi,z1);
 }
 fn crater(x,z,radius,depth) {
+    let hit=digCrater(x,z,radius,depth,detonations+1);
+    detonations=detonations+hit;
+    return hit;
+}
+// Missiles and tracers deform the same grid. Independent serial numbers
+// keep the shot accounting and the noise on each tracer lip reproducible.
+fn digCrater(x,z,radius,depth,serial) {
     if !terrain || radius<400 || radius>6000 || depth<=0 {return 0;}
     let cx=x+102400;let cz=z+92400;
     let extent=radius*3/2+300;
     let x0=game_max(2,(cx-extent)/200);let x1=game_min(1022,(cx+extent)/200);
     let z0=game_max(2,(cz-extent)/200);let z1=game_min(1022,(cz+extent)/200);
     if x0>=x1 || z0>=z1 {return 0;}
-    detonations=detonations+1;
     terrainChanged(x0,z0,x1,z1);
     let j=z0;
     while j<=z1 {
         let i=x0;let dz=j*200-cz;
         while i<=x1 {
             let dx=i*200-cx;
-            let seed=(i*3301+j*7349+detonations*19)*1103515245;
+            let seed=(i*3301+j*7349+serial*19)*1103515245;
             let grit=(((seed^(seed>>13))>>7)&127)-64;
             let r=fixed3_root(dx*dx+dz*dz)*1000/radius;
             // Small irregularities affect the lip more than the centre.

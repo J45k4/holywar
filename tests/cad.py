@@ -31,8 +31,12 @@ def main():
         sp.run([sys.executable,'tools/import_cad.py',work],check=True)
         mesh=(root/'spire.mesh').read_bytes()
         assert mesh==Path('assets/spire.mesh').read_bytes(), 'Re-export the edited CAD assembly with cad/export.sh'
-        dims=struct.unpack_from('<ii',mesh,188)
-        assert 51000<=dims[0]<=53000 and 4000<=dims[1]<=4200
+        height,radius=struct.unpack_from('<ii',mesh,188)
+        assert height==104000 and abs(radius-8200)<=2
+        for i,station in enumerate((90200,75400,55400,22200,22200)):
+            x,y,z,_,tx,ty,tz,_=struct.unpack_from('<8i',mesh,16+i*32)
+            assert y==ty==station
+            assert abs(((tx-x)**2+(tz-z)**2)**.5-1900)<2
         assert len(json.loads(check('--step-bodies','cad/spire.step')))==len(parts)
         print('PuppyCAD reimport matches all game mesh bytes and STEP part count')
 

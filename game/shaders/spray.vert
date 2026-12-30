@@ -30,7 +30,7 @@ void main(){
         float key=float(index)+1.4;
         seed=vec2(hash(key),hash(key*53.));
         float phase=float(index%4)*.085+seed.x*.07;
-        vec3 origin=home.xyz+vec3(0.,u[8].x,0.);
+        vec3 origin=home.xyz+spire;
         vec3 trail=(body.xyz-origin)/max(.2,life);
         trail.y-=4.905*life;
         float hotTime=exp(-life*.68);

@@ -1,4 +1,4 @@
-"""Fictional pulse charge prop and the five luminous countdown sectors."""
+"""Fictional pulse charge prop and seven luminous countdown sectors."""
 from math import cos, sin, pi
 from pathlib import Path
 from shapes import Shapes
@@ -25,11 +25,12 @@ def build():
         for k in (-1,1):
             b=a+k*.132
             s.box((.303*sin(b),.072,.303*cos(b)),(.013,.036,.008),dark,.001,ry=b)
-    for sector in range(5):
+    # One group of four lights goes dark each second.
+    for sector in range(7):
         s.joint=sector+1
-        for n in range(-2,3):
-            a=sector*2*pi/5+n*.224
-            s.box((.199*sin(a),.154,.199*cos(a)),(.039,.008,.031),amber,.002,mat=4,ry=a)
+        for n in range(4):
+            a=sector*2*pi/7+(n-1.5)*.198
+            s.box((.199*sin(a),.154,.199*cos(a)),(.034,.008,.031),amber,.002,mat=4,ry=a)
     s.write(Path('assets/charge.mesh'))
 
 

@@ -2,7 +2,7 @@
 global PLANT=8192;
 global plantRadius=3000;
 global plantDuration=90;
-global fuseDuration=300;
+global fuseDuration=420; // Seven seconds at 60 ticks per second.
 global dangerRadius=14000;
 global planting=0;
 global charge=0;
@@ -14,10 +14,7 @@ global craterView=0;
 global ruptureStep=3600;
 global collapsed=0;
 global caught=0;
-global jamDuration=300;
-global mountHealth=5;
 global shake=0;
-global lastJam=-1000;
 global restoreAim=0;
 global previousPitch=0;
 
@@ -26,11 +23,11 @@ fn planarDistance(a,b){
     return fixed3_root(x*x+z*z);
 }
 fn spireDistance(){
-    let x=game_x(player);let z=game_z(player);
+    let x=game_x(player)-spireX;let z=game_z(player)-spireZ;
     return fixed3_root(x*x+z*z);
 }
 fn resetMission(){
-    planting=0;fuse=0;blastTicks=0;collapsed=0;caught=0;shake=0;lastJam=-1000;restoreAim=0;
+    planting=0;fuse=0;blastTicks=0;collapsed=0;caught=0;shake=0;restoreAim=0;
     craterView=0;
     if !charge {charge=alloc(24);}
     game_vector(charge,0,0,0);
@@ -50,13 +47,6 @@ fn wound(i,amount){
     if !hp {state=LOST;age=0;planting=0;game_input_clear(input);}
     return 1;
 }
-fn jamGun(i){
-    store64(station(i)+128,tick);
-    lastJam=tick;
-    // Stop feeding the gun. All launched tracers still finish their flight.
-    store64(station(i)+152,0);
-    worldSound(6,gunPos(i),1100,950);
-}
 fn blastHeight(){
     if !blastTicks {return 0;}
     if age<blastTicks {return game_y(charge)+(altitude-game_y(charge))*age/blastTicks;}
@@ -74,17 +64,14 @@ fn detonateCharge(){
     age=0;
     // Measure the path to the underside from the case's final position,
     // including the depth of any trench it was planted in.
-    let gap=fixed3_root(dist2(game_x(charge),altitude-game_y(charge),game_z(charge)));
+    let gap=fixed3_root(dist2(game_x(charge)-spireX,altitude-game_y(charge),game_z(charge)-spireZ));
     blastTicks=game_max(1,(gap+2199)/2200);
     beginExcavation(game_x(charge),game_z(charge));
     disturbPieces(charge,pitRadius);
     kickGround(game_x(charge),game_z(charge),5100,5300);
     sweepGun=-1;game_input_clear(input);
     let i=0;
-    while i<5 {
-        store64(station(i)+120,0);store64(station(i)+128,tick);store64(station(i)+152,0);
-        i=i+1;
-    }
+    while i<5 {stopFeed(i);i=i+1;}
     stopMachine();worldSound(6,charge,1650,645);
     if state==LIVE {
         if planarDistance(player,charge)<dangerRadius {
@@ -128,8 +115,9 @@ fn updateCharge(held){
     let yaw=game_freecam_yaw(sight);
     let x=game_x(player)+fixed3_sin(yaw)*850/1000000;
     let z=game_z(player)-fixed3_cos(yaw)*850/1000000;
-    let r=fixed3_root(x*x+z*z);
-    if r>plantRadius {x=x*plantRadius/r;z=z*plantRadius/r;}
+    let dx=x-spireX;let dz=z-spireZ;
+    let r=fixed3_root(dx*dx+dz*dz);
+    if r>plantRadius {x=spireX+dx*plantRadius/r;z=spireZ+dz*plantRadius/r;}
     game_vector(charge,x,terrainAt(x,z),z);
     if planting<plantDuration {return 0;}
     planting=0;fuse=fuseDuration;
