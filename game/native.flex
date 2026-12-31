@@ -55,6 +55,7 @@ fn capture(argc,argv,record) {
     let drop=wl_equal(name,"drop");
     let assault=wl_equal(name,"assault");
     let boarding=wl_equal(name,"boarding");
+    let landing=wl_equal(name,"landing");
     let watch=wl_equal(name,"crater");
     let compare=wl_equal(name,"compare");
     let breakup=wl_equal(name,"breakup");
@@ -128,6 +129,7 @@ fn capture(argc,argv,record) {
         }else if demo {demoTick();}else if watch {passTick(1);}else if tracer {tracerTick();}
         else if burst {burstTick();}else if flyby {flybyTick();}else if dodge {dodgeTick();}
         else if distant {distantTick();}else {simulate();}
+        if landing {followSquad();}
         // The first take follows the eruption up, then shows the actual
         // hole as the debris lands. The second stays at eye level.
         if pit && blastTicks && !craterView {toggleCraterView();}
@@ -193,7 +195,7 @@ fn main(argc,argv) {
         if wl_equal(flag,"--mute") {silent=1;return interactive();}
         if wl_equal(flag,"--capture") {return capture(argc,argv,0);}
         if wl_equal(flag,"--record") {return capture(argc,argv,1);}
-        note("Usage: ./run.sh [--mute | --record [drop|assault|boarding|crossing|blades|tracer|burst|flyby|dodge|compare|breakup|wreck|distant|mud] | --capture path [drop|assault|boarding|clean|play|title|aim|forward|pause|demo|crossing|blades|drill|enfeil|crater|tracer|burst|flyby|dodge|compare|breakup|wreck|wreck2|pit|distant|mud|mud2|crash [ticks [width height]]]]\n");
+        note("Usage: ./run.sh [--mute | --record [drop|assault|boarding|crossing|blades|tracer|burst|flyby|dodge|compare|breakup|wreck|distant|mud] | --capture path [drop|assault|boarding|landing|clean|play|title|aim|forward|pause|demo|crossing|blades|drill|enfeil|crater|tracer|burst|flyby|dodge|compare|breakup|wreck|wreck2|pit|distant|mud|mud2|crash [ticks [width height]]]]\n");
         return 2;
     }
     return interactive();

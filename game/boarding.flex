@@ -40,6 +40,15 @@ fn boardingView(){
     }
 }
 
+// Track behind the leader on the first approach. This follows the live
+// simulation, including gait, spray, wind and incoming fire.
+fn followSquad(){
+    let a=trooper(0);
+    if !spectator {spectator=game_freecam(0,0,0,0,0,1);}
+    game_freecam_set(spectator,game_x(a)+492,game_y(a)+1240,game_z(a)+1264,1100,4800);
+    captureFocal=1630;hud= -1;
+}
+
 // Cast portrait for --capture enfeil. Pose the actual animated armour in a
 // close file after a drill replay. This only runs just before the still.
 fn enfeilPortrait(){
@@ -48,12 +57,12 @@ fn enfeilPortrait(){
     while j<unitCount {
         let a=trooper(j);
         let x=0;let z=0;
-        if j==1 {x=942;z=805;}
-        if j==2 {x= -867;z=975;}
-        if j==3 {x=612;z=2330;}
-        if j==4 {x= -478;z=2470;}
-        if j==5 {x= -1372;z=2353;}
-        if j>=6 {x=1680-(j-6)*792;z=4747+j%2*1332;}
+        if j==1 {x=704;z=574;}
+        if j==2 {x= -907;z=715;}
+        if j==3 {x=1444;z=1230;}
+        if j==4 {x= -463;z=1116;}
+        if j==5 {x= -1616;z=1316;}
+        if j>=6 {x=3250-(j-6)*1154;z=5260+j%2*1095;}
         game_vector(a,x,terrainAt(x,z-32600),z-32600);
         let strideAngle=(phase+j*148127)%360000;
         store64(a+24,strideAngle);
@@ -74,6 +83,7 @@ fn enfeilPortrait(){
         syncPoseHistory(a);
         j=j+1;
     }
-    spectator=game_freecam(154,1247,-34384,180000,0,1);
-    captureFocal=3440;hud= -1;
+    spectator=game_freecam(-67,1200,-34884,180000,0,1);
+    // Keep the taller crown and loose tips inside the portrait.
+    captureFocal=3210;hud= -1;
 }

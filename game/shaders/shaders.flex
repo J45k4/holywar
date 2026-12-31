@@ -1,3 +1,6 @@
+import "groom.flex";
+import "identity.flex";
+import "wardrobe.flex";
 import "common.flex";
 import "air_fx_vertex.flex";
 import "airframe_vertex.flex";

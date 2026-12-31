@@ -263,7 +263,7 @@ async function main() {
   }
   const encoder=new TextEncoder()
   for (const [name,bytes] of Object.entries(assets)) {
-    if (!/\.(?:mesh|rgba|r8)$/.test(name)) continue
+    if (!/\.(?:mesh|rgba|r8|json)$/.test(name)) continue
     const path=encoder.encode("assets/"+name+"\0")
     if (!game.registerAsset(copy(path),copy(bytes),BigInt(bytes.length))) throw Error("Invalid "+name)
     delete assets[name]

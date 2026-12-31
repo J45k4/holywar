@@ -54,9 +54,9 @@ node tests/check.mjs "$@"
 if [[ "${1:-}" == --all ]]; then
     python3 tests/cad.py
     python3 tests/window.py
-    python3 tools/web.py
+    python3 tools/character.py --bundle
     if command -v glslangValidator >/dev/null; then node tests/shaders.mjs build/game.wasm; fi
-    node tests/browser.mjs "$@"
+    node tests/browser.mjs "$@" --workshop
     python3 tests/frames.py "$@"
     if [[ " $* " == *" --gpu "* ]]; then
         node tests/browser.mjs "$@" --webgpu

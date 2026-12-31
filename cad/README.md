@@ -4,13 +4,19 @@
 
 ## Battle of Enfeil
 
+Run `python3 cad/enfeil_squad.py` from the repository root to create `build/Enfeil-Squad.pcad`. Open the project in PuppyCAD and switch between the squad leader, veteran, recruit, Kesra, Rukan and Izem. Each is a full-size assembly with individually selectable plates, fasteners, clothing and equipment. The exporter reopens the project and checks every placed solid before replacing the output.
+
+The six front, side and rear character sheets and the two paintings in the Enfeil pack were image references. [The equipment patterns](../tools/enfeil.py) fit the saved infantry bodies and supply the game, dropship, workshop and CAD export. The CAD figures have a neutral stance and simple solid colours. The [character workshop](character/README.md) shows the fitted silhouettes, facial expressions, hair fibres and weathered finishes. Edit the base geometry in [infantry.pcad](infantry.pcad) and the mission fittings in the patterns. Save changes to the generated inspection project under a new name to retain them across builds.
+
+## Base armour
+
 | Front | Profile | Back |
 | --- | --- | --- |
 | ![Sealed armour and short sword](../view/Atreides.png) | ![Shoulder layers and close backplate](../view/Atreides-side.png) | ![Rain harness and red crest](../view/Atreides-back.png) |
 
 **Atreides** has a sealed helm. **Atreides scout** raises the visor. **Assault veteran** leaves the head uncovered. All three share the high collar, overlapping shoulder shells, inset breastplate, tapered waist, fitted spine and arm guards. The shoulder span is about 602 mm. The outer backplate sits 187 mm behind the body centreline. [Atreides STEP](Atreides.step) contains the sealed assembly.
 
-The game issues this armour to all twelve soldiers on the ground and all eight passengers in each of the seven transports. The blue eyes and individual faces vary independently of the plates. A wet surface shader adds rain beads, scratches and sky reflections. The game has its own articulated weapons and grip poses.
+The game uses the joint placements and inner garments from these assemblies. Enfeil's outer shells and personal equipment replace the original chest, shoulder and back pieces on the close rigs. A wet surface shader adds rain beads, scratches and sky reflections. The game has its own articulated weapons and grip poses.
 
 ## Desert studies
 
@@ -24,8 +30,9 @@ For changes to the game, edit [infantry.pcad](infantry.pcad) in PuppyCAD. Set `P
 
 ```sh
 ./cad/infantry.sh
+python3 cad/enfeil_squad.py
 python3 tests/cad.py
-python3 tools/web.py
+python3 tools/character.py --bundle
 ```
 
 The exporter also writes the text IR, both faceted STEP assemblies and the offline viewer. The browser game and the inspection file are independently portable. Only the game includes the face atlas and animation.
@@ -36,7 +43,8 @@ The exporter also writes the text IR, both faceted STEP assemblies and the offli
 
 * Keep the occurrence IDs when changing a part. They store the joint, equipment layer, smoothing threshold and mount number. Occurrence names can change and must remain unique within each assembly. Shared occurrences use the same transform across assemblies.
 * [The importer](../tools/import_infantry.py) checks matching faces along every edge and positive volume for each unique placed 3MF object. It reverses the neutral arm positions, converts to metres and binds the geometry to the game skeleton. The transport grip uses a second sleeve pose. The distant crew uses a simplified version of the same tailoring patterns.
-* The native CAD face has separate eyes, lids, brows and lips. In the game the face is a sculpted surface with a [four-face texture](../concept/fremen-faces.png) made for the squad. The [generation prompt](../concept/fremen-faces.prompt.txt) is included. To reproduce the raw pixels, run `ffmpeg -v error -y -i concept/fremen-faces.png -f rawvideo -pix_fmt rgba assets/fremen.rgba` from the repository root.
+* The native CAD face has separate eyes, lids, brows and lips. [The close-up importer](../tools/heads.py) resamples the head loft, splits the moving lid margins, shapes the ears and uses the CAD hair paths as physical guides. The [portrait atlas](../concept/enfeil-six.png) was generated from the six character references. Each face has a 512 × 512 tile. To reproduce the raw pixels, run `ffmpeg -v error -y -i concept/enfeil-six.png -f rawvideo -pix_fmt rgba assets/fremen.rgba` from the repository root.
+* Use the [character workshop](character/README.md) to edit those heads and export an offline mission. A saved profile records the surface edits independently of the PuppyCAD assembly. The guide solver, subdivision, sculpting, UV paint, skinning, modifiers and shape keys live in [Flexscript CAD](https://github.com/J45k4/flexscript/blob/3b882585963560ef09a2f32350de7565281f8ec0/libs/cad/characters.md).
 * Collision uses fourteen moving boxes per soldier. A falling passenger uses a torso and two hinged legs until a hit separates the pieces. For a substantial change in silhouette, review the bounds in [squad.py](../tools/squad.py) and [ejection.flex](../game/ejection.flex).
 
 ## Costume references

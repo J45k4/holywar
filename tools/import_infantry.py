@@ -16,7 +16,9 @@ from tempfile import TemporaryDirectory
 
 from kit_pose import reconstruct
 from mesh import dot, cross
-from armour import DESERT, HOUSE
+from armour import DESERT, HOUSE, OPEN, FACE
+import enfeil
+from heads import emit_ears, emit_face, wet_hair
 
 
 def native(root, source, app=None):
@@ -91,7 +93,7 @@ def read(root):
     hardware=placed(root)
     pieces=[]
     for index,name,vertices,faces,colour,mat,j,smooth in hardware.values():
-        # Relief on the CAD face is replaced by the projected portrait.
+        # The close rig resamples the head loft and adds split eyelids.
         # The right palm holds a separate articulated weapon in the game.
         # The rain landing uses the Atreides harness on every ship.
         # Keep the desert patrol cut in CAD, out of the mission buffers.
@@ -113,7 +115,13 @@ def gear():
 
 
 def dress(s,pieces,sleeves=None):
-    for _,name,vertices,faces,colour,material,joint,cosine in pieces:
+    guides=wet_hair(s,pieces) | emit_ears(s,pieces)
+    for index,name,vertices,faces,colour,material,joint,cosine in pieces:
+        if index in guides or enfeil.refit(material,joint,cosine):
+            continue
+        if joint==1 and material==OPEN+FACE:
+            emit_face(s,vertices)
+            continue
         if sleeves and joint in sleeves:
             if material<HOUSE:
                 # The cabin grip and undersleeve are shaped around the rifle.
@@ -123,6 +131,7 @@ def dress(s,pieces,sleeves=None):
             s.solid(vertices,faces,colour,material,joint,cosine)
         except ValueError as exc:
             raise ValueError(f'{name} - {exc}') from exc
+    enfeil.dress(s,sleeves)
     return s
 
 

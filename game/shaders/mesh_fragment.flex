@@ -136,7 +136,7 @@ fn enamel(pixel: MeshVertex, n: vec3f, p: vec3f) -> vec3f {
 fn meshFragment(pixel: MeshVertex) -> vec4f {
     let grad = surfaceGrad(pixel.localPos);
     let color = vec4f(0.0);
-    if pixel.coverage < 1.0 && pixel.coverage <= fract(52.982*fract(dot(pixelXY(pixel.position), vec2f(0.06711, 0.00584)))) {
+    if drawData.variant.x<12 && pixel.coverage < 1.0 && pixel.coverage <= fract(52.982*fract(dot(pixelXY(pixel.position), vec2f(0.06711, 0.00584)))) {
         discard;
     }
     let n = normalize(pixel.surfaceNormal);
@@ -161,7 +161,7 @@ fn meshFragment(pixel: MeshVertex) -> vec4f {
         return color;
     }
     let base = vec3f(0.0);
-    if drawData.variant.x != 1 {
+    if drawData.variant.x%12 != 1 {
         base = enamel(pixel, n, pixel.worldPos);
     }
     if drawData.variant.x == 0 && !collapsed() {
@@ -176,10 +176,11 @@ fn meshFragment(pixel: MeshVertex) -> vec4f {
             base += vec3f(0.118, 0.486, 1.0)*spill*(0.13 + 0.81*sat(dot(n, normalize(delta))));
         }
     }
-    if drawData.variant.x == 1 {
+    if drawData.variant.x%12 == 1 {
         if d < 0.58 {
             discard;
         }
+        if pixel.kind==17 {n=fibreNormal(n,pixel.pigment,v,pixel.localPos,grad);}
         if pixel.kind >= 12 {
             base = fieldSuit(pixel.kind,pixel.pigment,pixel.localPos,pixel.kit,n,pixel.worldPos,d,grad);
         } else {
@@ -199,6 +200,6 @@ fn meshFragment(pixel: MeshVertex) -> vec4f {
         }
         base *= 0.83 + 0.17*smoothstep(0.04, 0.69, pixel.worldPos.y);
     }
-    color = vec4f(mist(pixel.worldPos, d, base), 1.0);
+    color = vec4f(mist(pixel.worldPos, d, base), fibreAlpha(pixel.localPos,pixel.coverage));
     return color;
 }

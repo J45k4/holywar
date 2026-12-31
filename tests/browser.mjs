@@ -434,6 +434,10 @@ try {
   ;({sessionId}=await command("Target.attachToTarget",{targetId,flatten:true}))
   await command("Page.enable")
   await command("Runtime.enable")
+  if(process.argv.includes("--workshop")){
+    const {checkWorkshop}=await import("./workshop.mjs")
+    await checkWorkshop({command,evaluate,mouse,waitForCanvas,profile,errors})
+  }
   // Play a full mission without any audio device. The next deployment will
   // render its scheduled buffers through an offline Web Audio graph.
   const clock={

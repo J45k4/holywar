@@ -1,0 +1,127 @@
+plugin enfeil.workshop v1 {}
+import "../../game/shaders/groom.flex";
+import "../../game/shaders/identity.flex";
+import "../../game/shaders/wardrobe.flex";
+shader vertex {
+ input copyId: u32 builtin(instance_index)
+ input mount: f32 location(7)
+ input anchor: vec3f location(0)
+ input kind: f32 location(1)
+ input normal: vec3f location(2)
+ input pigment: vec3f location(3)
+ input closedNormal: vec3f location(4)
+ input shut: vec3f location(5)
+ input toCage: vec3f location(6)
+ output pixel: vec4f builtin(position)
+ output rest: vec3f location(0)
+ output eyeNormal: vec3f location(1)
+ output dye: vec3f location(2)
+ output mat: f32 location(3)
+ output realPos: vec3f location(4)
+ output control: vec3f location(5)
+ output radiusPixels: f32 location(6)
+ uniform u: array<vec4f, 70> binding(0)
+ fn turnHead(p: vec3f, angle: vec2f) -> vec3f {
+    let c=cos(angle);
+    let s=sin(angle);
+    let x = c.x*p.x+s.x*p.z;
+    let z = c.x*p.z-s.x*p.x;
+    return vec3f(x,c.y*p.y-s.y*z,s.y*p.y+c.y*z);
+}
+ fn main() -> void {
+    let pose=u[0];
+    let dims=u[1];
+    let face=u[2];
+    let id=i32(face.w+0.5);
+    let role=i32(kind+0.5);
+    let kitMat=role&31;
+    let bank=role>>5;
+    let p=anchor/32.0;
+    let n=normal;
+    let lens=u[69].x;
+    if kitMat>=21 and !issuedTo(id,kitMat,bank,i32(u[3].z)) {
+        pixel=vec4f(0.0,0.0,2.0,1.0);
+        return;
+    }
+    if mount>0.0 {
+        p=anchor/16.0;
+        let joint=i32(mount)-1;
+        // Apply the same chest and accessory fits about the rig's real
+        // origins. The camera can also unfold both arms into a T-pose.
+        if joint==0 or joint==13 {
+            let pivot=select(vec3f(0.0,-450.0,-5.0),vec3f(0.0,-402.0,-162.0),joint==13);
+            let guide=select(u[66],u[67],kitMat==27);
+            p=pivot+fitKit((p-pivot)*0.001,joint,kitMat,id,guide,-1.0)*1000.0;
+            // The overlapping leaves slide up the outside of a raised arm.
+            if joint==0 and (kitMat==22 or kitMat==30 or kitMat==31 or kitMat==23 or kitMat==29) {
+                let raised=1.0-smoothstep(0.0,1.24,u[69].y);
+                let leaf=raised*smoothstep(149.0,236.0,abs(p.x))*(1.0-smoothstep(304.0,380.0,-p.y));
+                let rim=smoothstep(38.0,111.0,abs(p.z+24.0));
+                p.y+=leaf*max(0.0,-p.y-163.0)*(0.92-0.587*rim);
+                p.x+=sign(p.x)*leaf*max(0.0,-p.y-136.0)*0.35;
+            }
+        }
+        if joint>=8 and joint<=11 {
+            let side=select(1.0,-1.0,joint%2==1);
+            let pivot=vec3f(194.0*side,-266.0,1.0);
+            let angle=-side*u[69].y;
+            let ca=cos(angle);
+            let sa=sin(angle);
+            // End the undersleeve at the wrist of the flat T-pose glove.
+            if joint>=10 and kitMat==2 and u[69].y<0.01 and abs(p.x)>740.0 {
+                p.x=side*770.0;
+            }
+            let a=p-pivot;
+            if joint<10 {a=shoulderFit(a*0.001,side,frameWidth(id))*1000.0;}
+            p=pivot+vec3f(a.x*ca-a.y*sa,a.y*ca+a.x*sa,a.z);
+            n=vec3f(n.x*ca-n.y*sa,n.y*ca+n.x*sa,n.z);
+        }
+    }
+    rest=p;
+    control=p+toCage*0.25;
+    if kind==16.0 {rest=portraitAnchor(p,pigment);}
+    dye=pigment;
+    mat=select(f32(kitMat),32.0,role==32);
+    radiusPixels=0.0;
+    let radius=0.0;
+    if kind==17.0 {
+        let guide=vec4f(0.0);
+        if pigment.r>0.25 {
+            let i=i32(pigment.r*255.0+0.5)&63;
+            guide=u[4+i];
+        }
+        if u[3].y>2.5 {
+            p+=lockOffset(guide,floor(pigment.g*255.0+0.5));
+        } else {
+            let detail=vec4f(shut.x*0.125*u[68].y,shut.y,f32(copyId)+u[68].y,1.0);
+            let lock=poseLock(p,n,pigment,guide,-1.0,u[68].x,face.z,detail,true,id);
+            p+=lock.offset;n=lock.n;
+            dye=turnHead(lock.along,pose.xy);
+            rest=select(vec3f(p.xy,0.0),lock.fibre.xyz,lock.fibre.z>0.5);
+            radius=lock.fibre.w;
+        }
+    }
+    if kind==16.0 or kind==32.0 {
+        p += shut*(0.125*face.y);
+        n = normalize(mix(normal,closedNormal,face.y));
+        let d = sculptPoint(p,dims,face.x,id);
+        n=portraitNormal(p,n,dims,face.x,d,id);
+        p=d;
+    }
+    let pivot=vec3f(0.0,-u[3].x,0.0);
+    let v=pivot+turnHead(p-pivot,pose.xy);
+    if kind==17.0 and u[68].y>0.5 and u[3].y<2.5 {
+        let ray=v-vec3f(0.0,-u[3].x,lens);
+        let edge=groom_edge(v,dye,ray,rest.x,radius,u[68].z*(1.0-v.z/lens));
+        v=edge.xyz;radiusPixels=edge.w;
+    }
+    realPos=v;
+    eyeNormal=turnHead(n,pose.xy);
+    // Keep front, profile and back at the same scale in the T-pose.
+    let w=select(1.0-v.z/lens,1.0,u[69].y==0.0);
+    pixel=vec4f(2.0*v.x/pose.z,2.0*(v.y+u[3].x)/pose.w,-v.z/(lens*0.82),w);
+    // Bias the diagnostic lines through the overlying hair, retaining
+    // depth testing so the reverse side stays hidden.
+    if u[3].y>2.5 {pixel.z-=0.012+0.026*u[68].x*(1.0-0.39*face.z);}
+ }
+}

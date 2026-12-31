@@ -29,17 +29,28 @@ fn meshVertex(position: vec3f, normal: vec3f, paint: vec4f, joint: f32, instance
     let n = normal;
     let p = position;
     output.coverage = 1.0;
-    if drawData.variant.x == 1 {
+    if drawData.variant.x%12 == 1 {
+        let actor=i32(instance_index);
+        if drawData.variant.x>=12 {
+            actor=drawData.variant.x/12-1;
+            output.group=1;
+        }
         // The last four suits exchange the rifle for a launcher and a
         // spare tube. Both follow the physical weapon and pack if dropped.
-        output.kit = fieldKit(i32(instance_index));
-        let outfit = wearKit(output.kit, output.kind, p, output.group);
+        output.kit = fieldKit(actor);
+        let outfit = wearKit(output.kit, output.kind, p, output.group, actor);
         output.kind = outfit.mat; p = outfit.point;
         if !outfit.visible {
             output.position = vec4f(0.0, 0.0, 2.0, 1.0);
             return output;
         }
-        let heavy = i32(instance_index) >= 8;
+        if output.kind == 16 && output.group == 1 {
+            let face=animateFace(output.kit,actor,position,normal,paint.rgb);
+            p=face.p; n=face.n;
+            output.localPos=faceMapping(position,paint.rgb);
+            output.pigment.x=min(paint.r,0.5);
+        }
+        let heavy = actor >= 8;
         if (output.group == 12 && heavy) || (output.group >= 14 && !heavy) {
             output.position = vec4f(0.0, 0.0, 2.0, 1.0);
             return output;
@@ -47,8 +58,15 @@ fn meshVertex(position: vec3f, normal: vec3f, paint: vec4f, joint: f32, instance
         if output.group >= 14 {
             output.group -= 2;
         }
-        let slot = 384 + 2*(i32(instance_index)*14 + output.group);
+        let slot = 384 + 2*(actor*14 + output.group);
         let q = u[slot + 1];
+        if output.kind==17 && output.group==1 {
+            let lock=movingLock(actor,output.kit,p,n,paint.rgb,fibreDetail(joint,instance_index));
+            p+=lock.offset*0.001;n=lock.n;
+            output.pigment=spin(lock.along,q);
+            if lock.fibre.z>0.5 {output.localPos=lock.fibre.xyz;}
+            if drawData.variant.x>=12 {output.coverage=lock.fibre.w;}
+        }
         p = spin(p, q);
         n = spin(n, q);
         p += u[slot].xyz;
@@ -166,6 +184,10 @@ fn meshVertex(position: vec3f, normal: vec3f, paint: vec4f, joint: f32, instance
             let gap = dot(eye() - p, n);
             output.coverage *= mix(1.0, smoothstep(0.10, 0.42, gap), smoothstep(0.06, 0.68, calm()));
         }
+    }
+    if drawData.variant.x>=12 {
+        let edge=fibreEdge(p,output.pigment,output.localPos.x,output.coverage);
+        p=edge.xyz;output.coverage=edge.w;
     }
     output.worldPos = p;
     output.surfaceNormal = n;

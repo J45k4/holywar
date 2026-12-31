@@ -1,0 +1,156 @@
+plugin enfeil.workshop v1 {}
+import "../../game/shaders/identity.flex";
+import "../../game/shaders/groom.flex";
+import "../../game/shaders/wardrobe.flex";
+shader fragment {
+ input rest: vec3f location(0)
+ input eyeNormal: vec3f location(1)
+ input dye: vec3f location(2)
+ input mat: f32 location(3)
+ input realPos: vec3f location(4)
+ input control: vec3f location(5)
+ input radiusPixels: f32 location(6)
+ output color: vec4f location(0)
+ uniform u: array<vec4f, 70> binding(0)
+ texture atlas binding(1)
+ fn hash(p: vec2f) -> f32 {
+    let v=fract(vec3f(p.x,p.y,p.x)*vec3f(0.1031,0.1030,0.0973))
+    v+=vec3f(dot(v,v.yzx+vec3f(33.33)))
+    return fract((v.x+v.y)*v.z)
+ }
+ fn grit(p: vec2f) -> f32 {
+    let q=floor(p)
+    let w=fract(p)
+    let a=w*w*(vec2f(3.0)-2.0*w)
+    return mix(mix(hash(q),hash(q+vec2f(1.0,0.0)),a.x),mix(hash(q+vec2f(0.0,1.0)),hash(q+vec2f(1.0)),a.x),a.y)
+ }
+ fn main() -> void {
+    if u[3].y>2.5 {
+        let t=clamp(dye.g*255.0/12.0,0.0,1.0)
+        color=vec4f(mix(vec3f(0.13,0.865,1.0),vec3f(1.0,0.834,0.27),t*t),1.0)
+        return;
+    }
+    let m=i32(mat+0.5)
+    let id=i32(u[2].w+0.5)
+    let clay=u[3].y>0.5
+    let helmet=u[3].z
+    let p=rest
+    // A one-pixel, depth-tested pass recovers a point or its atlas UV.
+    // The alpha channel rejects empty space and non-skin geometry.
+    if u[3].w>0.5 {
+        color=vec4f(0.0);
+        if m==16 {
+            if u[3].w<1.5 {
+                color=vec4f((control+vec3f(155.0))/310.0,1.0);
+            } else if p.z>19.0 and abs(p.x)<70.0 {
+                let coord=clamp(portraitUV(p,id),vec2f(0.0),vec2f(1.0))*255.0;
+                let lo=floor(fract(coord)*16.0);
+                color=vec4f(floor(coord),lo.x*16.0+lo.y,255.0)/255.0;
+            }
+        }
+        return;
+    }
+    let tuft=m==17 and p.z>=0.5
+    let footprint=fwidth(p.x)
+    let uv=p.xy+vec2f(0.71,0.39)*p.z
+    let mm=max(length(dpdx(uv)),length(dpdy(uv)))
+    let n=normalize(eyeNormal)
+    let v=normalize(vec3f(0.0,-u[3].x,u[69].x)-realPos)
+    let key=normalize(vec3f(-0.57,0.74,0.57))
+    let fill=normalize(vec3f(0.81,0.42,0.31))
+    let rim=normalize(vec3f(0.58,0.35,-0.83))
+    let edge=pow(1.0-max(0.0,dot(n,v)),3.0)
+    let base=kitDye(m,dye,id)
+    let metal=forged(m) or m==1
+    let skinMat=m==16 or m==18
+    let occlusion=1.0
+    let rough=grit(uv*0.94)
+    let porous=grit(uv*2.7)
+    let broad=grit(uv*0.081)
+    let coat=0.052
+    let sheen=vec3f(0.0)
+    if skinMat {
+        if m==16 {
+            let front=sample_level(atlas,portraitUV(p,id),0.0).rgb
+            base=portraitSkin(front,id,p)
+        } else {base=portraitEar(dye,id)}
+        occlusion*=0.86+0.14*smoothstep(-106.0,-61.0,p.y)
+        occlusion*=1.0-(select(0.22,0.0,id==4)+helmet*0.36)*smoothstep(15.0,55.0,p.y)
+        occlusion*=1.0-helmet*0.26*(1.0-smoothstep(-76.0,-23.0,p.y))
+        base*=0.99+0.057*(rough-0.5)
+        coat=0.104
+    } else if m==17 {
+        let rain=u[2].z
+        let tone=0.71+0.47*broad
+        let glints=0.51
+        if tuft {
+            let fibres=lockShade(p,footprint)
+            if fibres.y>1.025 {discard}
+            tone=fibres.x;glints=fibres.z
+        }
+        base=groomTint(id)*tone*(1.12-0.29*rain)
+        let axis=normalize(dye+vec3f(0.0001))
+        let lit=clamp(0.48+0.52*dot(n,key),0.0,1.0)
+        let silver=groom_sheen(axis,n,normalize(v+key),-0.11,18.0+39.0*rain)
+        let warm=groom_sheen(axis,n,normalize(v+key),0.24,8.0+18.0*rain)
+        let back=groom_sheen(axis,n,normalize(v+rim),0.18,4.0)
+        sheen=vec3f(0.83,0.91,1.0)*silver*(0.143+0.19*rain)+vec3f(0.115,0.077,0.045)*warm
+        sheen=sheen*lit*glints+vec3f(0.064,0.092,0.141)*back*glints*(0.45+0.55*edge)
+        coat=0.0
+    } else if metal {
+        // The studio's dry steel has a lighter oxide layer than a wet
+        // plate in the field. Keep the mottling fixed on the metal.
+        let dry=1.0-0.48*u[2].z
+        let oxide=grit(uv*0.027+vec2f(0.63*broad,0.38*rough))
+        let salt=0.36*rough+0.42*broad+0.22*oxide
+        base*=vec3f(1.02,0.99,0.965)*(0.72+0.58*salt)
+        base*=1.0-0.27*smoothstep(0.73,0.94,porous)
+        let dark=1.0-smoothstep(0.46,0.82,base.r)
+        base+=vec3f(0.113,0.106,0.098)*dry*dark*smoothstep(0.16,0.71,salt)
+        base=plateWear(base,uv,mm)
+        if m==22 or m==30 {base*=0.91}
+        coat=0.145+0.066*u[2].z
+    } else {
+        base*=0.84+0.095*cos(uv.y*4.0)+0.17*rough+0.089*broad
+    }
+    if !skinMat and m!=17 {occlusion*=0.73+0.27*smoothstep(51.0,159.0,length(p.xz))}
+    if clay {
+        base=vec3f(0.75,0.737,0.69)
+        coat=0.034
+        if !skinMat and m!=32 and m!=17 {base*=0.68}
+        if m==17 {base*=0.82;sheen=vec3f(0.0)}
+    }
+    let diffuse=clamp(dot(n,key)*0.82+0.18,0.0,1.0)
+    let k=pow(max(0.0,dot(n,normalize(v+key))),select(31.0,62.0,metal))
+    let f=max(0.0,dot(n,fill))
+    let b=max(0.0,dot(n,rim))
+    let light=vec3f(0.27,0.298,0.35)+vec3f(0.79,0.737,0.664)*diffuse+vec3f(0.148,0.191,0.25)*f
+    light+=vec3f(0.084,0.103,0.145)*n.y
+    // Broad warm bounce in the skin. Ease the key across the brow, lips
+    // and cheeks without lifting dark hair, eyebrows or the painted scars.
+    if skinMat and !clay {
+        light=mix(light,vec3f(1.09,0.99,0.94),0.29)
+        coat*=0.77
+    } else if !clay and m!=17 {
+        light+=vec3f(0.165,0.149,0.131)*(1.0-0.59*diffuse)
+        if metal {light=mix(light,vec3f(1.12,1.08,1.06),0.19)}
+    }
+    let glint=vec3f(1.0,0.945,0.86)*coat*k*select(0.43+0.9*rough+0.55*porous,1.0,clay)
+    let rimScale=select(1.0,0.34,m==17 and !clay)
+    let result=occlusion*(base*light+glint+sheen)+vec3f(0.45,0.676,0.87)*(b*b*0.83+0.145*edge*f)*rimScale
+    if m==32 {
+        let span=(abs(p.x)-32.6)/14.15
+        let hy=1.0-u[2].y
+        let ease=pow(max(0.0,1.0-span*span),0.65)
+        let line=p.y-2.0-2.24*span+u[2].y*ease*0.95
+        if line>(hy*4.12*ease+0.65) or line<(-hy*3.11*ease-0.65) or u[2].y>0.975 {discard}
+        if !clay {result=portraitEye(rest,0.0,id).rgb}
+    }
+    if u[3].y>1.5 {result=vec3f(0.073,0.143,0.167)}
+    if tuft and p.z>64.0 {
+        let halo=smoothstep(0.32,0.93,1.0-abs(dot(n,v)))
+        result+=vec3f(0.036,0.051,0.073)*halo*(0.62+0.38*n.y)
+        color=vec4f(result,groom_coverage(p.x,radiusPixels))
+    } else {color=vec4f(result,1.0)}
+ }
+}

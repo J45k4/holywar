@@ -5,6 +5,7 @@ global passengerBuffer=0;
 global nearTeams=0;
 global farTeams=0;
 global passengerEffects=0;
+global closeSeats=0;
 global nearCabins=0;
 global farCabins=0;
 global viewOrigin=0;
@@ -12,7 +13,7 @@ global viewX=0;
 global viewY=0;
 global viewZ=0;
 global viewCone=0;
-fn riderBytes(bank){if bank {return 672*16;}return 896*16;}
+fn riderBytes(bank){if bank {return 1020*16;}return 896*16;}
 fn riderPacket(bank){return passengerBuffer+bank*riderBytes(0);}
 fn drawnTroops(far){if far {return farTeams;}return nearTeams;}
 fn drawnCabins(far){if far {return farCabins;}return nearCabins;}
@@ -44,7 +45,7 @@ fn drawPassengers(count){
         let n=riderBytes(0)+riderBytes(1);
         passengerBuffer=gr_zero(alloc(n),n);
     }
-    nearTeams=0;farTeams=0;nearCabins=0;farCabins=0;passengerEffects=0;
+    nearTeams=0;farTeams=0;nearCabins=0;farCabins=0;passengerEffects=0;closeSeats=0;
     let info=damageSlot(607);
     render_float(info,walkingDeck+1,1);render_float(info+4,thrown,1);
     render_float(info+8,disembarked,1);render_float(info+12,passengerHits,1);
@@ -110,7 +111,10 @@ fn drawPassengers(count){
             }
             if show {
                 let idx=664+nearTeams;
-                if distance(viewOrigin,a)<15600 {nearTeams=nearTeams+1;}
+                if distance(viewOrigin,a)<15600 {
+                    if i==shipCount-1 {closeSeats=closeSeats|(1<<j);}
+                    nearTeams=nearTeams+1;
+                }
                 else {idx=719-farTeams;farTeams=farTeams+1;}
                 render_float(damageSlot(idx),id,1);
                 writeSuit(passengerBuffer+id*kitParts*32,a);
@@ -124,4 +128,112 @@ fn drawPassengers(count){
     }
     render_float(damageSlot(727),nearest,1);
     render_float(damageSlot(727)+4,passengerEffects,1);
+}
+
+fn loadHair(data,count) {
+    // The four vertices of each primary ring encode one guide sample.
+    // In the game the X/Z signs are reversed relative to the portrait.
+    let sums=gr_zero(alloc(64*5*32),64*5*32);
+    let p=data;let end=data+32*count;let n=0;
+    while p<end {
+        if load8(p+27)==81 && primaryLock(p+24) {
+            let id=load8(p+24)-192;let ring=lockSample(p+24);
+            if ring>12 {return 0;}
+            if !(ring%3) {
+                n=game_max(n,id+1);let dst=sums+(id*5+ring/3)*32;
+                let k=0;
+                while k<3 {
+                    let x=render_f32_to_fixed(sa_u32(p+4*k),1000000);
+                    store64(dst+k*8,load64(dst+k*8)+x);k=k+1;
+                }
+                store64(dst+24,load64(dst+24)+1);
+            }
+        }
+        p=p+32;
+    }
+    if !n {hairRigs=0;return 1;}
+    if n>52 {return 0;}
+    hairRigs=gr_zero(alloc(192),192);hairRange=alloc(96);
+    hairMotion=gr_zero(alloc(12*88),12*88);hairScratch=alloc(48);
+    let bytes=strand_bytes(n,5);let base=strand_init(alloc(bytes),bytes,n,5);
+    let i=0;
+    while i<5*n {
+        let v=sums+i*32;
+        if load64(v+24)!=4 || !strand_rest(base,i/5,i%5,game_x(v)/4,game_y(v)/4,game_z(v)/4) {return 0;}
+        i=i+1;
+    }
+    if !strand_sphere(base,0,18000,5000,94300) || !strand_bind(base) {return 0;}
+    store64(hairRigs,base);
+    i=0;
+    while i<12 {
+        let role=squadRole(i);
+        if i && role!=4 {store64(hairRigs+8*i,gr_copy(alloc(bytes),base,bytes));}
+        if role==0 || role==5 {
+            let g=drapeGuide(role==5);
+            if !g {return 0;}
+            store64(hairRigs+96+8*i,g);
+        }
+        i=i+1;
+    }
+    return 1;
+}
+// The file can include a different mix of survivors each time. Use the
+// actual owner of the moving knife, even for a passenger off the ramp.
+fn sheathEmpty(a) {
+    let j=0;
+    while j<escortCount {
+        if escortSuit(j)==a {return load64(escort(j)+88)>0;}
+        j=j+1;
+    }
+    return 0;
+}
+// Pack the six closest sets of guides, leaving every actor's wetness
+// and simulation independent. At 1,020 vectors the rear bank fits in the
+// 16 KiB guaranteed by WebGL2, even with both groups in the same frame.
+fn writeHair(rear) {
+    if !hairRigs {return 0;}
+    let i=0;
+    while i<12 {
+        let d=999999;
+        if hairRig(i) && ((i<6 && !aboard) || (i>=6 && (aboard || (closeSeats&(1<<(i-6)))))) {
+            d=distance(viewOrigin,pieceAt(hairActor(i),1));
+        }
+        store64(hairRange+8*i,d);i=i+1;
+    }
+    i=0;
+    while i<12 {
+        let state=rear+16*(996+i);
+        let d=load64(hairRange+i*8);
+        let rank=0;let j=0;
+        while j<12 {
+            let other=load64(hairRange+8*j);
+            if other<d || (other==d && j<i) {rank=rank+1;}
+            j=j+1;
+        }
+        let offset=0;
+        if rank<6 && d<15600 {
+            offset=672+52*rank;
+            let g=hairRig(i);j=0;
+            while j<load64(g) {
+                let k=0;
+                while k<4 {
+                    render_float(rear+16*(offset+j)+4*k,stormHairValue(strand_particle(g,j,k+1)),1);
+                    k=k+1;
+                }
+                j=j+1;
+            }
+        }
+        render_float(state+8,squadRole(i),1);
+        render_float(state+12,sheathEmpty(hairActor(i)),1);
+        render_float(state,offset,1);render_float(state+4,hairWetness(i),1000);
+        if drapeRig(i) {
+            let k=0;
+            while k<4 {
+                render_float(rear+16*(1008+i)+4*k,drapeValue(drapeRig(i),k+1),1);
+                k=k+1;
+            }
+        }
+        i=i+1;
+    }
+    return 1;
 }

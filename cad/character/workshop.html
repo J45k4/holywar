@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enfeil · Character workshop</title><style>
+*{box-sizing:border-box}
+:root{color-scheme:light dark;--ink:var(--foreground,light-dark(#19202a,#e8ebee));--soft:var(--muted-foreground,light-dark(#616c7a,#a9b5c3));--rule:var(--border,light-dark(#dce0e6,#41444d));--bar:var(--secondary,light-dark(#e2e8ee,#444b57));--signal:light-dark(#166758,#84d8c1)}
+body{margin:0;font:14px/1.35 var(--font-sans,system-ui,sans-serif);color:var(--ink)}
+main{display:grid;grid-template-columns:minmax(0,1.73fr) minmax(239px,1fr);gap:22px;max-width:1070px;margin:auto}
+.stage{position:relative;cursor:grab;min-width:0;min-height:543px;overflow:hidden;border-radius:var(--radius,14px);background:radial-gradient(ellipse at 53% 35%,#7d8f9c 0,#475866 47%,#19252e 84%,#111924);color:white;isolation:isolate}
+canvas{position:absolute;inset:0;width:100%;height:100%;outline-offset:-3px;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.cap,.foot{position:absolute;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:6px;pointer-events:none}
+.cap{top:0;padding:14px 14px 32px;background:linear-gradient(to bottom,#0a121b7a,transparent)}
+.foot{bottom:0;padding:40px 14px 14px;background:linear-gradient(to top,#08101bd9,transparent)}
+:is(.cap,.foot)>*{pointer-events:auto}
+.cap strong{font:500 10px/1 var(--font-mono,monospace);letter-spacing:.13em;color:#d9e3eb}
+.row{display:flex;align-items:center;gap:6px}
+button,input{font:inherit;color:inherit;cursor:pointer}
+button{border:none;background:none;padding:0;transition:background .12s}
+button:focus-visible,input:focus-visible{outline:2px solid #56b5d6;outline-offset:3px}
+.group{display:flex;background:#111b26bd;padding:3px;border:1px solid #ffffff24;border-radius:9px;gap:2px}
+.group button,.float{font-weight:550;font-size:12px;padding:5px 9px;line-height:18px;border-radius:6px;display:inline-flex;justify-content:center;align-items:center;gap:5px;color:#dce7f0}
+.float{background:#101a24b8;border:1px solid #ffffff24}
+.group button:hover,.float:hover{background:#ffffff21}
+.group [aria-pressed=true],.float[aria-pressed=true]{color:#10202c;background:#eff5f7}
+.group svg,.float svg,.reset svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.foot .hint{color:#e0e9f1;font-size:11px;pointer-events:none}
+.tools{display:flex;flex-direction:column;justify-content:space-between;gap:12px;padding:3px 1px}
+.row.label{justify-content:space-between}
+h2{font-size:14px;letter-spacing:-.02em;line-height:1.2;font-weight:625;margin:0}
+.reset{color:var(--soft);font-size:12px;display:flex;align-items:center;gap:4px}
+.reset:hover,.text:hover{color:var(--ink)}
+.people{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:12px 0 0}
+.people button{border-radius:8px;aspect-ratio:0.93;position:relative;overflow:hidden;background-size:346% auto;background-position:var(--x) var(--y);box-shadow:inset 0 0 2px #0006;filter:saturate(.6)}
+.people button:hover,.people button[aria-pressed=true]{filter:none}
+.people button[aria-pressed=true]{outline:2px solid var(--signal);outline-offset:2px}
+.section{display:grid;gap:13px;border-top:1px solid var(--rule);padding-top:15px}
+.sliders{display:grid;gap:10px}
+.sliders label{display:grid;grid-template-columns:auto 1fr;gap:3px 4px;align-items:center;font-size:13px}
+output{color:var(--soft);font-size:11.5px;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{--to:50%;width:100%;appearance:none;display:block;background:transparent;height:15px;margin:0;grid-column:span 2;touch-action:pan-y}
+input::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--signal) 0% var(--to),var(--bar) var(--to) 100%);height:4px;border-radius:4px}
+input::-webkit-slider-thumb{appearance:none;width:13px;height:13px;border-radius:50%;background:var(--signal);margin-top:-4.5px;box-shadow:0 0 0 1.5px var(--background,Canvas)}
+input::-moz-range-track{height:4px;border-radius:4px;background:var(--bar)}
+input::-moz-range-progress{height:4px;border-radius:4px;background:var(--signal)}
+input::-moz-range-thumb{background:var(--signal);border:none}
+.text{font-size:12px;font-weight:550;color:var(--signal)}
+#msg{position:absolute;left:10%;width:80%;top:43%;text-align:center;pointer-events:none;font-size:13px}
+@media(min-width:881px){.stage{min-height:560px}.tools{gap:15px}.sliders{gap:12px}.stage .cap,.stage .foot{padding-inline:20px}}
+@media(max-width:640px){main{grid-template-columns:1fr;gap:16px}.stage{min-height:0;height:clamp(335px,105vw,440px)}.tools{gap:13px}.people{max-width:240px;flex:1;margin:0}.top{display:flex;align-items:center;justify-content:space-between;gap:15px}.top .label{align-items:flex-start;flex-direction:column;gap:8px}.section{gap:10px;padding-top:12px}.sliders{grid-template-columns:1fr 1fr;gap:8px 18px}.sliders label{font-size:12px}output{font-size:11px}.foot .hint{display:none}.cap,.foot{padding-inline:10px}.cap strong{font-size:9px}.group button{font-size:11px;padding:4px 8px}}
+@media(max-width:370px){.people{max-width:215px}.sliders label{font-size:11px}output{font-size:10px}}
+
+[hidden]{display:none!important}
+:root{--accent-tint:color-mix(in srgb,var(--signal) 13%,transparent)}
+button:disabled{opacity:.42;cursor:default}
+.small{color:var(--soft);font-size:12px;margin:0;line-height:1.55}
+.controls{display:grid;grid-template-rows:auto 1fr;gap:14px;min-height:266px}
+.tabs,.choice{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;background:color-mix(in srgb,var(--bar) 59%,transparent);padding:3px;border-radius:9px}
+.tabs button,.choice button,.quiet{font-size:12px;line-height:1.5;padding:5px 3px;border-radius:6px;font-weight:550;color:var(--soft)}
+.tabs button:hover,.choice button:hover,.quiet:hover{color:var(--ink)}
+.tabs [aria-pressed=true],.choice [aria-pressed=true]{color:var(--ink);background:var(--card,light-dark(#fff,#596779));box-shadow:0 1px 3px #0001}
+.content{display:flex;flex-direction:column;justify-content:space-between;gap:13px}
+#face{align-content:space-between}
+#expression{gap:9px}
+#hair{gap:5px}
+#weather{row-gap:6px}
+@media(max-width:640px){#weather label:first-child{grid-column:span 2}}
+#rate{padding:1px 5px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.quiet{border:1px solid var(--rule);padding:5px 9px;color:var(--ink)}
+.quiet:hover{background:var(--accent-tint)}
+.quiet[aria-pressed=true],.action{background:var(--accent-tint);color:var(--signal);border-color:transparent}
+.action{padding:9px;border-radius:8px;font-size:12px;font-weight:600}
+.action:hover{filter:brightness(1.09)}
+#detail{padding-inline:7px;display:inline-flex;align-items:center;gap:6px}
+#detail svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.3}
+.tools .section{gap:11px;padding-top:12px}
+#swatches button{width:25px;height:25px;border:1px solid #8383836a;border-radius:50%;background:var(--c)}
+#swatches button[aria-pressed=true]{outline:1.5px solid var(--signal);outline-offset:2px}
+#swatches{gap:9px}
+#color{width:27px;height:26px;padding:0;background:none;border:none}
+#color::-webkit-color-swatch{border-radius:4px;border:1px solid var(--rule)}
+#color::-webkit-color-swatch-wrapper{padding:0}
+#notice{position:absolute;bottom:62px;left:50%;transform:translateX(-50%);width:max-content;max-width:89%;text-align:center;pointer-events:none;color:#f0f3f5;background:#0e1c29e8;font-size:12px;line-height:1.45;border-radius:7px;padding:6px 10px}
+#notice:empty{display:none}
+#brush{position:absolute;pointer-events:none;width:24px;height:24px;border-radius:50%;border:1px solid #ffffffe8;box-shadow:0 0 0 1px #0007;transform:translate(-50%,-50%);background:transparent}
+canvas.edit{cursor:crosshair}
+.stage{align-self:stretch}
+@media(min-width:881px){.controls{min-height:283px}}
+@media(max-width:700px){.foot .hint{display:none}}
+@media(max-width:640px){.controls{min-height:174px;gap:12px}.content{gap:12px}.tools{gap:13px}.line{gap:8px}.stage{height:clamp(335px,94vw,420px)}.tools .section{gap:9px;padding-top:10px}.tabs button,.choice button{padding-block:6px}.quiet{padding-inline:13px}.small{line-height:1.4}}
+@media(max-width:370px){.cap strong{letter-spacing:.07em}.foot .group button,.float{padding-inline:6px}.top .label{min-width:54px}.people{gap:5px}.tools{gap:11px}}
+.top h2{line-height:1.35}
+@media(max-width:820px){.foot .hint{display:none}.foot .group button{padding-inline:7px}}
+@media(max-width:640px){.people{max-width:290px;gap:6px;min-width:0}.top .label{min-width:86px}.top h2{font-size:12px}.top{gap:10px}.people button{min-width:0;border-radius:5px}}
+@media(max-width:370px){.foot{padding-inline:6px}.foot .group button,.float{padding-inline:5px}}
+</style></head>
+<body data-tool="__TOOL__"><main inert>
+<div class="stage">
+<canvas id="model" width="640" height="640" tabindex="0" aria-label="Enfeil soldier in 3D. Drag or use arrow keys to turn, plus and minus to zoom."></canvas>
+<div id="msg" role="status">Preparing the mesh…</div>
+<div id="brush" hidden></div><div id="notice" role="status"></div>
+<div class="cap">
+<strong>ENFEIL <span id="id">/ 01</span></strong>
+<div class="group" id="material" aria-label="Surface"><button aria-pressed="true">Skin</button><button>Clay</button><button>Mesh</button></div>
+</div>
+<div class="foot">
+<div class="group" id="angles"><button>Front</button><button>¾</button><button>Side</button><button>Back</button></div>
+<span class="hint">Drag to turn</span>
+<div class="row">
+<button id="helmet" class="float" aria-pressed="false" title="Toggle the PuppyCAD helmet">Helmet</button>
+<button id="zoom" class="float" aria-label="Toggle close-up" title="Close-up" aria-pressed="false"><svg viewBox="0 0 20 20"><circle cx="8" cy="8" r="5.6"/><path d="M12.5 12.5L18 18M5.5 8h5M8 5.5v5"/></svg></button>
+<button id="sheet" class="float" title="Download a four-view character sheet" aria-label="Download T-pose sheet as PNG" hidden>PNG ↓</button>
+</div>
+</div>
+</div>
+<div class="tools">
+<div class="top">
+<div class="row label"><h2 id="role">Squad leader</h2><button class="reset" id="reset" title="Reset this identity and the preview pose"><svg viewBox="0 0 20 20"><path d="M3 3v5h5M3 8a7 7 0 1 1 .8 6"/></svg>Reset</button></div>
+<div class="people" id="people" role="group" aria-label="Fremen squad"></div></div>
+<div class="choice" id="framing" role="group" aria-label="View size"><button>Face</button><button>Armour</button><button>Full kit</button><button>T-pose</button></div>
+<div class="controls">
+<div class="tabs" id="tools" role="group" aria-label="Editing tools">
+<button aria-pressed="true">Shape</button><button>Sculpt</button><button>Paint</button><button>Hair</button>
+</div>
+<div class="sliders" id="face"></div>
+<div class="content" id="sculpt" hidden>
+<div class="choice" id="forms" role="group" aria-label="Sculpt brush">
+<button aria-pressed="true">Inflate</button><button>Carve</button><button>Smooth</button>
+</div>
+<div class="sliders" id="sculptSliders"></div>
+<p class="small">Brush the shared head. Hold Shift and drag to turn it.</p>
+</div>
+<div class="content" id="paint" hidden>
+<div class="line"><div class="row" id="swatches" role="group" aria-label="Paint colours"></div>
+<input type="color" id="color" value="#ebc478" aria-label="Custom colour"></div>
+<div class="sliders" id="paintSliders"></div>
+<p class="small">Paint this portrait. Hold Shift and drag to turn it.</p>
+</div>
+<div class="content" id="hair" hidden>
+<div class="row label"><h2>Motion</h2>
+<div class="row"><button id="rate" class="quiet" title="Toggle quarter-speed playback" aria-pressed="false">¼ speed</button>
+<button class="text" id="gust">Gust of wind</button></div></div>
+<div class="sliders" id="weather"></div>
+<div class="line">
+<button class="quiet" id="guides" aria-pressed="false" title="Show the simulated paths from root to tip">Guides</button>
+<button class="quiet" id="freeze" aria-pressed="false" title="Pause the guide simulation">Freeze</button>
+<button class="quiet" id="pcad" title="Export the current guides as editable PuppyCAD sweeps">.pcad ↓</button>
+</div>
+<div class="line small">Max tip offset <output id="travel">0 mm</output></div>
+</div>
+<div class="line" id="history" hidden><span class="small" id="stamps"></span>
+<div class="row"><button id="undo" class="quiet" title="Undo stroke (Ctrl+Z)">Undo</button><button id="redo" class="quiet" title="Redo stroke (Ctrl+Shift+Z)">Redo</button></div></div>
+</div>
+<div class="section">
+<div class="row label"><h2>Expression</h2><button class="text" id="blink">Blink</button></div>
+<div class="sliders" id="expression"></div>
+</div>
+<div class="section">
+<div class="line">
+<button class="quiet" id="detail" aria-pressed="false" title="Subdivide the face once in Flexscript CAD">
+<svg viewBox="0 0 20 20"><path d="M3 3h14v14H3zM10 3v14M3 10h14M3 10l7-7 7 7-7 7z"/></svg>Subdivide</button>
+<div class="row"><button class="quiet" id="load">Load</button><button class="quiet" id="save">Save</button></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+</div>
+<button class="action" id="download" hidden>Export playable mission ↓</button>
+</div>
+</div></main>
+<script id="vs" type="text/plain">__VS__</script>
+<script id="fs" type="text/plain">__FS__</script>
+<script id="mission" type="application/json">__MISSION__</script>
+<script>
+'use strict';
+const info=__META__,defaults=__ROSTER__;
+const sheet='data:image/png;base64,__ATLAS__';
+const rawModel='__MODEL__',rawWasm='__WASM__';
+__ADAPTER__
+__VIEWER__
+</script>
+</body></html>

@@ -47,6 +47,45 @@ fn pixelXY(at: vec4f) -> vec2f {
 // breath hold, battle sub-tick and count of outgoing crossings.
 // 1004..1008 firing ports and ages, 1009..1022 seven rifle ricochet sweeps.
 uniform u: array<vec4f, 1023> binding(0);
+// 672 pose vectors, six close grooms of 52 guides, six shape rows,
+// six brow/fullness rows, guide base, saturation and role per actor,
+// and the four control points of each actor's long braid or scarf.
+uniform rear: array<vec4f, 1020> binding(5);
+fn soldierShape(id: i32) -> vec4f {return rear[984+id];}
+fn soldierBrow(id: i32) -> f32 {return rear[990+id].x;}
+fn fibreDetail(joint: f32, copy: u32) -> vec4f {
+    if drawData.variant.x<12 {return vec4f(0.0);}
+    let code=i32(joint+0.5);
+    let d=distance(eye(),drawData.transform[3].xyz);
+    // Fade down to zero before the CPU retires this copy from the draw.
+    let limit=2.8-0.32*f32(copy);
+    let radius=1.0-smoothstep(limit-0.32,limit,d);
+    return vec4f(f32(code&127)*0.125,f32(code>>7),f32(copy)+1.0,radius);
+}
+// A tapered hair can be much thinner than a pixel. Expand its centreline
+// across the sightline and pass the physical radius in pixels to the
+// fragment shader. The extra margin is the support of the coverage filter.
+fn fibreEdge(p: vec3f, axis: vec3f, edge: f32, radius: f32) -> vec4f {
+    let ray=p-eye();
+    let pixelSize=2.0*dot(ray,forwardDir())/(viewport().y*focal());
+    return groom_edge(p,axis,ray,edge,radius*0.001,pixelSize);
+}
+fn fibreAlpha(uv: vec3f, radius: f32) -> f32 {
+    if drawData.variant.x<12 {return 1.0;}
+    return groom_coverage(uv.x,radius);
+}
+fn movingLock(slot: i32, kit: i32, p: vec3f, n: vec3f, tag: vec3f, detail: vec4f) -> LockPose {
+    let guide=vec4f(0.0);
+    let groomState=rear[996+slot];
+    if tag.r>0.25 && groomState.x>0.0 {
+        let index=i32(tag.x*255.0+0.5)&63;
+        guide=rear[i32(groomState.x)+index];
+    }
+    let pose=poseLock(p*1000.0,n,tag,guide,1.0,rear[990+(kit&7)].z,groomState.y,detail,!aboard(),kit&7);
+    // Length carries wetness. The lighting pass normalises the direction.
+    pose.along*=0.5+0.5*groomState.y;
+    return pose;
+}
 
 // 0 weather and contact clocks, 1 road basis, 2 hills and blade bounce,
 // 3 first-person knife, 4 counter and breach, 5 counts, 6 weapon sling, 7 parry at XYZ and age.
@@ -492,73 +531,64 @@ fn shipFlash(id: i32) -> f32 {
     return exp(-t*40.0) + exp(-abs(t - 0.15)*61.0);
 }
 
-// Enfeil. All twelve soldiers and all seven crews wear the storm armour.
-// The low pair of bits chooses a face, the next pair the helmet position.
+// The low three bits select a portrait. Rear ranks wear a lifted or
+// sealed helm, while the six leads go bareheaded in the bay and field.
 fn fieldKit(id: i32) -> i32 {
-    let i = id%8;
-    if i == 1 {
-        return 5;
-    }
-    if i == 2 || i == 5 || i == 7 {
-        return 8;
-    }
-    if i == 3 {
-        return select(7, 2, id < 8);
-    }
-    if i == 4 {
-        return 7;
-    }
-    if i == 6 {
-        return 6;
-    }
-    return select(8, 0, id == 0);
+    if id<6 {return i32(rear[996+id].z);}
+    return select(16,8,id%3==0)+id%6;
 }
 
-fn wearKit(kit: i32, mat: i32, p: vec3f, jointId: i32) -> Outfit {
-    let layer = mat>>5;
-    mat = mat&31;
-    if jointId != 1 {
-        return Outfit(true, mat, p);
-    }
-    let style = kit>>2;
-    if layer == 1 && style == 2 || layer == 2 && style != 0 || layer == 3 && style == 0 || layer == 4 && style != 2 || layer == 5 && style != 1 {
-        return Outfit(false, mat, p);
-    }
-    if layer == 1 || layer == 2 {
-        if (kit&1) == 1 {
-            p.x *= 0.943;
-        }
-        if (kit&3) == 0 {
-            p.y -= 0.009*(1.0 - smoothstep(-0.111, -0.048, p.y));
+fn wearKit(kit: i32, mat: i32, p: vec3f, jointId: i32, slot: i32) -> Outfit {
+    let id=kit&7;
+    let layer=mat>>5;
+    mat=mat&31;
+    if mat>=21 {
+        if !issuedTo(id,mat,layer,kit>>3) {return Outfit(false,mat,p);}
+        // The pack's bone handle vanishes as its owner's hand draws the
+        // knife. Keep the sheath and its belt loops on the backplate.
+        if jointId==13 && mat==26 && rear[996+slot].w>0.5 {return Outfit(false,mat,p);}
+    } else if jointId==1 {
+        let style=kit>>3;
+        if layer==1 && style==2 || layer==2 && (style!=0 || id==4) || layer==3 && style==0 || layer==4 && style!=2 || layer==5 && style!=1 {
+            return Outfit(false,mat,p);
         }
     }
-    return Outfit(true, mat, p);
+    let guide=vec4f(0.0);
+    if mat==25 || mat==27 {guide=rear[1008+slot];}
+    p=fitKit(p,jointId,mat,id,guide,1.0);
+    return Outfit(true,mat,p);
 }
 
-// Project in the moving head's rest frame. The bridge, lips and brow
-// have real depth. The temples blend into the ears before the silhouette.
-fn complexion(id: i32, p: vec3f, d: f32) -> vec4f {
-    let iris = 0.0;
-    let eyes = array<vec2f, 4>(vec2f(343.0, 260.0), vec2f(955.0, 263.0), vec2f(333.0, 890.0), vec2f(960.0, 890.0));
-    let uv = eyes[id]
-        + vec2f(-p.x*(select(2530.0, 2460.0, id%2 == 1))*(1.0 - 0.196*smoothstep(0.04, 0.087, abs(p.x))), (0.003 - p.y)*(select(2490.0, 2600.0, id == 0)));
-    let level = log2(max(1.0, 4200.0*d/(u[6].y*focal())));
-    let rgb = sample_level(portraits, uv/1254.0, level).rgb;
-    let cheek = smoothstep(-0.057, -0.009, p.z);
-    let skin = select(vec3f(0.559, 0.343, 0.239), vec3f(0.39, 0.227, 0.162), id == 2);
-    if id == 0 {
-        skin *= 0.29 + 0.71*smoothstep(-0.055, -0.015, p.y);
+// The combat and passenger rigs have the same head pivot and blink key.
+// A seat retains its phase when it changes between cabin and world space.
+fn animateFace(kit: i32, actor: i32, p: vec3f, normal: vec3f, dye: vec3f) -> JointPose {
+    let local=p*vec3f(-1000.0,1000.0,-1000.0);
+    let id=kit&7;
+    let phase=fract(seconds()*(0.219+0.007*f32(actor%7))+0.3185*f32(actor)+0.14);
+    let blink=smoothstep(0.915,0.946,phase)*(1.0-smoothstep(0.951,0.999,phase));
+    if dye.x>0.1 && dye.x<0.95 {local+=(dye*255.0-vec3f(128.0))*(0.125*blink);}
+    let flip=vec3f(-1.0,1.0,-1.0);
+    let dims=soldierShape(id);
+    let brow=soldierBrow(id);
+    let point=sculptPoint(local,dims,brow,id);
+    let n=portraitNormal(local,normal*flip,dims,brow,point,id);
+    return JointPose(point*flip*0.001,n*flip);
+}
+fn faceMapping(p: vec3f, dye: vec3f) -> vec3f {
+    let rest=portraitAnchor(p*vec3f(-1000.0,1000.0,-1000.0),dye);
+    return rest*vec3f(-0.001,0.001,-0.001);
+}
+
+fn complexion(id: i32, p: vec3f, d: f32, dye: vec3f) -> vec4f {
+    let rest=p*vec3f(-1000.0,1000.0,-1000.0);
+    if dye.x<0.1 {
+        let gaze=0.15*sin(seconds()*1.7+f32(id)*3.0);
+        return portraitEye(rest,gaze,id);
     }
-    rgb = mix(rgb, skin, cheek);
-    if id == 0 {
-        let beard = smoothstep(0.047, 0.075, abs(p.x))*(1.0 - smoothstep(-0.072, -0.037, p.y));
-        let fuzz = sample_level(storm, vec2f(p.y*8.0, p.z*19.0), 1.0).b;
-        rgb = mix(rgb, vec3f(0.143, 0.121, 0.113)*(0.61 + fuzz), beard*smoothstep(-0.097, -0.04, p.z)*0.92);
-    }
-    iris = (1.0 - smoothstep(0.0041, 0.0069, length(vec2f(abs(p.x) - 0.0326, (p.y - 0.003)*1.44))))*(1.0 - cheek)*smoothstep(0.004, 0.107, rgb.b - rgb.r + 0.045);
-    iris *= 0.86
-        - 0.48*(1.0 - smoothstep(0.0008, 0.0028, length(vec2f(abs(p.x) - 0.0326, p.y - 0.003))));
-    return vec4f(rgb*1.09, iris);
+    let level=log2(max(1.0,4200.0*d/(u[6].y*focal())));
+    let uv=portraitMap(rest,id,dye.x<=0.56 || dye.x>=0.61);
+    let img=sample_level(portraits,uv,level).rgb;
+    return vec4f(portraitSkin(img,id,rest)*1.09,0.0);
 }
 
 // A fragment quad can straddle armour and skin. Measure the footprint
@@ -567,37 +597,48 @@ struct SurfaceGrad { dx: vec3f, dy: vec3f }
 fn surfaceGrad(p: vec3f) -> SurfaceGrad {
     return SurfaceGrad(dpdx(p), dpdy(p));
 }
+fn fibreNormal(n: vec3f, grain: vec3f, v: vec3f, p: vec3f, grad: SurfaceGrad) -> vec3f {
+    let fine=smoothstep(0.085,0.65,abs(grad.dx.x)+abs(grad.dy.x));
+    return groom_facing(n,grain,v,select(0.84,0.21+0.64*fine,p.z>0.5));
+}
 fn dyeCoords(p: vec3f) -> vec2f {return p.xy + p.z*vec2f(0.71, 0.32);}
 fn suitCoords(p: vec3f) -> vec2f {return p.xy + p.z*vec2f(0.73, 0.22);}
 
 fn uniformDye(mat: i32, dye: vec3f, p: vec3f, kit: i32, d: f32, grad: SurfaceGrad) -> vec4f {
     let iris = 0.0;
     if mat == 16 {
-        return complexion(kit&3, p, d);
+        return complexion(kit&7, p, d,dye);
     }
+    if mat == 18 {return vec4f(portraitEar(dye,kit&7),0.0);}
+    if mat == 17 {
+        let tint=groomTint(kit&7);
+        let wet=clamp(2.0*length(dye)-1.0,0.0,1.0);
+        let tone=0.76;
+        if p.z>0.5 {
+            let fibres=lockShade(p,abs(grad.dx.x)+abs(grad.dy.x));
+            tone=mix(fibres.x,0.88,smoothstep(1.6,6.0,d));
+        }
+        return vec4f(tint*tone*(1.08-0.24*wet),iris);
+    }
+    dye=kitDye(mat,dye,kit);
     let uv = dyeCoords(p);
     let dx = dyeCoords(grad.dx);
     let dy = dyeCoords(grad.dy);
     let wear = sample_grad(storm, uv*2.35, dx*2.35, dy*2.35);
     let dirt = sample_grad(mud, uv*1.43, dx*1.43, dy*1.43);
-    if mat == 17 {
-        let strand = sin((p.x + 0.54*p.z + p.y*0.27)*1253.0 + wear.b*15.0);
-        let hairUV = vec2f(342.0 - 1715.0*p.x, 32.0 + fract(p.z*17.0 + p.x*1.6)*38.0)/1254.0;
-        let lock = sample_level(portraits, hairUV, clamp(log2(1.02*d), 0.0, 3.6)).rgb;
-        return vec4f((0.36*dye + 0.71*lock)*(0.59 + 0.56*dirt.r + 0.35*strand), iris);
-    }
     // The thin screen-printed kestrel takes up the dye all the way to
     // its edge. It has a matte finish over the harder ceramic plate.
     if mat == 19 {
         return vec4f(dye*vec3f(1.34,1.1,1.02)*(0.94 + 0.13*wear.g),iris);
     }
-    if mat == 13 || mat == 14 {
-        let chalk = 0.83 + 0.36*(wear.g - 0.38) + 0.27*(dirt.r - 0.58);
+    if forged(mat) {
+        let chalk = 0.914 + 0.47*(wear.g - 0.38) + 0.36*(dirt.r - 0.58);
         let pits = smoothstep(0.579, 0.765, 0.44*wear.b + 0.56*dirt.a);
         let scrape = vec2f(1.7, 23.0);
         let scores = smoothstep(0.64, 0.84, sample_grad(storm, uv*scrape, dx*scrape, dy*scrape).r);
         let seam = smoothstep(0.74, 0.87, dirt.b);
         let base = mix(dye*chalk, vec3f(0.201, 0.164, 0.127), 0.71*pits);
+        base=plateWear(base,uv*1000.0,max(length(dx),length(dy))*1000.0);
         return vec4f(base*(1.0 - 0.36*seam) + vec3f(0.143, 0.132, 0.125)*scores, iris);
     }
     return vec4f(dye, iris);
@@ -613,25 +654,33 @@ fn fieldSuit(mat: i32, dye: vec3f, p: vec3f, kit: i32, n: vec3f, world: vec3f, d
     let cloth = uniformDye(mat, dye, p, kit, d, grad);
     iris = cloth.a;
     let base = cloth.rgb;
+    if mat==17 {
+        // The hair varying carries the current fibre direction. Broaden
+        // distant highlights as subpixel strands start to merge.
+        let wet=clamp(2.0*length(dye)-1.0,0.0,1.0);
+        let narrow=select(1.0,smoothstep(0.12,0.81,abs(grad.dx.x)+abs(grad.dy.x)),p.z>0.5);
+        let r=0.62-0.17*wet+0.18*narrow+0.16*smoothstep(1.7,7.0,d);
+        return engine_display(engine_anisotropic_radiance(world,n,base,r,0.0,0.07*wet*(1.0-narrow),0.92,dye,0.74));
+    }
     let uv = suitCoords(p);
     let grit = sample_grad(storm, uv*3.1, suitCoords(grad.dx)*3.1, suitCoords(grad.dy)*3.1);
-    let armour = mat == 13 || mat == 14;
+    let armour = forged(mat);
     let skin = mat == 16 || mat == 18;
-    let gloss = select(select(select(select(0.23, 0.31, mat == 17), 0.13, skin), 0.85, mat == 20), 0.77, armour);
+    let gloss = select(select(select(0.23, 0.13, skin), 0.85, mat == 20), 0.77, armour);
     let cell = uv*215.0;
     let rnd = hash2(floor(cell));
     let bead = fract(cell) - 0.5 + vec2f(0.45*rnd - 0.22, 0.53*fract(rnd*19.0) - 0.27);
     let water = step(0.603, rnd)*(1.0 - smoothstep(0.055, 0.185, length(bead)))*(1.0 - smoothstep(1.4, 4.5, d));
     n = normalize(n + (grit.rgb - 0.5)*(select(select(0.21, 0.042, skin), 0.133, armour))
         + water*vec3f(bead*1.47, 0.0));
-    let metallic = select(0.0, 0.23, armour);
+    let metallic = select(0.0, select(0.39,0.59,mat==23 || mat==31), armour);
     let coat = select(0.025, 0.15, armour) + 0.43*water;
     let finish = clamp(0.88 - 0.54*gloss + (grit.g - 0.5)*0.21 - water*0.17, 0.14, 0.88);
     let c = engine_display(engine_radiance(world,n,base,finish,metallic,coat,1.0));
     if skin {
         // A little transmission in the exposed faces. Keep the iris
         // visible under a hood, even during a shield crossing.
-        c += base*0.13 + vec3f(0.002, 0.059, 0.247)*iris;
+        c += base*0.13 + vec3f(0.004, 0.049, 0.159)*iris;
     }
     return c;
 }

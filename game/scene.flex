@@ -2,6 +2,7 @@
 // Wasm. Only file access, audio output, input and presentation vary by host.
 import "frame.flex";
 import "shaders/shaders.flex";
+import "fibres.flex";
 
 global battleScene=0;
 global battleLens=0;
@@ -26,6 +27,11 @@ fn modelAsset(path,header,radius){
     if !data || fileSize<256 || sa_u32(data)!=0x4853454d || sa_u32(data+12)!=32 {return 0;}
     let vertices=sa_u32(data+4);let count=sa_u32(data+8);
     if !vertices || !count || fileSize!=256+32*vertices+4*count {return 0;}
+    if header && header==squadProfile {
+        if !loadHair(data+256,vertices) {return 0;}
+        fibreModel=fibreGeometry(battleScene,data+256,vertices);
+        if !fibreModel {return 0;}
+    }
     if header {gr_copy(header,data,256);}
     return engine_geometry(battleScene,ENGINE_XYZ_NORMAL_RGBA_TAG,data+256,vertices,
                            data+256+32*vertices,count,4,radius);
@@ -76,8 +82,10 @@ fn initScene(e){
        !engine_image(e,0,clouds,512,512,4,ENGINE_LINEAR|ENGINE_MIPMAPS|ENGINE_TILED) ||
        !sceneImage(1,"assets/mud.rgba",1024,1024,4,ENGINE_TILED) ||
        !sceneImage(3,"assets/type.r8",1024,512,1,0) ||
-       !sceneImage(6,"assets/fremen.rgba",1254,1254,4,0) || !engine_scene_image(e,2) {return 0;}
+       !sceneImage(6,"assets/fremen.rgba",1536,1024,4,0) || !engine_scene_image(e,2) {return 0;}
 
+    let roster=asset("assets/roster.json");
+    if !loadPortraits(roster,fileSize) {return 0;}
     let tower=modelAsset("assets/spire.mesh",spireHeader(),120000);
     let squad=modelAsset("assets/squad.mesh",squadHeader(),2300);
     let carrier=modelAsset("assets/lander.mesh",landerHeader(),15000);
@@ -140,6 +148,15 @@ fn initScene(e){
     procedural(world,31,engine_pipeline(e,rainVertex,rainFragment),6*86500,light);
 
     addLayer(deckGroup,32,transport,crew,culled,1);setInstances(32,crewCount);
+    let i=0;
+    while i<6 {
+        if hairRig(i) {addFibres(world,mesh,7,1,i,42+i);}
+        if hairRig(6+i) {
+            addFibres(deckGroup,transport,32,1,6+i,48+i);
+            addFibres(world,transport,10,4,6+i,54+i);
+        }
+        i=i+1;
+    }
     addLayer(deckGroup,33,transport,bay,culled,0);setInstances(33,6);
     addLayer(deckGroup,34,transport,wall,culled,2);setInstances(34,2);
     procedural(deckGroup,35,engine_pipeline(e,cabinFxVertex,fireFragment),6*384,light);
@@ -185,6 +202,7 @@ fn updateScene(w,h){
         setVertices(26,splashVertices());setVertices(27,6*airActive*airQuads());
         setVertices(28,fieldVertices());setVertices(29,6*lightQuads());setVertices(30,6*glanceQuads());
     }
+    drawFibres();
     setVertices(36,6*ventQuads());
     setInstances(37,!handBlade());setInstances(38,handBlade()!=0);setInstances(39,handBlade()!=0);
     let ui=drawHud(w,h);

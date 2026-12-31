@@ -59,8 +59,8 @@ def main():
         game=None
         def run(*cmd):
             return sp.run(cmd,env=env,timeout=4,capture_output=True,check=True).stdout
-        def wait_until(predicate):
-            limit=time.monotonic()+10
+        def wait_until(predicate,timeout=10):
+            limit=time.monotonic()+timeout
             while not predicate():
                 if time.monotonic()>limit or sway.poll() is not None or (game and game.poll() is not None):
                     raise RuntimeError('Test window failed. See build/window.log')
@@ -79,7 +79,9 @@ def main():
                     return (button==(name in ('title','pause')) and
                             gun==(name in ('play','shoot','reload')) and
                             (not gun or full==(name=='play')))
-            wait_until(presented)
+            # The first exterior frame compiles the full character and field
+            # shaders on software GL. Keep checking the actual HUD while it loads.
+            wait_until(presented,30 if name in ('play','ridge') else 10)
         try:
             wait_until(lambda: list(runtime.glob('sway-ipc*.sock')) and list(runtime.glob('wayland-?')))
             env.update(SWAYSOCK=str(next(runtime.glob('sway-ipc*.sock'))),
@@ -111,7 +113,7 @@ def main():
             snap('resume')
             assert game.poll() is None
             run('wtype','-k','Escape','-s','150','-k','Escape')
-            assert game.wait(timeout=4)==0
+            assert game.wait(timeout=15)==0
             # Press and release in one batch. Reading global modifier
             # state after polling can turn this into an ordinary K.
             game=sp.Popen(['./run.sh','--mute'],env=env,stdout=log,stderr=log)
@@ -126,7 +128,7 @@ def main():
                 hill=ImageStat.Stat(im.crop((594,231,865,257))).mean[1]
                 assert sky-hill>65, 'Shift+K started on the flat instead of the ridge'
             run('wtype','-k','Escape','-s','150','-k','Escape')
-            assert game.wait(timeout=4)==0
+            assert game.wait(timeout=15)==0
             print('Window opened and closed normally. Frames in build/native-*.png')
         finally:
             if game and game.poll() is None:

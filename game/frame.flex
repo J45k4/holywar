@@ -1,6 +1,7 @@
 // World uniforms for the programmable scene. See shaders/common.flex.
 // Vectors 10..29 follow the exact order of the five PuppyCAD mounts.
 import "simulation.flex";
+import "portraits.flex";
 import "hud.flex";
 import "wreck_mesh.flex";
 import "terrain_draw.flex";
@@ -205,6 +206,8 @@ fn drawFrame(w,h) {
     if collapsed {drawWreckFrame();}else {gr_zero(frame+360*16,16);drawClosingPorts();}
     prepareView(camera,w,h,focal,s,fy,c,cp);
     drawAir(camera);drawMud();drawLine();
+    if portraitBlock {gr_copy(riderPacket(1)+984*16,portraitBlock,192);}
+    writeHair(riderPacket(1));
     vertex4(367,wavePeak,groundPitch,groundRoll,wreckDents,1);
     vertex4(368,mudCount,wreckHits,groundOffset(game_x(player),game_z(player)),neckRise,1);
     vertex4(369,blastTicks*1000/60,blastHeight(),ruptureStep*60,wreckLaunched*1000,1000);

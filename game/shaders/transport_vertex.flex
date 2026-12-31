@@ -9,12 +9,11 @@ struct TransportVertex {
     kit: i32,
     group: i32,
     bay: i32,
-    carrier: i32
+    carrier: i32,
+    coverage: f32
 }
 
 uniform front: array<vec4f, 896> binding(4);
-
-uniform rear: array<vec4f, 672> binding(5);
 
 fn rider(idx: i32) -> vec4f {
     if idx < 896 {
@@ -26,11 +25,12 @@ fn rider(idx: i32) -> vec4f {
 // Ship 07 is also drawn in cabin coordinates before the player exits.
 // Keep each passenger's face and helmet tied to the same seat in both views.
 fn passengerKit(ship: i32, seat: i32) -> i32 {
-    return fieldKit(select(seat + 3*(ship + 2), seat, ship == 6));
+    if ship==6 && seat<6 {return i32(rear[1002+seat].z);}
+    return fieldKit(6+seat+3*ship);
 }
 
 fn transportVertex(position: vec3f, normal: vec3f, paint: vec4f, joint: f32, instance_index: u32) -> TransportVertex {
-    let output = TransportVertex(vec4f(0.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), 0, 0, 0, 0, 0);
+    let output = TransportVertex(vec4f(0.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), 0, 0, 0, 0, 0, 1.0);
     let p = position;
     let n = normal;
     output.kit = 0;
@@ -41,24 +41,43 @@ fn transportVertex(position: vec3f, normal: vec3f, paint: vec4f, joint: f32, ins
     output.localPos = position;
     output.skinPos = position;
     let part = drawData.variant.x%3;
-    let fleet = drawData.variant.x >= 3;
-    let farView = drawData.variant.x >= 6;
+    let fleet = drawData.variant.x%12 >= 3;
+    let farView = drawData.variant.x%12 >= 6;
+    let fibres = drawData.variant.x>=12;
+    if fibres {
+        output.group=1;
+        output.bay=drawData.variant.x/12-7;
+    }
     output.carrier = -1;
     let gate = hatch();
     if fleet {
         if part == 1 {
-            let id = i32(hulls[select(664 + output.bay, 719 - output.bay, farView)].x);
+            let id = 48+output.bay;
+            if !fibres {id=i32(hulls[select(664 + output.bay, 719 - output.bay, farView)].x);}
             output.carrier = id/8;
             output.bay = id%8;
             output.kit = passengerKit(output.carrier, output.bay);
-            let outfit = wearKit(output.kit, output.kind, p, output.group);
+            let outfit = wearKit(output.kit, output.kind, p, output.group, 6+output.bay);
             output.kind = outfit.mat; p = outfit.point;
             if !outfit.visible {
                 output.position = vec4f(0.0, 0.0, 2.0, 1.0);
                 return output;
             }
+            if !farView && output.kind == 16 && output.group == 1 {
+                let face=animateFace(output.kit,id,position,normal,paint.rgb);
+                p=face.p; n=face.n;
+                output.localPos=faceMapping(position,paint.rgb);
+                output.pigment.x=min(paint.r,0.5);
+            }
             let k = 2*(id*14 + output.group);
             let q = rider(k + 1);
+            if output.kind==17 && output.group==1 {
+                let lock=movingLock(6+output.bay,output.kit,p,n,paint.rgb,fibreDetail(joint,instance_index));
+                p+=lock.offset*0.001;n=lock.n;
+                output.pigment=jointTurn(q,lock.along);
+                if lock.fibre.z>0.5 {output.localPos=lock.fibre.xyz;}
+                if fibres {output.coverage=lock.fibre.w;}
+            }
             p = jointTurn(q, p) + rider(k).xyz;
             n = jointTurn(q, n);
         } else {
@@ -74,16 +93,28 @@ fn transportVertex(position: vec3f, normal: vec3f, paint: vec4f, joint: f32, ins
             }
         }
     } else if part == 1 {
-        output.bay = (output.bay + 4)%8;
+        if !fibres {output.bay = (output.bay + 4)%8;}
         output.kit = passengerKit(6, output.bay);
-        let outfit = wearKit(output.kit, output.kind, p, output.group);
+        let outfit = wearKit(output.kit, output.kind, p, output.group, 6+output.bay);
         output.kind = outfit.mat; p = outfit.point;
         if !outfit.visible {
             output.position = vec4f(0.0, 0.0, 2.0, 1.0);
             return output;
         }
+        if output.kind == 16 && output.group == 1 {
+            let face=animateFace(output.kit,48+output.bay,position,normal,paint.rgb);
+            p=face.p; n=face.n;
+            output.localPos=faceMapping(position,paint.rgb);
+            output.pigment.x=min(paint.r,0.5);
+        }
         let slot = 732 + 2*(output.bay*14 + output.group);
         let q = u[slot + 1];
+        if output.kind==17 && output.group==1 {
+            let lock=movingLock(6+output.bay,output.kit,p,n,paint.rgb,fibreDetail(joint,instance_index));
+            p+=lock.offset*0.001;n=lock.n;
+            output.pigment=jointTurn(q,lock.along);
+            if lock.fibre.z>0.5 {output.localPos=lock.fibre.xyz;}
+        }
         p = jointTurn(q, p) + u[slot].xyz;
         n = jointTurn(q, n);
     }
@@ -155,6 +186,10 @@ fn transportVertex(position: vec3f, normal: vec3f, paint: vec4f, joint: f32, ins
     }
     if !fleet && part != 1 {
         p.y += u[966].x;
+    }
+    if fibres && fleet {
+        let edge=fibreEdge(p,output.pigment,output.localPos.x,output.coverage);
+        p=edge.xyz;output.coverage=edge.w;
     }
     output.worldPos = p;
     output.surfaceNormal = n;

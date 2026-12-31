@@ -16,6 +16,7 @@ import "transport_damage.flex";
 import "missiles.flex";
 import "field.flex";
 import "march.flex";
+import "hair.flex";
 
 global TITLE=0;
 global LIVE=1;
@@ -199,6 +200,7 @@ fn moveSpire() {
 }
 // An empty range for single-projectile replays and physics probes.
 fn resetRange() {
+    resetHair();
     aboard=0;door=0;walkingDeck= -1;
     tick=0;age=0;missionTicks=0;state=LIVE;hp=100;ammo=30;refill=0;trackCollapse=1;
     ADS=0;recoil=0;cooldown=0;speedX=0;speedZ=0;stride=0;moving=0;sprint=0;
@@ -516,7 +518,7 @@ fn endCamera() {
 }
 fn simulate() {
     if state==PAUSE {return 0;}
-    if aboard {return stepTransport();}
+    if aboard {let result=stepTransport();stepHair();return result;}
     let step=advanceBattleClock();
     age=age+1;hitAge=hitAge+1;hurtFlash=hurtFlash*95/100;
     recoil=approach(recoil,0,150);shake=shake*81/100;advanceShock();if step {stepGround();}
@@ -555,7 +557,7 @@ fn simulate() {
         if hitAge>=4 && !ammo && state==LIVE {reload();}
     }
     senseField();helmetTick();
-    if step || blastTicks {runMachine();balanceCannons();}
+    if step || blastTicks {runMachine();balanceCannons();stepHair();}
     return 1;
 }
 fn advance(now) {

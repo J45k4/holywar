@@ -392,11 +392,41 @@ def vambrace(s,elbow,hand,side):
 
 def bracer(s, wrist, elbow, r, slope, mat=CERAMIC):
     """Close first-person cuff. Keep the glove and grip inside the seal."""
-    for start,end,col in ((.116,.152,shale),(.166,.35,stone),(.39,.429,shale),(.464,.604,stone)):
+    for start,end,col in ((.116,.152,0x444140),(.166,.35,0x625C56),(.39,.429,0x484441),(.464,.604,0x595450)):
         a=between(wrist,elbow,start)
         b=between(wrist,elbow,end)
         s.tube(a,b,r+slope*start-.002,col,mat,24,r+slope*end-.002,.002)
         s.tube(b,between(wrist,elbow,end+.008),r+slope*end-.0025,gasket,LINER,24)
+    if wrist[0]>0:
+        return
+    # Red cord and a small brass ring on the support wrist, visible over
+    # the handguard and clear of the sight as the rifle comes up.
+    z=unit(sub(elbow,wrist))
+    y=unit(cross(z,(0,1,0)))
+    x=cross(y,z)
+    root=between(wrist,elbow,.101)
+    radius=r+.002
+    for strand,c in enumerate((0x903B35,0x67252A,0x783332)):
+        rings=[]
+        for i in range(129):
+            a=tau*i/128
+            n=add(mul(x,cos(a)),mul(y,sin(a)))
+            twist=14*a+strand*tau/3
+            p=add(root,add(mul(n,radius+.0028*sin(twist)),mul(z,.004*cos(twist))))
+            rings.append([add(p,add(mul(n,.0031*cos(j*tau/6)),mul(z,-.0031*sin(j*tau/6)))) for j in range(6)])
+        s.loft(rings,c,WEAVE,.32,False)
+    n=unit(add(x,mul(y,-.55)))
+    u=cross(z,n)
+    p=add(root,mul(n,radius+.006))
+    rings=[]
+    for i in range(25):
+        a=i*tau/24
+        axis=add(mul(z,cos(a)),mul(u,sin(a)))
+        rings.append([add(p,add(mul(axis,.012+.0024*cos(j*tau/8)),mul(n,.0024*sin(j*tau/8)))) for j in range(8)])
+    s.loft(rings,0xC39355,METAL,.44,False)
+    for sign in (-1,1):
+        q=add(p,mul(u,.012*sign))
+        s.tube(add(q,mul(z,-.005)),add(q,mul(z,.005)),.0045,0x792F2E,WEAVE,9)
 
 
 def face(s):

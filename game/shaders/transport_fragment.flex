@@ -100,6 +100,7 @@ fn transportFragment(pixel: TransportVertex) -> vec4f {
     let d = distance(eye(), p);
     let suit = drawData.variant.x%3 == 1;
     let fleet = pixel.carrier >= 0;
+    if suit && pixel.kind==17 {n=fibreNormal(n,pixel.pigment,v,pixel.localPos,grad);}
     let ship = select(6, pixel.carrier, fleet);
     let burn = vec4f(0.0, 0.0, 0.0, 1.0);
     if !suit && boreCount(ship) > 0 {
@@ -123,7 +124,7 @@ fn transportFragment(pixel: TransportVertex) -> vec4f {
         // Joint 4 is the ramp on the bulkhead and a boot on the soldier.
         let exterior = !suit && (local.z > 4.33 || pixel.group == 4);
         if wreck || exposed || exterior {
-            color = vec4f(fieldLight(pixel, n, v, d, suit, wreck && !suit, grad)*burn.w + burn.rgb, 1.0);
+            color = vec4f(fieldLight(pixel, n, v, d, suit, wreck && !suit, grad)*burn.w + burn.rgb, fibreAlpha(pixel.localPos,pixel.coverage));
             return color;
         }
         if outside > 0.0 {
@@ -188,7 +189,7 @@ fn transportFragment(pixel: TransportVertex) -> vec4f {
         rough = 0.035;
         wear = 0.0;
     }
-    if pixel.kind == 2 || pixel.kind == 3 || pixel.kind == 15 || pixel.kind == 17 || pixel.kind == 19 {
+    if pixel.kind == 2 || pixel.kind == 3 || pixel.kind == 15 || pixel.kind == 19 || pixel.kind == 24 || pixel.kind == 27 {
         rough = 0.147;
         finish = 0.79;
         metal = 0.0;
@@ -237,7 +238,12 @@ fn transportFragment(pixel: TransportVertex) -> vec4f {
             base *= 0.7 + 0.3*smoothstep(-0.08, 0.015, q.y);
         }
     }
-    base = base*(0.68 + 0.37*stain.r + 0.26*grain.b) + wear*0.12;
+    if suit && pixel.kind==17 {
+        // Hair carries strand coordinates here instead of deck-space wear.
+        rough=0.0;metal=0.0;finish=0.71;
+    } else {
+        base = base*(0.68 + 0.37*stain.r + 0.26*grain.b) + wear*0.12;
+    }
     n = normalize(n + rough*(vec3f(grain.rg, ripple.g) - 0.5));
     let rim = 1.0 - sat(dot(n, v));
     let albedo = pow(max(base,vec3f(0.0)),vec3f(2.2));
@@ -283,7 +289,7 @@ fn transportFragment(pixel: TransportVertex) -> vec4f {
             c += ice*(scan*0.37 + 0.098) + signal*(0.16 + 0.38*rim);
         }
         if pixel.kind == 16 || pixel.kind == 18 {
-            c += base*0.28*power + vec3f(0.011, 0.109, 0.412)*iris;
+            c += base*0.28*power + vec3f(0.008, 0.069, 0.202)*iris;
         }
         c *= 0.58 + 0.42*smoothstep(0.18, 0.912, p.y);
 
@@ -314,7 +320,7 @@ fn transportFragment(pixel: TransportVertex) -> vec4f {
     c = c*burn.w + burn.rgb;
     if fleet && hulls[600 + pixel.carrier].w < 0.5 {
         c = mix(c*0.87, fogTint(), 0.51*mistAmount(pixel.worldPos, d));
-        color = vec4f(mix(c, weather, outside), 1.0);
+        color = vec4f(mix(c, weather, outside), fibreAlpha(pixel.localPos,pixel.coverage));
         return color;
     }
     // A little suspended haze gives depth while leaving the near blacks intact.
@@ -323,6 +329,7 @@ fn transportFragment(pixel: TransportVertex) -> vec4f {
     fog += signal*0.052;
     // Spare alpha stores logarithmic eye depth for local contact shading.
     let depth = log2(1.0 + 1.0/pixel.position.w)*0.286;
+    if fleet && drawData.variant.x>=12 {depth=fibreAlpha(pixel.localPos,pixel.coverage);}
     color = vec4f(mix(mix(c, fog, haze), weather, outside), depth);
     return color;
 }

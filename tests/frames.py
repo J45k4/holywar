@@ -2,7 +2,7 @@
 from math import cos, sin, tau
 import sys
 from pathlib import Path
-from PIL import Image, ImageStat
+from PIL import Image, ImageChops, ImageStat
 
 
 def read(name):
@@ -28,7 +28,30 @@ def colors(image):
     return image.getdata()
 
 
+def check_sheets():
+    sheets=sorted(Path("build/Enfeil-Sheets").glob("0[1-6]-*.png"))
+    assert len(sheets)==6
+    for path in sheets:
+        with Image.open(path) as png:
+            sheet=png.convert("RGB")
+        background=Image.new("RGB",sheet.size,sheet.getpixel((0,0)))
+        mask=ImageChops.difference(sheet,background)
+        heads=[]
+        soles=[]
+        for a,b in ((0,1040),(1040,1440),(1440,1840),(1840,2880)):
+            bounds=mask.crop((a,0,b,1000)).getbbox()
+            assert bounds, f"Missing view in {path} at {a}"
+            x,y,r,t=bounds
+            assert min(x,y,b-a-r,1000-t)>8 and t-y>890, (path,bounds)
+            assert (900<r-x<1030 if b-a>400 else 165<r-x<260), (path,bounds)
+            heads.append(y)
+            soles.append(t)
+        assert max(heads)-min(heads)<=4 and max(soles)-min(soles)<=1, f"Scale changed in {path}"
+
+
 def main():
+    if "--all" in sys.argv and "--webgpu" not in sys.argv:
+        check_sheets()
     for screen in ("web-title","web-pause","check-finish"):
         assert pixel(read(screen),.065,.585)==(255,187,126), f"Missing menu in {screen}"
     def sparks(im):
@@ -98,19 +121,30 @@ def main():
     glints=sum(r>213 and r>g+18 and g>b+42 for r,g,b in colors(crossed))
     assert glints>.003*crossed.width*crossed.height, "No visible parry behind the glove"
 
-    # The cast close-up exercises the three head variants on the same
-    # fitted armour. A missing texture or a second visor can hide the eyes.
+    # Six uncovered heads in the rain. Check the distinguishing fittings
+    # on the actual articulated squad independently of the offline editor.
     def blue_eyes(im,box):
         return sum(b>g+22 and b>r+33 and b>75 for r,g,b in colors(region(im,box)))
     cast=read("check-enfeil")
-    for box in ((.521,.142,.543,.172),(.559,.142,.581,.172),(.15,.256,.2,.312)):
-        assert blue_eyes(cast,box)>14, "Missing eye on the veteran or scout"
-    visor=region(cast,(.844,.27,.895,.339))
-    assert sum(r>g+20 and g>b+3 and b>25 for r,g,b in colors(visor))<20, "Exposed face under a closed visor"
-    breast=region(cast,(.475,.389,.639,.557))
-    assert sum(min(rgb)>135 for rgb in colors(breast))>1800, "Missing wet chest plate"
-    badge=region(cast,(.689,.54,.734,.598))
-    assert sum(r>g+26 and r>b+21 and r>80 for r,g,b in colors(badge))>240, "Missing shoulder crest"
+    for x,y in ((109,234),(304,203),(557,155),(796,227),(991,213),(1148,239)):
+        box=((x-24)/1280,(y-6)/720,(x+24)/1280,(y+6)/720)
+        assert blue_eyes(cast,box)>=5, f"Missing blue eyes at {x},{y}"
+    # Check the playing model as well as the editor. The wet curls rise
+    # above the close-fitting scalp but leave sky above the loose tips.
+    crown=region(cast,(.41,.14,.459,.164))
+    sky=region(cast,(.411,.048,.464,.085))
+    assert sum(max(rgb)<116 for rgb in colors(crown))>.58*crown.width*crown.height, "Missing raised crown"
+    assert sum(min(rgb)>110 for rgb in colors(sky))>.55*sky.width*sky.height, "Cropped hair silhouette"
+    def patch(box):
+        return colors(region(cast,box))
+    assert sum(r>140 and r>b+28 and g>b+11 for r,g,b in patch((.404,.462,.458,.544)))>950, "Missing palm"
+    assert sum(min(rgb)>154 for rgb in patch((.337,.389,.382,.441)))>1250, "Missing pale shoulder"
+    assert sum(r>g+26 and r>b+21 and r>77 for r,g,b in patch((.144,.488,.166,.54)))>92, "Missing veteran crest"
+    assert sum(78<r<176 and b>76 for r,g,b in patch((.07,.277,.104,.298)))>320, "Missing silver curls"
+    assert sum(r>130 and g>110 and r>b+12 for r,g,b in patch((.005,.605,.037,.66)))>520, "Missing medic wraps"
+    assert sum(r>93 and r>b+35 and g>b+11 for r,g,b in patch((.59,.451,.64,.553)))>210, "Missing copper clasps"
+    assert sum(r>85 and r>b+46 and g>b+25 for r,g,b in patch((.816,.506,.851,.569)))>535, "Missing recruit bands"
+    assert sum(r>65 and r>g+30 and r>b+18 for r,g,b in patch((.861,.391,.923,.446)))>940, "Missing scout scarf"
 
     # The same cabin and door geometry must survive both GL hosts. Count
     # overhead lights apart from the door and amber sparks apart from the HUD.
@@ -120,13 +154,16 @@ def main():
         red_lights=sum(r>169 and r>g+75 and r>b+78 for r,g,b in colors(region(cabin,bay)))
         green_lights=sum(g>149 and g>r+65 for r,g,b in colors(region(hatch,bay)))
         assert red_lights>3000 and green_lights>6000, f"Missing deployment lights in {host}"
-        # Both the raised visor lights and the face beneath them must
-        # stay visible as the squad braces and the camera rolls.
+        # The leader and Izem stand closest to us. Check both as the
+        # camera rolls during the first strike.
         for moment in (cabin,strike):
-            helmet=region(moment,(.12,.31,.28,.45))
-            assert sum(g>115 and b>135 and g>r+22 and b>r+29 for r,g,b in colors(helmet))>8, \
-                f"Missing standing soldier in {host}"
-            assert blue_eyes(moment,(.15,.358,.265,.402))>5, f"Missing scout in {host}"
+            shoulder=region(moment,(.086,.468,.206,.581))
+            assert sum(r>120 and g>95 and b>92 for r,g,b in colors(shoulder))>.108*shoulder.width*shoulder.height, \
+                f"Missing leader's pauldron in {host}"
+            assert blue_eyes(moment,(.154,.358,.258,.402))>4, f"Missing leader in {host}"
+            collar=region(moment,(.714,.427,.864,.497))
+            assert sum(r>67 and r>b+23 and b>g for r,g,b in colors(collar))>.073*collar.width*collar.height, \
+                f"Missing scout scarf in {host}"
         assert sparks(strike)>sparks(cabin)+100, f"Missing hull impact in {host}"
         pierce,breach,smoke=(read(f"{host}-{name}") for name in ("pierce","breach","smoke"))
         # The hot flash precedes the cooler holes. Smoke disperses up
@@ -183,18 +220,26 @@ def main():
         helmet=region(guards,(x,.22,x+.19,.55))
         assert sum(g>106 and b>135 and g>r+22 and b>g+8 for r,g,b in colors(helmet))>42, \
             f"Missing helmet in 04 at {x}"
+    visor=region(guards,(.242,.333,.288,.382))
+    assert sum(r>75 and r>b+14 and g>78 for r,g,b in colors(visor))<20, "Exposed face under a closed visor"
+    assert blue_eyes(guards,(.767,.333,.813,.382))>10, "Missing eyes under raised visor"
     # In 07 the nearest pair have fallen across the previously clear aisle.
-    # Check the reflective shoulder strips of the next pair behind them.
-    for x in (.297,.645):
-        patch=region(manifest,(x,.42,x+.033,.47))
-        assert sum(g>115 and g>r+42 and g>b+14 and b>68 for r,g,b in colors(patch))>20, \
-            f"Missing standing survivor in 07 at {x}"
-    # The new fitted armour catches the light from the ramp across the
-    # centre of the aisle. The dark boots lie to the left of the plates.
-    for box in ((.444,.719,.542,.793),(.544,.729,.607,.786)):
-        plate=region(manifest,box)
-        assert sum(r>93 and g>120 and b>132 and b>r+19 for r,g,b in colors(plate))>.36*plate.width*plate.height, \
-            f"Missing fallen armour in 07 at {box}"
+    # Kesra's silver hair and the recruit's gold bands remain behind them.
+    curls=region(manifest,(.326,.353,.35,.375))
+    assert sum(r>85 and g>124 and b>110 for r,g,b in colors(curls))>.4*curls.width*curls.height, "Missing medic in 07"
+    bands=region(manifest,(.665,.445,.69,.478))
+    assert sum(r>g-33 and b<g-27 and g>89 and r>57 for r,g,b in colors(bands))>12, "Missing recruit in 07"
+    # Look for both fallen passengers. The veteran's cord curves over his
+    # silver backplate. Rukan's shaved head lies lower, against the floor.
+    cord=region(manifest,(.471,.677,.522,.744))
+    assert sum(r>94 and r>g+20 and r>b+14 for r,g,b in colors(cord))>.04*cord.width*cord.height, \
+        "Missing veteran's cord across the aisle"
+    plate=region(manifest,(.473,.729,.506,.784))
+    assert sum(min(rgb)>104 and max(rgb)-min(rgb)<31 for rgb in colors(plate))>.52*plate.width*plate.height, \
+        "Missing veteran's fallen armour in 07"
+    head=region(manifest,(.427,.895,.456,.943))
+    assert sum(r>55 and r>g+10 and r>b+14 for r,g,b in colors(head))>.085*head.width*head.height, \
+        "Missing charge carrier under the veteran in 07"
     boots=region(manifest,(.311,.83,.393,.90))
     assert sum(g<55 for r,g,b in colors(boots))>.65*boots.width*boots.height, "Missing legs across the aisle"
     play=read("web-play")

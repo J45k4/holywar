@@ -45,9 +45,32 @@ To [practise the blade encounter](#the-slow-blade), click **Blade Drill** or pre
 
 ![The Enfeil squad in the rain, posed using the in-game infantry rigs](view/enfeil.png)
 
-The ground squad and every transport crew wear fitted Atreides armour. Overlapping shoulder plates, a high collar and a narrow backplate cover the dark lining. The same kit carries through the landing, the advance and the blade fight. Soldiers can wear a sealed helm, raise the visor or leave their head uncovered.
+The Fremen wear fitted Atreides rain armour for this landing. Six designs from the Enfeil character pack appear in ship 07 and among the ground troops. Background troops keep their helmets, with raised and closed visors. The desert stillsuits remain separate CAD studies.
 
-[See the squad aboard ship 07](view/enfeil-bay.png) or [inspect the armour in PuppyCAD](cad/README.md). Open `build/Infantry.html` to turn a figure, compare the variants and select individual parts. Run `python3 tools/armoury.py` to build this offline viewer. The Fremen stillsuits are separate CAD studies and stay out of this mission.
+| Soldier | How to recognise them |
+| --- | --- |
+| Squad leader | Pale shoulder plates, palm inlays on both sides of the cuirass and a long braid |
+| Veteran | Scarred face, repaired shoulder, red crest and a pair of brass rings on a red cord |
+| Recruit | Short black curls, two gold bands on each sleeve and crossed webbing |
+| Kesra, field medic | Silver curls, linen forearm wraps, twin pouches and a rolled dressing |
+| Rukan, charge carrier | Shaved head, full beard, copper clasps and a marked charge case |
+| Izem, scout | High knot, red scarf with trailing ends, wrist wraps and a pale shin stripe |
+
+The recruit and Izem carry their knives upright. The other four wear curved sheaths across the back of the belt. Each survivor's sheath empties when they draw their blade.
+
+[See the squad aboard ship 07](view/enfeil-bay.png), [follow the leader on the approach](view/enfeil-landing.png) or [inspect the fittings in PuppyCAD](cad/README.md). The group portrait uses a staged walk in the game engine. The approach follows a soldier during normal combat.
+
+### Character workshop
+
+Run `python3 tools/character.py --bundle` and open `build/Enfeil-Studio.html` in a WebGL 2 browser. Both the editor and its exported mission work offline. To build just the editor, use `python3 tools/character.py` and open `build/Character-Workshop.html`.
+
+* Pick one of six portraits. Switch between **Face**, **Armour**, **Full kit** and **T-pose**, then drag to turn the model. `build/Enfeil-Squad.html` starts with the armour in view.
+* In **T-pose**, use **PNG ↓** to save the front, both sides and back as a single 2880 × 1000 character sheet. All four views use the same scale.
+* Shape adjusts the active face in millimetres. Paint adds colour to its portrait. Sculpt, the jaw hinge and Subdivide change the shared close-up mesh. Shift-drag to turn the head while brushing.
+* Open `build/Enfeil-Hair.html` or select **Hair**. Adjust **Volume** for each face. Increase **Wetness** to see how rain weighs the tufts down. To inspect the simulation, enable **52 guides**, turn the head or press **Gust of wind**, then **Freeze** and **Step**. **.pcad ↓** saves the current guide paths as editable PuppyCAD sweeps.
+* **Save** downloads the profile as JSON. **Load** also accepts the [sample with cheek markings](cad/character/insignia.json). **Export playable mission** in the bundled studio downloads a complete game using the edited squad and crew. The normal mission and the original CAD assembly stay intact.
+
+The [workshop notes](cad/character/README.md) cover dependencies and profile replay. The game and workshop use the same [pinned SDK](flexscript.lock) for the [Flexscript CAD tools](https://github.com/J45k4/flexscript/blob/3b882585963560ef09a2f32350de7565281f8ec0/libs/cad/characters.md), hair simulation and lighting.
 
 ## Orbital descent
 
@@ -155,6 +178,10 @@ The bomb and heavy strikes also push on Flexscript’s [damped wave grid](flexsc
 
 ## Character movement
 
+The close rigs use a sculpted face, separate eye surfaces, a blink shape key and six sets of [facial dimensions and hair volumes](assets/roster.json). [The hair solver](game/hair.flex) steps 52 five-point guides at 60 Hz on each of the five haired soldiers in each group. Rukan has a shaved head. Gravity, changes in the head's motion, crosswind and a scalp collision sphere affect the guides. Hair on deck stays dry and takes on water after disembarkation. The leader's braid and Izem's scarf use separate five-point curves with their own weight, damping and backplate clearance.
+
+The [infantry importer](tools/heads.py) grows overlapping curls from the CAD scalp. Each head has 225 locks along the hairline and 936 tapered ribbons over the crown. The [shader](game/shaders/groom.flex) lifts the curls and spreads their finer fibres according to the character's volume and current wetness. [Close views](game/fibres.flex) add up to seven fibres per ribbon. They thin out with distance and disappear beyond 2.8 m. The ribbons and locks keep moving. Helmets and distant crew need no extra guide simulation.
+
 The characters use procedural animation at 60 Hz. The squad plans the next step from its direction of travel and speed. Each planted boot stays in world space while the knee bends and the pelvis moves past it. On a run, the heel lifts before the toe and both feet can leave the ground. Footfalls drive local splashes and the squad’s step sounds. During the advance and duel, the last two steps of each nearby fighter leave fading ripples where their boots landed. The landing teams turn toward the aisle, run off the ramp and settle into cover.
 
 During the assault the rifle determines where both hands belong. The elbows bend independently as the stock rises, kicks or moves onto the sling. A squadmate draws a knife from the belt, shifts weight before a thrust and recoils when the edge hits a personal field. The lead guard and four flanking guards plant their feet and turn through the waist before cutting. The same joints position the sword, the shield and the contact point for a parry. The ranks behind them shift their weight in place.
@@ -233,6 +260,8 @@ The game supplies the [wet armour finish](game/shaders/common.flex), [deformed m
 
 ## Verification and captures
 
+`./tests/check.sh --all` also exercises the character workshop in a private browser. It saves six four-view sheets to `build/Enfeil-Sheets/` and checks their scale and framing. It sculpts and paints a posed head, tests undo, reload and subdivision, checks the hair overlay and starts an exported mission. The shader tests follow individual hair roots and tips through the drop, a pause and the crew's exit into the rain.
+
 `./tests/check.sh` runs native and WebAssembly gameplay tests, captures headless frames and links all 25 generated WebGL 2 shader pairs when glslangValidator is present. The transport tests check altitude, impacts, planted boots, audio, pause, skip and the handoff to live combat. They compare every airborne round, all 56 passenger poses and seat records, the damaged ship and its eleven loose parts across a normal descent and direct deployment. Tests also cover walking back up a ramp, rifle cover, all seven teams unloading without interference and ejection before and after deployment. A stress test releases all 952 suit parts at once and checks that every ship starts the next deployment with eight soldiers. The mission tests count airborne rounds and contacts on every tick. They compare three paths through the opening burst and account for every point of damage. Node checks the change in energy and both linear and angular momentum for each connection at rifle and cannon impact poses. Other checks cover shock recovery, stereo flybys, machine sounds, settling and reactivation, crater geometry, shield interception, planting, detonation and escape.
 
 The spire tests check for open edges, lost volume, incorrect inertia, changes to repeatable cuts and missing momentum transfer. They compare clipped rows with a full scan and sample the underside of the settled wreckage against the cratered terrain. They also check the flight of the blast across the gap, the order in which the hull lifts, the effect of mass and slip on a dent, wave travel and decay, airborne and grounded camera response, and reset on redeployment.
@@ -285,6 +314,7 @@ Use `./tests/check.sh --all --gpu` to play through the mission on both hardware 
 ./run.sh --capture build/second.png wreck2 148 1600 900
 ./run.sh --capture view/enfeil.png enfeil 808 1920 1080
 ./run.sh --capture view/enfeil-bay.png drop 48 1920 1080
+./run.sh --capture view/enfeil-landing.png landing 96 1920 1080
 ./tools/record.sh blades
 ./run.sh --capture view/rally.png blades 718 1920 1080
 ./run.sh --capture view/climb.png blades 3025 1920 1080
