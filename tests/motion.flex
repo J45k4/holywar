@@ -11,13 +11,69 @@ fn checkGuides(){
     }
     return 0;
 }
+// Sample the terrain between the real eye and a point on a guard. This
+// would fail if a timer, fog change or spawn were doing the revealing.
+fn screened(a,above){
+    let x=game_x(sight);let y=game_y(sight);let z=game_z(sight);
+    let dx=game_x(a)-x;let dy=game_y(a)+above-y;let dz=game_z(a)-z;
+    let n=game_max(2,planarDistance(a,sight)/450);
+    let k=1;
+    while k<n {
+        if terrainAt(x+k*dx/n,z+k*dz/n)>=y+k*dy/n {return 1;}
+        k=k+1;
+    }
+    return 0;
+}
+fn heldLine(){
+    let i=0;
+    while i<guardCount {
+        let a=guardAt(i);let u=load64(a+24);let v=lineFront+load64(a+32);
+        if game_x(a)!=roadX(u,v) || game_z(a)!=roadZ(u,v) ||
+           game_y(a)!=terrainAt(game_x(a),game_z(a)) {return 0;}
+        i=i+1;
+    }
+    return 1;
+}
+// This breakup leaves a transport section rolling across the old route
+// at 24.5 m. A small deflection there carries a straight run past the
+// commander's shoulder. Test the actual turn, then use no aim correction.
+fn checkWreckRoute(){
+    if !stageWreck(49123,demoIgnition()-bladeLead) {return 241;}
+    trackCollapse=1;
+    let i=0;
+    while i<bladeLead+marchStart {bladeDemoTick();i=i+1;}
+    if !onMarch() || !lostShips || !heldLine() {return 242;}
+    setInput(33);i=0;
+    while i<5600 && !counter {
+        simulate();i=i+1;
+        if game_abs(acrossRoad(player))>50 {return 243;}
+    }
+    if !counter || hp!=100 || !heldLine() || advanceDistance<lineDistance-cutRange-2 {return 244;}
+    return 0;
+}
+// The ridge opens onto a field, including beyond the outside companies.
+// Test the whole width and the rear skyline, not just the centre path.
+fn openPlain(){
+    if guardCount!=3125 || companyX(companies-1)-companyX(0)<300000 {return 0;}
+    let v=lineDistance-74000;
+    while v<=lineDistance+148000 {
+        let u= -196000;
+        while u<=196000 {
+            let y=terrainAt(roadX(u,v),roadZ(u,v));
+            if y<0 || y>1110 {return 0;}
+            u=u+4000;
+        }
+        v=v+4000;
+    }
+    return 1;
+}
 fn checkMarch(){
     resetGame(TITLE);beginVanguard();
     let result=checkGuides();if result {return result;}
     let a=escortSuit(0);let b=escortSuit(1);
-    let at=alloc(120);let rank=guardAt(10);
-    gr_copy(at,a,24);gr_copy(at+24,b,24);
-    gr_copy(at+48,rank,24);gr_copy(at+72,guardAt(0),24);gr_copy(at+96,guardAt(4),24);
+    let at=alloc(72);gr_copy(at,a,24);gr_copy(at+24,b,24);gr_copy(at+48,guardAt(0),24);
+    if planarDistance(player,guardAt(0))<500000 || !heldLine() {return 218;}
+    if !openPlain() {return 107;}
     walkTicks(8,57);walkTicks(0,26);
     if acrossRoad(player)<1300 || distance(at,a)>4 || distance(at+24,b)>4 || engagement {return 214;}
     walkTicks(4,57);walkTicks(0,26);
@@ -26,30 +82,47 @@ fn checkMarch(){
     gr_copy(at,a,24);gr_copy(at+24,b,24);
     walkTicks(2,72);walkTicks(0,36);
     if distance(at,a)>4 || distance(at+24,b)>4 || engagement {return 216;}
-    // Catch up, then continue forward. Even during the engagement, the
-    // rear ranks are already there and the outer pair wait their turn.
-    let j=0;
-    while !engagement && j<250 {
-        let v=alongRoad(a);let w=alongRoad(b);
-        walkTicks(1,1);j=j+1;
+    // Traverse the old map edge and several rises and dips. The height
+    // under the boots must track the actual ground on both slopes.
+    let j=0;let climbing=0;let descent=0;
+    while advanceDistance<summit-14600 && j<5000 {
+        let v=alongRoad(a);let w=alongRoad(b);let y=game_y(player);
+        walkTicks(33,1);j=j+1;
         if alongRoad(a)<v-3 || alongRoad(b)<w-3 ||
            game_abs(acrossRoad(a)-fileLane(0))>18 || game_abs(acrossRoad(b)-fileLane(1))>18 {return 217;}
+        if !game_grounded(player) || game_y(player)!=terrainAt(game_x(player),game_z(player)) ||
+           game_y(a)!=terrainAt(game_x(a),game_z(a)) || game_abs(game_y(player)-y)>75 {return 234;}
+        climbing=climbing+game_max(0,game_y(player)-y);
+        descent=descent+game_max(0,y-game_y(player));
     }
-    if engagement!=1 || distance(guardAt(0),at+72) || distance(guardAt(4),at+96) {return 218;}
-    walkTicks(1,49);
-    if distance(guardAt(0),at+72) || distance(guardAt(4),at+96) ||
-       game_abs(shortTurn(load64(escort(0)+8)-marchYaw))>6000 {return 219;}
-    walkTicks(1,180);
-    if fired || guardHitsCount() || !approachTicks || distance(guardAt(0),at+72) || distance(rank,at+48) {return 220;}
-    walkTicks(1,65);
-    if distance(guardAt(0),at+72)<192 || distance(guardAt(4),at+96) {return 221;}
-    walkTicks(1,235);
-    if distance(guardAt(4),at+96)<6000 || distance(rank,at+48) {return 222;}
+    walkTicks(0,20);
+    if j>=5000 || climbing<15000 || descent<5000 || game_y(player)<9000 || engagement {return 235;}
+    j=0;
+    while j<guardCount {
+        let top=2000;
+        if j>=vanguard && standardBearer(j) {top=6500;}
+        if !screened(guardAt(j),top) {return 236;}
+        j=j+1;
+    }
+    walkTicks(33,185);walkTicks(0,620);
+    if !heldLine() || distance(guardAt(0),at+48) || engagement || approachTicks || hp!=100 {return 219;}
+    j=0;
+    while j<guardCount {
+        if screened(guardAt(j),1220) {return 237;}
+        j=j+1;
+    }
+    // Cross the open plain, then halt short of sword reach. The army
+    // stays in place even after the entire approach would have elapsed.
+    j=0;
+    while !approachTicks && j<1550 {walkTicks(33,1);j=j+1;}
+    walkTicks(0,700);
+    if fired || guardHitsCount() || !approachTicks || !engagement || !heldLine() || counter {return 220;}
+    if distance(at+48,guardAt(0)) || planarDistance(guardAt(0),a)<9000 {return 221;}
+    walkTicks(1,542);
+    if !counter || !heldLine() || distance(at+48,guardAt(0)) || fired {return 222;}
     return 0;
 }
 
-// Both mouse buttons belong to the blade from the first controllable
-// frame. Neither a tap nor an empty magazine should wake the rifle.
 fn bladesOut(){
     if !handBlade() || knifeDraw()!=1000 || !escortCount {return 0;}
     let i=0;
@@ -62,7 +135,7 @@ fn bladesOut(){
 fn checkBladeDraw(){
     resetGame(TITLE);beginVanguard();
     let a=guardAt(0);let lead=alloc(24);gr_copy(lead,a,24);
-    if !bladesOut() || planarDistance(a,player)<27000 || lineFront!=lineDistance || fogLift<300 {return 223;}
+    if !bladesOut() || planarDistance(a,player)<500000 || lineFront!=lineDistance || fogLift<300 {return 223;}
     walkTicks(128,9);
     if raised!=1000 || ADS || fired || guardHitsCount() {return 224;}
     walkTicks(0,10);walkTicks(64,15);
@@ -72,13 +145,14 @@ fn checkBladeDraw(){
     ammo=0;walkTicks(256|64,140);
     if ammo || refill || fired || distance(lead,a) || engagement || advanceDistance {return 227;}
     walkTicks(1,269);walkTicks(0,350);
-    if !engagement || approachTicks || distance(lead,a) || guardHitsCount() || !bladesOut() {return 228;}
+    if engagement || approachTicks || distance(lead,a) || guardHitsCount() || !bladesOut() {return 228;}
 
     // A ballistic ray must still deflect from a personal shield even
     // though normal player controls can no longer fire in this phase.
-    resetGame(TITLE);beginVanguard();fire();
+    resetGame(TITLE);beginDrill(lineDistance-14000);
+    game_vector(lead,game_x(a),game_y(a)+1140,game_z(a));pointAt(lead);fire();
     if shotKind!=PERSONAL || guardIndex || personalBlocks!=1 || engagement ||
-       traceDepth<27000 || traceDepth>=lineDistance {return 229;}
+       traceDepth<13000 || traceDepth>=14000 {return 229;}
     let b=ricochet(0);let m=guardHit(0);
     if distance(m,b) || load64(b+72)!=1 ||
        game_x(b+24)*game_x(m+64)+game_y(b+24)*game_y(m+64)+game_z(b+24)*game_z(m+64)<=0 {return 46;}
@@ -94,8 +168,8 @@ fn checkBladeDraw(){
     game_freecam_set(sight,x,y+1290,z,marchYaw,roadPitch);
     if groundRay(lineDistance)>=lineDistance {return 231;}
     walkTicks(64,1);
-    if !sightGuard(lineDistance) || guardIndex || fired || advanceDistance || game_y(player)!=y ||
-       game_y(sight)-y>1710 || guardDepth<27000 {return 232;}
+    if !screened(a,2000) || fired || advanceDistance || game_y(player)!=y ||
+       game_y(sight)-y>1710 || game_y(sight)-y<1400 {return 232;}
     return 0;
 }
 
@@ -105,13 +179,25 @@ fn checkFooting(track){
     let a=escortSuit(0);let g=suitWalk(a);
     let at=track+96;let prev=track+24;
     let side= -load64(g+32);let joint=4;
+    let running=load64(g+56)== -2;let phase=load64(g+40);
+    if running {side= -1;if phase>=180000 {side=1;}}
     if side>0 {joint=7;}
     let foot=pieceAt(a,joint);let sole=boot(g,side);
-    offsetPose(at,foot,foot+24,0,-84,50);
-    if distance(at,sole)>9 || game_abs(game_y(at)-terrainAt(game_x(at),game_z(at)))>6 {return 201;}
+    if running && phase%180000>=86000 {
+        // Both soles leave the ground during the flight part of a run.
+        store64(track,0);
+    }else{
+        // During the roll at least one end, heel or toe, is in contact
+        // with the slope. The planted footprint cannot slide in XZ.
+        offsetPose(at,foot,foot+24,0,-84,132);
+        let heel=game_y(at)-terrainAt(game_x(at),game_z(at));
+        offsetPose(at,foot,foot+24,0,-84,-123);
+        let toe=game_y(at)-terrainAt(game_x(at),game_z(at));
+        if game_abs(game_min(heel,toe))>10 {return 201;}
+        if load64(track)==side && planarDistance(sole,prev)>9 {return 203;}
+        store64(track,side);gr_copy(prev,sole,24);
+    }
     if distance(pieceAt(a,4),pieceAt(a,7))<140 {return 202;}
-    if load64(track)==side && distance(at,prev)>9 {return 203;}
-    store64(track,side);gr_copy(prev,at,24);
     if load64(g+152)==tick {
         if load64(a+104)!=tick || planarDistance(a+80,g+128)>1 {return 204;}
         store64(track+8,load64(track+8)+1);

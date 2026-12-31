@@ -67,7 +67,7 @@ fn enfeilPortrait(){
             while k>=0 {
                 let depth=z-32600+k*(25+j%3);
                 game_vector(a,x,terrainAt(x,depth),depth);
-                escortPose(f,a,-x*4,950,j);
+                escortPose(f,a,-x*4,950,j,0);
                 k=k-1;
             }
         }else {runningPose(a,x*2,strideAngle);}

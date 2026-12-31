@@ -1,4 +1,4 @@
-// Shared packet for the GL 4.5 / WebGL2 hosts. See shaders/common.glsl.
+// World uniforms for the programmable scene. See shaders/common.flex.
 // Vectors 10..29 follow the exact order of the five PuppyCAD mounts.
 import "simulation.flex";
 import "hud.flex";
@@ -6,6 +6,7 @@ import "wreck_mesh.flex";
 import "terrain_draw.flex";
 import "air_draw.flex";
 import "line_draw.flex";
+import "lighting.flex";
 
 global frame=0;
 global overhead=0;
@@ -127,8 +128,12 @@ fn drawFrame(w,h) {
     // Bank the camera basis in world space so near and distant surfaces
     // move with the eye. Keep the underlying look controller independent.
     let cr=fixed3_cos(bank);let sr=fixed3_sin(bank);
-    if exteriorVisible() {selectGround(camera,w,h,focal,s,c,fy,cp,sr,cr);}
     let ux= -s*fy/1000000;let uz=c*fy/1000000;
+    // The local eye rolls about the sight axis, after yaw and pitch.
+    if !engine_position(battleScene,battleHead,game_x(camera),game_y(camera),game_z(camera)) ||
+       !engine_rotation(battleScene,battleHead,pitch,-yaw,0) ||
+       !engine_rotation(battleScene,battleEyes,0,0,bank) ||
+       !engine_fps_lens(battleLens,focal*1000,10,3000000) {return 0;}
     vertex4(1,(c*cr+ux*sr)/1000000,cp*sr/1000000,(s*cr+uz*sr)/1000000,w*1000000/h,1000000);
     vertex4(2,(ux*cr-c*sr)/1000000,cp*cr/1000000,(uz*cr-s*sr)/1000000,focal*1000,1000000);
     vertex4(3,s*cp/1000000,fy,-c*cp/1000000,ADS*1000,1000000);
@@ -205,5 +210,6 @@ fn drawFrame(w,h) {
     vertex4(369,blastTicks*1000/60,blastHeight(),ruptureStep*60,wreckLaunched*1000,1000);
     vertex4(370,plumeHeight(),pitRadius,terrainAt(game_x(charge),game_z(charge)),craterView*1000,1000);
     if aboard {drawCabin();}else {gr_zero(frame+371*16,16);}
+    if !battleLighting(battleScene,camera,stormBreak(),s*cp/1000000,fy,-c*cp/1000000) {return 0;}
     return frame;
 }

@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ./tools/compiler.sh
+export FLEXSCRIPT_LIB="$PWD/flexscript/libs"
 build/flexc tests/simulation.flex -o build/check
 build/check
 echo 'Native simulation passed'
@@ -35,11 +36,14 @@ node tests/check.mjs "$@"
 ./run.sh --capture build/check-pit.png pit 190 1280 720
 ./run.sh --capture build/check-wreck.png demo 1401 1280 720
 ./run.sh --capture build/check-line.png drill 1 1280 720
-./run.sh --capture build/check-personal.png drill 962 1280 720
-./run.sh --capture build/check-knife.png drill 812 1280 720
-./run.sh --capture build/check-parry.png drill 999 1280 720
-./run.sh --capture build/check-thrust.png drill 1084 1280 720
-./run.sh --capture build/check-finish.png drill 1295 1280 720
+./run.sh --capture build/check-climb.png drill 3650 1280 720
+./run.sh --capture build/check-ridge.png drill 3900 1280 720
+./run.sh --capture build/check-plain.png drill 4440 1280 720
+./run.sh --capture build/check-knife.png drill 5370 1280 720
+./run.sh --capture build/check-personal.png drill 5556 1280 720
+./run.sh --capture build/check-parry.png drill 5591 1280 720
+./run.sh --capture build/check-thrust.png drill 5674 1280 720
+./run.sh --capture build/check-finish.png drill 5830 1280 720
 # The plate lands on tick 74 of this take, on the missile-scarred field.
 ./run.sh --capture build/check-mud-before.png mud2 68 1280 720
 ./run.sh --capture build/check-mud.png mud2 95 1280 720
@@ -47,17 +51,18 @@ node tests/check.mjs "$@"
 ./run.sh --capture build/check-rut.png mud2 225 1280 720
 ./run.sh --capture build/check-parked.png crash 53 1280 720
 ./run.sh --capture build/check-crash.png crash 75 1280 720
-if command -v glslangValidator >/dev/null; then
-    for shader in game/shaders/*.{vert,frag}; do
-        { printf '#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n'; cat game/shaders/common.glsl "$shader"; } |
-            glslangValidator --stdin -S "${shader##*.}"
-    done
-    echo 'All WebGL2 shaders compiled'
-fi
 if [[ "${1:-}" == --all ]]; then
     python3 tests/cad.py
     python3 tests/window.py
     python3 tools/web.py
+    if command -v glslangValidator >/dev/null; then node tests/shaders.mjs build/game.wasm; fi
     node tests/browser.mjs "$@"
     python3 tests/frames.py "$@"
+    if [[ " $* " == *" --gpu "* ]]; then
+        node tests/browser.mjs "$@" --webgpu
+        python3 tests/frames.py "$@" --webgpu
+    fi
+elif command -v glslangValidator >/dev/null; then
+    python3 -c 'from tools.web import compile_game; compile_game("build/check-gpu.wasm")'
+    node tests/shaders.mjs build/check-gpu.wasm
 fi

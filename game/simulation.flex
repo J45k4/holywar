@@ -25,6 +25,7 @@ global LOST=4;
 global state=0;
 global player=0;
 global ground=0;
+global marchBounds=0;
 global sight=0;
 global input=0;
 global clock60=0;
@@ -114,6 +115,13 @@ fn startEngine() {
     game_solid(ground,80000,base,-90000,90000,9000,110000);
     game_solid(ground,-90000,base,-90000,90000,9000,-80000);
     game_solid(ground,-90000,base,101000,90000,9000,110000);
+    // Keep the landing perimeter during the assault. After the blast
+    // the same controller can walk out onto the highlands in any heading.
+    marchBounds=game_solids(4);
+    game_solid(marchBounds,-750000,base,-750000,-740000,36000,750000);
+    game_solid(marchBounds,740000,base,-750000,750000,36000,750000);
+    game_solid(marchBounds,-750000,base,-750000,750000,36000,-740000);
+    game_solid(marchBounds,-750000,base,740000,750000,36000,750000);
     sight=game_freecam(0,1500,59000,0,19600,5200);
     shot=alloc(24);rifleMarks=alloc(4*32);input=game_input();clock60=game_clock(60,8);
     resetGame(TITLE);
@@ -196,9 +204,9 @@ fn resetRange() {
     ADS=0;recoil=0;cooldown=0;speedX=0;speedZ=0;stride=0;moving=0;sprint=0;
     rifleBlocks=0;fired=0;shotKind=0;hitAge=999;hurtFlash=0;
     spireX=0;spireZ=0;altitude=10000;
-    resetMission();resetShock();resetField();resetHelmet();resetStance();initWreck();
+    resetMission();resetShock();resetField();resetHelmet();resetStance();
     game_place(player,0,0,59000);
-    terrainInit();resetSquad();store64(player+48,1);
+    terrainInit();initWreck();resetSquad();store64(player+48,1);
     game_freecam_set(sight,0,1290,59000,0,19600);
     game_input_clear(input);game_clock_reset(clock60);
     game_vector(shot,0,0,0);
@@ -284,23 +292,19 @@ fn walkPlayer(held,press) {
     if turning || pitch {game_freecam_look(sight,turning*(1400-ADS),pitch*(1180-ADS*85/100));}
     let running=(held&32) && f>0 && !(held&192) && !refill && !planting;
     let aim=(held&128) && !refill && !planting;
-    if marchAge {
-        running=running && approachTicks>=duelStart;
-        aim=0;
-    }
+    if marchAge {aim=0;}
     sprint=approach(sprint,running*1000,90);
     ADS=approach(ADS,aim*1000,115);
     let speed=86+sprint*64/1000-ADS*47/1000;
     if marchAge {
-        speed=29+sprint*48/1000;
-        // Seeing the army in the distance must not slow the walk.
-        // Shorten the stride only when actually meeting the swordsman.
-        if f>0 && approachTicks<duelStart {
-            let near=easeFlight(4750-planarDistance(player,guardAt(0)),2970);
-            speed=game_min(speed,29-near*20/1000);
-        }
-        if approachTicks>=duelStart && !breached && (held&15)==1 {
-            let a=guardAt(0);let dx=game_x(a)-game_x(player);let dz=game_z(a)-game_z(player);
+        // Run across the open ground, then ease down to a measured
+        // fighting step over the last few metres of the approach.
+        nearestGuard=findNearestGuard();
+        let a=guardAt(nearestGuard);let range=planarDistance(player,a);
+        let travel=easeFlight(range-16800,13200);
+        speed=29+(10+sprint*65/1000)*travel/1000;
+        if range<16800 && !breached && (held&15)==1 {
+            let dx=game_x(a)-game_x(player);let dz=game_z(a)-game_z(player);
             let dir=game_freecam_yaw(sight);
             let depth=(dx*fixed3_sin(dir)-dz*fixed3_cos(dir))/1000000;
             let side=(dx*fixed3_cos(dir)+dz*fixed3_sin(dir))/1000000;
@@ -308,8 +312,8 @@ fn walkPlayer(held,press) {
                 speed=game_min(speed,game_max(0,(depth-bladeSpace)/5));
             }
         }
-        if approachTicks>=duelStart && !breached && (held&64) && !(held&32) &&
-           (bladeTravel || guardIndex>=0 || planarDistance(guardAt(0),player)<cutRange) {speed=game_min(speed,10);}
+        if range<16800 && !breached && (held&64) && !(held&32) &&
+           (bladeTravel || guardIndex>=0 || range<cutRange) {speed=game_min(speed,10);}
         if breached {speed=speed*easeFlight(breached-18,24)/1000;}
     }
     // Slow the target velocity before rotating it so oblique headings
@@ -321,8 +325,15 @@ fn walkPlayer(held,press) {
     let yaw=game_freecam_yaw(sight);
     let s=fixed3_sin(yaw);let c=fixed3_cos(yaw);
     let accel=18;if !game_grounded(player) {accel=4;}
-    speedX=approach(speedX,(f*s+r*c)*speed/1000000,accel);
-    speedZ=approach(speedZ,(-f*c+r*s)*speed/1000000,accel);
+    let vx=(f*s+r*c)*speed;let vz=(-f*c+r*s)*speed;
+    if marchAge {
+        // A fraction of a millimetre per tick would drift metres on a
+        // half-kilometre walk. Preserve it without steering at the line.
+        vx=vx+marchRemainderX;vz=vz+marchRemainderZ;
+        marchRemainderX=vx%1000000;marchRemainderZ=vz%1000000;
+    }
+    speedX=approach(speedX,vx/1000000,accel);
+    speedZ=approach(speedZ,vz/1000000,accel);
     if !collapsed {fieldDrag(gap,limit);}
     let wasGrounded=game_grounded(player);
     let jump=0;if press&16 {jump=103;}
@@ -331,9 +342,11 @@ fn walkPlayer(held,press) {
         gravity=1;jump=game_min(12,jump);
         store64(player+40,game_clamp(load64(player+40),-11,13));
     }
-    game_walk(player,ground,speedX,speedZ,jump,gravity);
+    let bounds=ground;
+    if marchAge {bounds=marchBounds;}
+    game_walk(player,bounds,speedX,speedZ,jump,gravity);
     avoidLanders();
-    if marchAge {respectLine(held);}
+    if marchAge && advanceDistance>lineFront-5000 {respectLine(held);}
     let floor=terrainAt(game_x(player),game_z(player));
     if walkingDeck>=0 {floor=deckFloor;}
     if game_y(player)<=floor || (wasGrounded && !jump && game_y(player)-floor<210) {
@@ -344,7 +357,7 @@ fn walkPlayer(held,press) {
     if marchAge && !approachTicks {gaitScale=27;}
     moving=approach(moving,game_grounded(player)*game_min(1000,run*gaitScale),140);
     let old=stride;
-    let gait=42;if marchAge {gait=253;}
+    let gait=42;if marchAge {gait=253-game_clamp((run-30)*2,0,140);}
     stride=(stride+run*gait*game_grounded(player))%360000;
     if marchAge && stride/180000!=old/180000 && run>6 {
         localSound(4,95,763+stride%84);

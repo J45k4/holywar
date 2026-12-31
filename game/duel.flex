@@ -5,7 +5,6 @@ global guardHits=0;
 global hitSlots=12;
 global guardHitBytes=128;
 global duelScratch=0;
-global duelStart=305;
 // Separate the free reach from the slower travel inside the field.
 // Leave room for the crossed blades between the two bodies.
 global bladeSpace=1180;
@@ -31,9 +30,6 @@ global parriedAt=0;
 global cutLanded=0;
 global clash=0;
 global clashTime= -10000;
-global footPhase=0;
-global duelistStep=0;
-global sideStep=0;
 global guardReady=0;
 global duelView=0;
 global breached=0;
@@ -50,9 +46,9 @@ fn resetDuel(){
     while i<hitSlots {store64(guardHit(i)+24,-10000);i=i+1;}
     personalBlocks=0;resetBodies();
     bladeTravel=0;bladeTarget= -1;bladeBounce=0;bladeWait=0;raised=0;
-    extension=0;quickCut=0;sideStep=0;guardReady=0;duelView=0;
+    extension=0;quickCut=0;guardReady=0;duelView=0;
     gr_zero(knifeMark,guardHitBytes);game_vector(knifePoint,0,0,0);
-    counter=0;counterRest=0;counterBlocks=0;footPhase=0;duelistStep=0;
+    counter=0;counterRest=0;counterBlocks=0;
     breached=0;breachIndex= -1;cuts=0;
     parriedAt=0;cutLanded=0;clashTime= -10000;game_vector(clash,0,0,0);
 }
@@ -140,42 +136,23 @@ fn guardHitsCount(){return personalBlocks+cuts+flankBlocks;}
 fn respectLine(held){
     let i=0;
     while i<guardCount {
-        let a=guardAt(i);let dx=game_x(player)-game_x(a);let dz=game_z(player)-game_z(a);
-        let d2=dx*dx+dz*dz;
-        if !load64(a+56) && d2<bladeSpace*bladeSpace {
-            // Pressing straight into a facing opponent should stop us
-            // toe to toe. Strafing and oblique approaches still slide.
-            if (held&15)==1 && !i && (dx*speedX+dz*speedZ)<0 &&
-               game_abs(dx*speedZ-dz*speedX)<150*fixed3_root(speedX*speedX+speedZ*speedZ) {
-                dx=dx-speedX;dz=dz-speedZ;d2=dx*dx+dz*dz;
-                speedX=0;speedZ=0;
+        if i>=vanguard && !((i-vanguard)%companySize()) && outsideCompany(i,player,bladeSpace) {
+            i=i+companySize();
+        }else{
+            let a=guardAt(i);let dx=game_x(player)-game_x(a);let dz=game_z(player)-game_z(a);
+            let d2=dx*dx+dz*dz;
+            if !load64(a+56) && d2<bladeSpace*bladeSpace {
+                // Pressing straight into a facing opponent should stop us
+                // toe to toe. Strafing and oblique approaches still slide.
+                if (held&15)==1 && i==nearestGuard && (dx*speedX+dz*speedZ)<0 &&
+                   game_abs(dx*speedZ-dz*speedX)<150*fixed3_root(speedX*speedX+speedZ*speedZ) {
+                    dx=dx-speedX;dz=dz-speedZ;d2=dx*dx+dz*dz;
+                    speedX=0;speedZ=0;
+                }
+                let d=game_max(1,fixed3_root(d2));
+                store64(player,game_x(a)+dx*bladeSpace/d);store64(player+16,game_z(a)+dz*bladeSpace/d);
             }
-            let d=game_max(1,fixed3_root(d2));
-            store64(player,game_x(a)+dx*bladeSpace/d);store64(player+16,game_z(a)+dz*bladeSpace/d);
-        }
-        i=i+1;
-    }
-}
-// Meet a head-on advance with a short lateral step. The footwork
-// belongs to the swordsman. It never turns the camera or steers the blade.
-fn intercept(held){
-    let a=guardAt(0);let step=0;
-    let yaw=game_freecam_yaw(sight);
-    let s=fixed3_sin(yaw);let c=fixed3_cos(yaw);
-    if !counter && !bladeTravel && (held&15)==1 {
-        let x=game_x(a)-game_x(player);let z=game_z(a)-game_z(player);
-        let depth=(x*s-z*c)/1000000;let lateral=(x*c+z*s)/1000000;
-        if depth>1010 && depth<2510 && game_abs(lateral)<765 {
-            step=game_clamp(-lateral/4,-22,22);
-        }
-    }
-    sideStep=approach(sideStep,step,4);
-    if sideStep && !counter && !bladeTravel {
-        let x=game_x(a)+c*sideStep/1000000;let z=game_z(a)+s*sideStep/1000000;
-        let y=terrainAt(x,z);
-        if game_abs(y-game_y(a))<92 {
-            game_vector(a,x,y,z);
-            footPhase=footPhase+game_abs(sideStep);
+            i=i+1;
         }
     }
 }
@@ -200,7 +177,7 @@ fn blockPoint(p,side,height,depth){
                 game_z(sight)+(side*s-forward*c)/1000000);
 }
 // Meet the cut a little higher or lower on a crater lip. The same
-// displacement is applied to the first-person hand in guard.vert.
+// displacement is applied to the first-person hand in guard_vertex.flex.
 fn blockHeight(){
     if !counter {return 0;}
     let rise=game_y(guardAt(0))-game_y(player);
@@ -253,22 +230,11 @@ fn cutThreat(){
     return counterRest+cutBegin-counter<=feed;
 }
 fn closeGuard(){
-    let a=guardAt(0);let dx=game_x(player)-game_x(a);let dz=game_z(player)-game_z(a);
-    let d=game_max(1,fixed3_root(dx*dx+dz*dz));
-    let step=0;
-    // A close approach provokes a cut immediately. If the player
-    // hangs back, the guard takes the initiative after closing ranks.
-    if d>1295 && d<27000 && counter<19 && !counterRest && (d<2190 || approachTicks>480) {
-        step=game_min(24,(d-1280)/12);
-    }
-    duelistStep=approach(duelistStep,step*40,90);
-    if step {
-        let x=game_x(a)+dx*step/d;let z=game_z(a)+dz*step/d;
-        game_vector(a,x,terrainAt(x,z),z);
-        footPhase=footPhase+step;
-    }
+    // Their boots stay in formation. Only a player within sword reach
+    // can provoke a cut, no matter how long the player watches them.
+    let a=guardAt(0);let d=planarDistance(a,player);
     if counterRest {counterRest=counterRest-1;}
-    if !counter && !counterRest && d<cutRange && approachTicks>duelStart+20 {
+    if !counter && !counterRest && d<cutRange {
         counter=1;parriedAt=0;cutLanded=0;worldSound(27,a,304,1630);
     }else if counter {
         counter=counter+1;
@@ -342,10 +308,8 @@ fn bladeTick(held,press){
     if bladeWait {bladeWait=bladeWait-1;}
     if bladeBounce {bladeBounce=bladeBounce-1;}
     raised=approach(raised,((held>>7)&1)*1000,blockRate);
-    if approachTicks>=formedAt {intercept(held);}
-    if approachTicks>=duelStart {
-        let alert=approachTicks>=451 || planarDistance(guardAt(0),player)<2150;
-        guardReady=approach(guardReady,alert*1000,27);
+    if approachTicks {
+        guardReady=approach(guardReady,easeFlight(4280-planarDistance(guardAt(0),player),2180),27);
         closeGuard();
     }
     if state!=LIVE {return 0;}
@@ -374,7 +338,7 @@ fn bladeTick(held,press){
     }
     let a=guardAt(bladeTarget);let d=game_max(1,planarDistance(a,player));
     let closing=((game_x(a)-game_x(player))*speedX+(game_z(a)-game_z(player))*speedZ)/d;
-    if quickCut || 8+closing+(bladeTarget==0)*duelistStep/40>29 || !game_grounded(player) {
+    if quickCut || 8+closing>29 || !game_grounded(player) {
         return rejectBlade();
     }
     bladeTravel=bladeTravel+1;

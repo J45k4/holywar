@@ -9,7 +9,7 @@ from squad import body, rig, Kit
 import armour
 from kit_pose import SHOULDER, ELBOW, PALM, sleeve_fit
 
-# Surface numbers shared with transport.frag.
+# Surface numbers shared with transport_fragment.flex.
 METAL, CLOTH, RUBBER, LAMP, SIGNAL, MARK, DECK, WARNING, DISPLAY, GLASS, ID, LED = range(1, 13)
 graphite = 0x242b2f
 black = 0x121619

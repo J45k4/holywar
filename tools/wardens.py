@@ -6,7 +6,7 @@ from mesh import add, sub, mul, cross, unit
 from shapes import Shapes
 from armour import bracer
 
-# Material slots shared with guard.frag.
+# Material slots shared with guard_fragment.flex.
 CLOTH, PLATE, PLEAT, TRIM, STEEL, EYE, SKIN, IVORY, HIDE, INK = range(10)
 coat, lining, black = 0x242931, 0x15191D, 0x101419
 iron, edge, silver = 0x323A44, 0x647078, 0xA6ACB0
@@ -326,6 +326,65 @@ def build_guard(detail):
         arm(s,side,detail)
     s.write(Path('assets/warden.mesh' if detail else 'assets/rank.mesh'))
 
+def distant_guard():
+    """Low-cost, closed silhouettes for guards beyond 47.5 m."""
+    s=Shapes()
+    # Broad iron brim, pitched crown, hood and the angular plate at
+    # either shoulder. Keep the same pivots as the closer meshes.
+    s.joint=1
+    s.section([(0,1.708,.009,.303,.303),(0,1.746,.009,.305,.305),
+               (0,1.903,.009,.018,.018)],edge,PLATE,8)
+    s.tube((0,1.431,0),(0,1.733,.024),.122,black,PLEAT,5,.138)
+    s.joint=0
+    s.section([(0,.79,0,.218,.14),(0,1.39,0,.282,.15),
+               (0,1.52,0,.153,.102)],coat,PLEAT,6)
+    s.joint=6
+    s.section([(0,.274,0,.308,.21),(0,.96,0,.212,.147)],lining,CLOTH,6)
+    for d in (-1,1):
+        s.joint=4 if d<0 else 5
+        s.tube((.169*d,.012,-d*.055),(.12*d,.61,0),.09,black,HIDE,4,.101)
+        s.joint=2 if d<0 else 3
+        s.section([(.34*d,.835,.115,.069,.061),(.243*d,1.374,.012,.116,.107),
+                   (.204*d,1.498,0,.093,.092)],iron,PLATE,5)
+    s.joint=14
+    s.tube((-.312,.92,.116),(-.89,.215,.425),.022,silver,STEEL,3,.007)
+    s.write(Path("assets/host.mesh"))
+
+
+def standard():
+    """A split silk banner lashed to a shouldered bronze-tipped pole."""
+    s=Shapes()
+    pole=(.244,0,-.196)
+    def at(x,y,z=0):
+        return add(pole,(x,y,z))
+    s.tube(at(0,.66),at(0,5.83),.032,iron,PLATE,8,.026)
+    s.tube(at(-.76,5.67),at(.76,5.67),.024,bronze,TRIM,8)
+    for side in (-1,1):
+        s.tube(at(.67*side,5.67),at(.82*side,5.67),.055,brass,TRIM,8,.008)
+        s.tube(at(0,5.8),at(.109*side,6.001),.032,brass,TRIM,6)
+        s.tube(at(.109*side,6.001),at(0,6.30),.032,brass,TRIM,6,.007)
+    for y in (1.07,1.43,5.54,5.78):
+        s.tube(at(0,y),at(0,y+.078),.05,brass,TRIM,8)
+    # Each tail has its own centre seam, so the bottom slit opens
+    # under wind load. The top vertices never leave the crossbar.
+    for side in (-1,1):
+        s.joint=1 if side<0 else 2
+        rows=[]
+        for j in range(25):
+            t=j/24
+            row=[]
+            for i in range(9):
+                f=i/8
+                hem=.48*(1-f)**2+.13*sin(i*1.35)**4
+                row.append(at(side*(.636*f+.066*t**7),5.65-3.20*t+hem*t**7,.039))
+            rows.append(row)
+        sheet(s,rows,0x852D25,CLOTH)
+        s.joint=3
+        rows=[[at(side*(.613+.086*q),5.67-2.27*j/27,-.015) for q in (0,1)] for j in range(28)]
+        sheet(s,rows,0x29232A,CLOTH)
+    s.write(Path("assets/standard.mesh"))
+
+
 def knife():
     # The origin sits in the palm. Both the squad's articulated hand and
     # the player's viewmodel carry this blade, with separate animations.
@@ -393,5 +452,7 @@ def gauntlet(out=Path('assets')):
 if __name__ == '__main__':
     build_guard(True)
     build_guard(False)
+    distant_guard()
+    standard()
     knife()
     gauntlet()

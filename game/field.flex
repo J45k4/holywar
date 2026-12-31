@@ -43,7 +43,7 @@ fn advanceBattleClock(){
     battleFraction=battleFraction-1000;tick=tick+1;return 1;
 }
 
-// Same cylinder and ellipsoidal crown as field.vert. The local metric
+// Same cylinder and ellipsoidal crown as field_vertex.flex. The local metric
 // turns both into a circle in XZ plus a scaled vertical distance above the seam.
 fn shieldBase(){return altitude+hullTop*78/100;}
 fn shieldCap(){return hullTop*22/100+4000;}

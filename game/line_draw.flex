@@ -1,5 +1,8 @@
-// Line is independent of the full 16 KiB Frame. Index the instances by
-// their original simulation IDs so changing detail never changes a pose.
+// The two 16 KiB uniform blocks carry articulated fighters only.
+// Stream the other guards as static stances at two mesh resolutions.
+// A change of detail never changes the soldier's world ID or position.
+global poseSlots=160;
+global packedArmy= -1;
 global lineUniforms=0;
 global skeletons=0;
 global shieldsDrawn=0;
@@ -7,9 +10,11 @@ global litActors=0;
 global nearGuards=0;
 global farGuards=0;
 global visibleFiles=0;
+global armyGroup=0;
+global guardNodes=0;
 fn linePacket(){return lineUniforms;}
 fn lineBytes(){return 997*16;}
-fn boneBytes(){return guardCount*80;}
+fn boneBytes(){return poseSlots*80;}
 fn bonePacket(){return skeletons;}
 fn glanceQuads(){return shieldsDrawn;}
 fn frontCount(){return nearGuards;}
@@ -31,6 +36,8 @@ fn illuminate(id,mode,amount){
     }
     if i>=hitSlots {return 0;}
     store64(litActors+i*8,id);shieldsDrawn=i+1;
+    let wearer=guardAt(id);
+    airVector(lineSlot(345+i),wearer,load64(wearer+40),1000);
     line4(877+i,id*1000,mode*1000,amount,0,1000);
     fitField(id);
     let b=517+i*volumeCount*2;
@@ -61,6 +68,64 @@ fn drawBoots(j,g,fallen){
         k=k+1;side=side+2;
     }
 }
+// The standard bearers and their banners share the same roots.
+fn packCompanies(){
+    let i=0;
+    while i<companies {
+        line4(328+i,companyX(i),companyZ(i),0,0,1000);
+        let bearer=guardAt(companyStart(i)+frontStandard());
+        airVector(lineSlot(357+i),bearer,load64(bearer+40),1000);
+        i=i+1;
+    }
+    line4(343,companyPitch,filePitch,rowPitch,rankAisle,1000);
+    line4(344,companies,companyFiles,companyRows,vanguard,1);
+    i=vanguard;
+    while i<guardCount {
+        let a=guardAt(i);
+        placeRank(load64(guardNodes+16*i),a,i);
+        let flag=load64(guardNodes+16*i+8);
+        if flag {placeRank(flag,a,i);}
+        i=i+1;
+    }
+    packedArmy=hillVersion();
+}
+fn drawFighter(j,slot,show){
+    let a=guardAt(j);let pose=poseGuard(j);let k=0;
+    while k<5 {
+        let at=pose+32*k;
+        airVector(skeletons+slot*80+k*16,at,load64(at+24),1000000);
+        if j<vanguard {
+            let rig=fighterPose(j)+32*k;
+            airVector(lineSlot(890+5*j+k),rig,load64(rig+24),1000000);
+        }
+        k=k+1;
+    }
+    if j<vanguard {
+        drawBoots(j,guardWalk(j),load64(a+56)!=0);
+        k=0;
+        while k<6 {
+            let q=fighterPose(j)+160+32*k;
+            airVector(lineSlot(923+6*j+k),q,load64(q+24),1000000);
+            k=k+1;
+        }
+    }
+    let yaw=load64(pose+168);let drop=0;
+    if load64(a+56) {drop=easeFlight(tick-load64(a+56),66);}
+    line4(9+2*slot,fixed3_sin(yaw),fixed3_cos(yaw),drop*1000,j*1000000,1000000);
+    if show {
+        let d=distance(viewOrigin,a);
+        let index=nearGuards;
+        if d<6650 || (j<vanguard && d<13500) {nearGuards=nearGuards+1;}
+        else {index=poseSlots-1-farGuards;farGuards=farGuards+1;}
+        render_float(lineSlot(468)+index*4,slot,1);
+    }
+}
+fn stormBreak(){
+    if blastTicks && trackCollapse==1 && !caught && !craterView && (state==LIVE || marchAge || state==PAUSE) {
+        return easeFlight(age-turnBegin,marchStart-turnBegin);
+    }
+    return 0;
+}
 fn drawLine(){
     if !lineUniforms {
         lineUniforms=gr_zero(alloc(lineBytes()),lineBytes());
@@ -68,14 +133,11 @@ fn drawLine(){
     }
     shieldsDrawn=0;
     nearGuards=0;farGuards=0;visibleFiles=0;
-    let calm=0;
-    if blastTicks && trackCollapse==1 && !caught && !craterView && (state==LIVE || marchAge || state==PAUSE) {
-        calm=easeFlight(age-turnBegin,marchStart-turnBegin);
-    }
+    let calm=stormBreak();
     line4(0,calm,fogLift,engagement*1000/60,approachTicks*1000/60,1000);
+    line4(2,(lineFront && !craterView)*1000,0,0,bladeBounce*1000/54,1000);
     if !calm {line4(5,0,0,0,0,1);return 0;}
     line4(1,roadCos,roadSin,roadSin,-roadCos,1000000);
-    line4(2,0,duelistStep,footPhase,bladeBounce*1000/54,1000);
     line4(3,knifeDraw(),bladeTravel*1000/thrustTicks,extension*1000/reachTicks,raised,1000);
     line4(4,counter,breachIndex,breached,bladeTarget,1);
     line4(5,guardCount*(lineFront>0),escortCount,guardHitsCount(),marchAge,1);
@@ -92,41 +154,40 @@ fn drawLine(){
         airVector(lineSlot(b+2),f+56,load64(f+80),1000000);
         j=j+1;
     }
-    if !lineFront {return 0;}
+    if !lineFront {engine_flags(battleScene,armyGroup,ENGINE_HIDDEN);return 0;}
     if handBlade() {visibleFiles=escortCount;}
+    if packedArmy!=hillVersion() {packCompanies();}
+    // Always publish the front roots, even when the terrain hides
+    // them. Slots 0..4 are also used by the close-range effects.
+    j=0;
+    while j<vanguard {
+        let a=guardAt(j);
+        airVector(lineSlot(8+j*2),a,load64(a+40),1000);
+        j=j+1;
+    }
+    let along=alongRoad(viewOrigin)-lineFront;
+    if along< -248000 {engine_flags(battleScene,armyGroup,ENGINE_HIDDEN);return 0;}
+    engine_flags(battleScene,armyGroup,0);
+    let used=vanguard;
     j=0;
     while j<guardCount {
-        let a=guardAt(j);let b=8+2*j;
-        airVector(lineSlot(b),a,load64(a+40),1000);
-        let pose=poseGuard(j);let k=0;
-        while k<5 {
-            let at=pose+32*k;
-            airVector(skeletons+j*80+k*16,at,load64(at+24),1000000);
-            if j<vanguard {
-                let rig=fighterPose(j)+32*k;
-                airVector(lineSlot(890+5*j+k),rig,load64(rig+24),1000000);
-            }
-            k=k+1;
+        let a=guardAt(j);
+        let r2=dist2(game_x(a)-game_x(viewOrigin),0,game_z(a)-game_z(viewOrigin));
+        // Hand off only the closest fighters to the articulated rig.
+        // The scene handles frustum tests, range and LOD for the reserves.
+        let close=j<vanguard || ((r2<8900*8900 || j==breachIndex) && used<poseSlots && visibleSphere(a,2350));
+        if j>=vanguard {
+            let at=guardNodes+j*16;
+            engine_flags(battleScene,load64(at),close*ENGINE_HIDDEN);
+            if load64(at+8) {engine_flags(battleScene,load64(at+8),(load64(a+56)!=0)*ENGINE_HIDDEN);}
         }
-        if j<vanguard {
-            let g=guardWalk(j);
-            drawBoots(j,g,load64(a+56)!=0);
-            k=0;
-            while k<6 {
-                let q=fighterPose(j)+160+32*k;
-                airVector(lineSlot(923+6*j+k),q,load64(q+24),1000000);
-                k=k+1;
+        if close {
+            let slot=j;
+            if j>=vanguard {
+                slot=used;used=used+1;
+                airVector(lineSlot(8+2*slot),a,load64(a+40),1000);
             }
-        }
-        let yaw=load64(pose+168);let drop=0;
-        if load64(a+56) {drop=easeFlight(tick-load64(a+56),66);}
-        line4(b+1,fixed3_sin(yaw),fixed3_cos(yaw),drop*1000,j*1000000,1000000);
-        if visibleSphere(a,2350) {
-            let d=distance(viewOrigin,a);
-            let slot=nearGuards;
-            if d<6650 || (j<vanguard && d<13500) {nearGuards=nearGuards+1;}
-            else {slot=guardCount-1-farGuards;farGuards=farGuards+1;}
-            render_float(lineSlot(468)+slot*4,j,1);
+            drawFighter(j,slot,r2<246000*246000 && visibleSphere(a,2350));
         }
         j=j+1;
     }
@@ -155,4 +216,32 @@ fn drawLine(){
         airVector(lineSlot(b+2),m+64,load64(m+88)*1000000,1000000);
         j=j+1;
     }
+}
+
+fn placeRank(node,a,id){
+    engine_position(battleScene,node,game_x(a),game_y(a),game_z(a));
+    engine_rotation(battleScene,node,0,rankHeading(id),0);
+    engine_scale(battleScene,node,load64(a+40));
+}
+fn makeArmy(shader,rank,distant,banner){
+    let e=battleScene;
+    armyGroup=engine_group(e,exteriorGroup);if !armyGroup || guardCount<=vanguard {return 0;}
+    guardNodes=gr_zero(alloc(guardCount*16),guardCount*16);
+    let i=vanguard;let company=0;
+    while i<guardCount {
+        let offset=(i-vanguard)%companySize();
+        if !offset {company=engine_group(e,armyGroup);if !company {return 0;}}
+        let id=engine_drawable(e,company,shader,rank,20,ENGINE_TEST|ENGINE_WRITE,0);
+        if !id || !engine_instance(e,id,ENGINE_UPRIGHT,i,offset) ||
+           !engine_draw_distance(e,id,246000,47500,distant,1) {return 0;}
+        store64(guardNodes+i*16,id);
+        if standardBearer(i) {
+            let flag=engine_drawable(e,company,shader,banner,21,ENGINE_TEST|ENGINE_WRITE,2);
+            if !flag || !engine_instance(e,flag,ENGINE_UPRIGHT,i,offset) ||
+               !engine_draw_distance(e,flag,246000,0,0,0) {return 0;}
+            store64(guardNodes+i*16+8,flag);
+        }
+        i=i+1;
+    }
+    return engine_flags(e,armyGroup,ENGINE_HIDDEN);
 }

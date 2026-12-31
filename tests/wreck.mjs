@@ -6,9 +6,9 @@ function reader(e) {
   const f=p=>view.getFloat32(Number(p),true)
   const vec=(p,read=word)=>[0n,8n,16n].map(k=>read(p+k))
   function face(p,j) {
-    const face=e.polyFace(p,j)
+    const face=e.destruction_face(p,j)
     const start=word(face+24n)
-    return Array.from({length:word(face+32n)},(_,k)=>word(e.polyIndex(p,BigInt(start+k))))
+    return Array.from({length:word(face+32n)},(_,k)=>word(e.destruction_index(p,BigInt(start+k))))
   }
   return {word,f,vec,face}
 }

@@ -61,11 +61,11 @@ fn plumeHeight(){
     return game_min(blastHeight()+500,game_y(charge)+1000+age*2200);
 }
 // Both hosts report input changes, so a held key may have no further
-// event until it is released. Keep WASD through both camera handoffs
+// event until it is released. Keep WASD and sprint through both handoffs
 // while discarding any queued shot, jump or attempt to plant again.
 fn keepMovement(){
     game_input_pressed(input);
-    game_input_sample(input,game_input_held(input)&15);
+    game_input_sample(input,game_input_held(input)&47);
 }
 fn detonateCharge(){
     age=0;

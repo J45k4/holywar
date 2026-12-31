@@ -10,7 +10,10 @@ import assert from "node:assert/strict"
 const profile=await mkdtemp(resolve("build/web-test-"))
 const url=pathToFileURL(resolve("build/Rain-Spire.html")).href
 const hardware=process.argv.includes("--gpu")
-const gpu=hardware?["--enable-gpu","--use-angle=gl"]:
+const webgpu=process.argv.includes("--webgpu")
+const gpu=webgpu?["--enable-unsafe-webgpu","--disable-vulkan-surface","--enable-features=Vulkan,WebGPUService",
+  ...(hardware?["--use-angle=vulkan","--use-vulkan=native","--ignore-gpu-blocklist","--enable-webgpu-developer-features"]:
+    ["--use-angle=swiftshader","--use-vulkan=swiftshader","--enable-unsafe-swiftshader"])]:hardware?["--enable-gpu","--use-angle=gl"]:
   ["--use-angle=swiftshader","--enable-unsafe-swiftshader"]
 const chrome=spawn(process.env.CHROMIUM || "chromium",[
   "--headless=new","--mute-audio","--disable-audio-output","--no-first-run","--disable-default-apps","--disable-background-networking",
@@ -35,7 +38,10 @@ chrome.stdio[4].setEncoding("utf8").on("data",chunk=>{
       if(packet.error)p.reject(new Error(packet.error.message))
       else p.resolve(packet.result)
     }
-    if(packet.method==="Runtime.exceptionThrown")errors.push(packet.params.exceptionDetails.text)
+    if(packet.method==="Runtime.exceptionThrown") {
+      const details=packet.params.exceptionDetails
+      errors.push((details.exception?.description??details.text).slice(0,1000))
+    }
     if(packet.method==="Runtime.consoleAPICalled" && packet.params.type==="error")
       errors.push(packet.params.args.map(x=>x.value??x.description).join(" "))
   }
@@ -71,20 +77,10 @@ async function frames(n,step=0) {
 }
 async function rendered() {
   return evaluate(`(()=>{
-    const gl=document.querySelector("canvas").getContext("webgl2")
-    const frame=new Float32Array(1023*4)
-    gl.getBufferSubData(gl.UNIFORM_BUFFER,0,frame)
-    const traffic=new Float32Array(952*4)
-    const primary=gl.getParameter(gl.UNIFORM_BUFFER_BINDING)
-    gl.bindBuffer(gl.UNIFORM_BUFFER,gl.getIndexedParameter(gl.UNIFORM_BUFFER_BINDING,2))
-    gl.getBufferSubData(gl.UNIFORM_BUFFER,0,traffic)
-    const hulls=new Float32Array(1022*4)
-    gl.bindBuffer(gl.UNIFORM_BUFFER,gl.getIndexedParameter(gl.UNIFORM_BUFFER_BINDING,3))
-    gl.getBufferSubData(gl.UNIFORM_BUFFER,0,hulls)
-    const line=new Float32Array(997*4)
-    gl.bindBuffer(gl.UNIFORM_BUFFER,gl.getIndexedParameter(gl.UNIFORM_BUFFER_BINDING,6))
-    gl.getBufferSubData(gl.UNIFORM_BUFFER,0,line)
-    gl.bindBuffer(gl.UNIFORM_BUFFER,primary)
+    const frame=window.testBlock(0,1023)
+    const traffic=window.testBlock(2,952)
+    const hulls=window.testBlock(3,1022)
+    const line=window.testBlock(6,997)
     const [lost,cannonHits,shardHits,airDents]=hulls
     const [deck,thrown,offboard,riderHits]=hulls.subarray(607*4,608*4)
     const bores=Array.from({length:7},(_,i)=>{
@@ -116,7 +112,7 @@ async function rendered() {
                      speed:60*Math.hypot(...traffic.subarray(m+4,m+7)),fall:-60*traffic[m+5],
                      roll:traffic[m+151],thrust:traffic[m+155]})
     }
-    // Sample the same tracer endpoints and mud contacts WebGL draws.
+    // Sample the same tracer endpoints and mud contacts the GPU draws.
     const mount=2, heads=[], splashes=[]
     for(let i=0;i<24;i++) {
       const a=4*(40+2*(mount*24+i))
@@ -143,7 +139,7 @@ async function rendered() {
       const start=4*(732+3*i)
       poses.push(Array.from(frame.subarray(start,start+8)))
     }
-    return {locked:document.pointerLockElement===gl.canvas, tick:Math.round(frame[3]*60), aimX:frame[12], aimY:frame[13],
+    return {locked:document.pointerLockElement===document.querySelector("canvas"), tick:Math.round(frame[3]*60), aimX:frame[12], aimY:frame[13],
             aimZ:frame[14], calm:line[0],visibility:line[1],engagement:line[2],approachTicks:Math.round(line[3]*60),
             knife:line[12],thrust:line[13],reach:line[14],rebound:line[11],parry:line[15],counter:line[16],
             clash:line[31],touch:Array.from(line.subarray(889*4,890*4)),
@@ -152,7 +148,8 @@ async function rendered() {
             leader:Array.from(line.subarray(32,35)),limbs:Array.from(line.subarray(517*4,547*4)),
             drawn:Array.from({length:6},(_,j)=>line[4*(397+4*j)+3]).filter(t=>t===1).length,
             files:Array.from({length:2},(_,j)=>Array.from(line.subarray(1584+16*j,1587+16*j))),
-            rank:Array.from(line.subarray(72,75)),
+            // The first standard is carried by an actual reserve soldier.
+            rank:Array.from(line.subarray(357*4,357*4+3)),
             steps:Array.from({length:4},(_,j)=>Array.from(line.subarray((985+j)*4,(986+j)*4))),
             legs:Array.from({length:6},(_,j)=>Array.from(line.subarray((923+j)*4,(924+j)*4))),
             plates,bodies,peak,landed,poses,age:frame[22],eye:frame[1],
@@ -173,7 +170,7 @@ async function rendered() {
             planting:frame[130], fuse:frame[159], sweep:frame[36], dodged:frame[37], heads, splashes}
   })()`)
 }
-const key=(code,down)=>command("Input.dispatchKeyEvent",{type:down?"keyDown":"keyUp",code,key:code})
+const key=(code,down,modifiers=0)=>command("Input.dispatchKeyEvent",{type:down?"keyDown":"keyUp",code,key:code,modifiers})
 const mouse=(type,button,buttons,x=220,y=280)=>command("Input.dispatchMouseEvent",{type,button,buttons,x,y,clickCount:1})
 const move=(x,y)=>command("Input.dispatchMouseEvent",{type:"mouseMoved",x,y,button:"none",buttons:0})
 async function checkLook(lock) {
@@ -192,7 +189,7 @@ async function checkLook(lock) {
 }
 async function waitForCanvas(width) {
   const timeout=Date.now()+25000
-  while(!await evaluate(`document.querySelector('canvas')?.width===${width}`)) {
+  while(!await evaluate(`document.querySelector('canvas')?.width===${width} && !!document.querySelector('canvas')?.dataset.renderer`)) {
     if(errors.length||Date.now()>timeout)throw Error(errors.join("\n")||"Canvas not rendered")
     await frames(1)
   }
@@ -226,7 +223,7 @@ async function audioLevels(windows) {
 // Run the unmodified offline game inside the file viewer's sandbox. Input
 // goes to the outer page. Read the actual camera from the child renderer.
 async function openEmbedded(clock) {
-  // Release the previous WebGL game before resizing. Resizing a live
+  // Release the previous game before resizing. Resizing a live
   // software-rendered canvas can stall the next iframe's attachment.
   await command("Page.navigate",{url:"about:blank"})
   embedded=undefined
@@ -316,8 +313,8 @@ async function checkEmbeddedLook(clock) {
 }
 async function checkEmbeddedDrill(clock) {
   await openEmbedded(clock)
-  // The viewer starts without keyboard focus. Use the actual button at
-  // this aspect ratio, then leave the mouse still for the entire duel.
+  // The iframe has no keyboard focus until the player clicks. Start
+  // with the actual button, then leave the mouse still for the duel.
   const press=(type,button,buttons)=>mouse(type,button,buttons,149,205)
   async function clickDrill() {
     await move(149,205)
@@ -330,8 +327,11 @@ async function checkEmbeddedDrill(clock) {
     assert.ok(drill.state===1 && !drill.locked && !drill.aboard && drill.calm===1 && drill.squad===6 && drill.hp===100)
   }
   await clickDrill()
-  await key("KeyW",true)
-  await frames(92,133.334)
+  const rally=await rendered()
+  assert.ok(Math.abs(rally.z-rally.leader[2]-520)<.1)
+  await key("KeyW",true);await key("ShiftLeft",true)
+  await frames(688,133.334)
+  await key("ShiftLeft",false)
   const wind=await rendered()
   assert.ok(wind.counter>0 && wind.counter<44 && wind.hp===100)
   await press("mousePressed","right",2)
@@ -348,12 +348,85 @@ async function checkEmbeddedDrill(clock) {
   await key("KeyW",false)
   const won=await rendered()
   assert.ok(won.state===3 && won.hp===100 && !won.locked)
-  await clickDrill()
-  console.log("Clicked Blade Drill, parried, broke the line at full health and restarted without pointer lock")
+  await key("ShiftLeft",true,8)
+  await key("KeyK",true,8);await key("KeyK",false,8)
+  await frames(2)
+  const climb=await rendered()
+  assert.ok(climb.state===1 && !climb.locked && Math.abs(climb.z-climb.leader[2]-171)<.1,
+            "Shift+K should start 171 m from the line, got "+(climb.z-climb.leader[2]))
+  assert.deepEqual(rally.leader,climb.leader)
+  await key("KeyW",true,8);await frames(10,100)
+  await key("ShiftLeft",false);await key("KeyW",false)
+  const uphill=await rendered()
+  assert.ok(climb.z-uphill.z>5.5 && climb.z-uphill.z<6.4,"Lost sprint after Shift+K")
+  console.log("Blade Drill, full route, parry, victory and Shift+K ridge restart passed without pointer lock")
+}
+// Observe the exact bytes submitted to the driver. This runs only in the
+// test document. The game and its renderer need no debug exports.
+function observeWebGPU() {
+  const values=new WeakMap(), bindings=[]
+  const write=GPUQueue.prototype.writeBuffer
+  GPUQueue.prototype.writeBuffer=function(target,offset,data,...range) {
+    if ((target.usage&GPUBufferUsage.UNIFORM) ||
+        ((target.usage&GPUBufferUsage.VERTEX) && target.size<=2*1024*1024)) {
+      if(!values.has(target))values.set(target,new Uint8Array(target.size))
+      const bytes=new Uint8Array(data.buffer??data,data.byteOffset??0,data.byteLength)
+      const stride=data.BYTES_PER_ELEMENT??1, start=(range[0]??0)*stride
+      const end=range[1]===undefined?bytes.length:start+range[1]*stride
+      values.get(target).set(bytes.subarray(start,end),offset)
+    }
+    return write.call(this,target,offset,data,...range)
+  }
+  const bind=GPUDevice.prototype.createBindGroup
+  GPUDevice.prototype.createBindGroup=function(desc) {
+    for(const entry of desc.entries) {
+      if(entry.resource.buffer && entry.binding<8)bindings[entry.binding]=entry.resource.buffer
+    }
+    return bind.call(this,desc)
+  }
+  window.testBlock=(index,size)=>new Float32Array(values.get(bindings[index]).buffer,0,size*4)
+  const proto=GPURenderPassEncoder.prototype
+  const set=proto.setVertexBuffer,draw=proto.drawIndexed
+  let ranks
+  proto.setVertexBuffer=function(slot,buffer,offset=0,...rest) {
+    ranks=slot===1 && window.formation ? new Float32Array(values.get(buffer).buffer,offset) : null
+    return set.call(this,slot,buffer,offset,...rest)
+  }
+  proto.drawIndexed=function(count,n,...rest) {
+    if(window.formation && ranks)window.formation.push(Array.from({length:n},(_,i)=>ranks[8*i+6]))
+    return draw.call(this,count,n,...rest)
+  }
+}
+function observeWebGL() {
+  Object.defineProperty(navigator,'gpu',{value:undefined})
+  for (const proto of [globalThis.OffscreenCanvas?.prototype,HTMLCanvasElement.prototype]) {
+    if (!proto) continue
+    const get=proto.getContext
+    proto.getContext=function(...args) {
+      const ctx=get.apply(this,args)
+      if (args[0]==="webgl2" && ctx)window.testGL=ctx
+      return ctx
+    }
+  }
+  window.testBlock=(index,size)=>{
+    const gl=window.testGL, values=new Float32Array(size*4)
+    const old=gl.getParameter(gl.UNIFORM_BUFFER_BINDING)
+    gl.bindBuffer(gl.UNIFORM_BUFFER,gl.getIndexedParameter(gl.UNIFORM_BUFFER_BINDING,index))
+    gl.getBufferSubData(gl.UNIFORM_BUFFER,0,values)
+    gl.bindBuffer(gl.UNIFORM_BUFFER,old)
+    return values
+  }
+}
+const backend=webgpu?"webgpu":"webgl2"
+async function checkDevice() {
+  const actual=await evaluate("document.querySelector('canvas').dataset.renderer")
+  assert.equal(actual,backend,JSON.stringify(await evaluate("window.fallbacks")))
+  if(!webgpu)assert.equal(await evaluate('window.testGL.getError()'),0)
+  assert.deepEqual(errors,[])
 }
 async function snapshot(name) {
   const {data}=await command("Page.captureScreenshot",{format:"png"})
-  await writeFile((hardware?"build/gpu-":"build/web-")+name+".png",Buffer.from(data,"base64"))
+  await writeFile((webgpu?"build/webgpu-":hardware?"build/gpu-":"build/web-")+name+".png",Buffer.from(data,"base64"))
   console.log("Captured",name)
 }
 try {
@@ -369,6 +442,15 @@ try {
       // Match the native mission take for the pixel tests. The standalone
       // simulation exercises the other fracture patterns separately.
       Math.random=()=>360746/4294967296
+      // Keep the public presentation canvas available for pointer lock.
+      // Inspect the SDK's real private context only in this test document.
+      window.fallbacks=[]
+      const report=console.info
+      console.info=(...args)=>{window.fallbacks.push(args.join(" ")); report(...args)}
+      // Chromium also injects this script in transitional about:blank
+      // documents, where secure-context GPU APIs may be absent.
+      if (${webgpu} && globalThis.GPUQueue) (${observeWebGPU})()
+      else (${observeWebGL})()
       window.testNow=1000
       const raf=window.requestAnimationFrame.bind(window)
       window.requestAnimationFrame=cb=>raf(()=>cb(window.testNow))
@@ -380,6 +462,7 @@ try {
   await waitForCanvas(960)
   await frames(2,133.334)
   await snapshot("title")
+  await checkDevice()
   assert.equal((await rendered()).state,0)
   assert.equal(await evaluate("typeof AudioContext"),"undefined")
   await checkLook(true)
@@ -620,8 +703,8 @@ try {
   const quiet=await rendered()
   assert.equal(quiet.state,1)
   const rangeToLeader=p=>Math.hypot(p.leader[0]-p.x,p.leader[2]-p.z)
-  assert.ok(quiet.calm===1 && quiet.squad===6 && quiet.guards===194 && !quiet.engagement)
-  assert.ok(Math.abs(rangeToLeader(quiet)-28)<.1 && quiet.visibility>.3 && !quiet.contacts)
+  assert.ok(quiet.calm===1 && quiet.squad===6 && quiet.guards===3125 && !quiet.engagement)
+  assert.ok(Math.abs(rangeToLeader(quiet)-520)<.1 && quiet.visibility>.3 && !quiet.contacts)
   assert.ok(quiet.knife===1 && quiet.drawn===quiet.squad && !quiet.ads, "Arrived with rifles out")
   await snapshot("rally")
   await frames(26,133.334)
@@ -646,14 +729,80 @@ try {
     assert.ok(to-from>3 && Math.abs(end-side)<.12,"A guide cut sideways instead of walking up the lane")
     const [x,,z,age]=advance.steps[2*j],[px,,pz,previous]=advance.steps[2*j+1]
     const stride=(x-px)*stand.aimX+(z-pz)*stand.aimZ
-    assert.ok(age>=0 && age<.55 && previous-age>.24 && stride>.35 && stride<.93,
+    assert.ok(age>=0 && age<.55 && previous-age>.2 && stride>.35 && stride<.93,
               "The guide's last two footfalls should mark distinct steps in the water")
   }
-  await frames(12,133.334)
-  const shapes=await rendered()
-  assert.ok(shapes.engagement>0 && shapes.visibility>advance.visibility && !shapes.contacts)
-  assert.deepEqual(shapes.leader,quiet.leader)
-  await snapshot("mist")
+  // The whole route is played with ordinary input on the real browser
+  // host. Sample the old terrain boundary, dips, crest and reverse slope.
+  const runToRange=async (target,maxFrames)=>{
+    let at=await rendered()
+    while(rangeToLeader(at)>target && maxFrames>0) {
+      const n=Math.min(maxFrames,Math.max(1,Math.floor((rangeToLeader(at)-target)/.835)))
+      await frames(n,133.334)
+      maxFrames-=n
+      at=await rendered()
+      assert.deepEqual(at.leader,quiet.leader,"Commander left his station")
+      assert.deepEqual(at.rank,quiet.rank,"Waiting ranks moved")
+      assert.equal(at.shot,quiet.shot)
+    }
+    assert.ok(Math.abs(rangeToLeader(at)-target)<1,
+              "Stopped at "+rangeToLeader(at)+" m instead of "+target+" m")
+    return at
+  }
+  await key("ShiftLeft",true)
+  const rise=await runToRange(390,190)
+  const dip=await runToRange(280,160)
+  assert.ok(rise.eye>dip.eye+2 && dip.eye>1.5 && !dip.engagement)
+  const climb=await runToRange(148,185)
+  assert.ok(climb.eye>12 && !climb.engagement)
+  await snapshot("climb")
+  const shapes=await runToRange(126,40)
+  assert.ok(shapes.eye>12 && !shapes.engagement && shapes.visibility>advance.visibility && !shapes.contacts)
+  await snapshot("ridge")
+  // The wings of the 330 m line extend beyond the camera frustum. Sweep
+  // both flanks, checking real GPU submissions and unique IDs per view.
+  if (!webgpu) await evaluate(`(()=>{
+    const gl=window.testGL
+    const draw=gl.drawElementsInstanced
+    window.formation=[]
+    gl.drawElementsInstanced=function(mode,count,type,offset,n){
+      if(this.getVertexAttrib(5,this.VERTEX_ATTRIB_ARRAY_DIVISOR)===1){
+        const buffer=this.getVertexAttrib(5,this.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING)
+        const old=this.getParameter(this.ARRAY_BUFFER_BINDING)
+        this.bindBuffer(this.ARRAY_BUFFER,buffer)
+        const data=new Float32Array(8*n)
+        const start=this.getVertexAttribOffset(5,this.VERTEX_ATTRIB_ARRAY_POINTER)-16
+        this.getBufferSubData(this.ARRAY_BUFFER,start,data)
+        this.bindBuffer(this.ARRAY_BUFFER,old)
+        window.formation.push(Array.from({length:n},(_,i)=>data[8*i+6]))
+      }
+      return draw.call(this,mode,count,type,offset,n)
+    }
+  })()`)
+  await key("ShiftLeft",false);await key("KeyW",false)
+  const seen=new Set(),standards=new Set()
+  for (const dx of [0,-210,210,0]) {
+    await move(1968+dx,280)
+    await evaluate("window.formation=[]")
+    await frames(1,16.667)
+    const [battalions,banners]=await evaluate("window.formation.slice(0,2)")
+    assert.equal(new Set(battalions).size,battalions.length,"Repeated world IDs in the ranks")
+    assert.equal(new Set(banners).size,banners.length,"Repeated standards")
+    if (!dx) assert.ok(battalions.length>2500 && battalions.length<3120,"Expected wings outside the view")
+    for (const id of battalions) seen.add(id)
+    for (const id of banners) standards.add(id)
+  }
+  await evaluate("delete window.testGL?.drawElementsInstanced; delete window.formation")
+  assert.equal(seen.size,3120,"Some companies are missing at the crest")
+  assert.ok(standards.size===30 && [...standards].every(id=>seen.has(id)),"Missing field standards or bearers")
+  console.log(backend,"submitted",seen.size,"distinct rank soldiers and",standards.size,"standards across the crest")
+  await frames(80,133.334)
+  const wait=await rendered()
+  assert.ok(!wait.contacts && !wait.engagement && !wait.approachTicks && !wait.counter)
+  assert.deepEqual(wait.leader,quiet.leader)
+  assert.deepEqual(wait.rank,quiet.rank)
+  console.log("Crossed the undulating 520 m route and watched the stationary army from the ridge")
+  await key("KeyW",true)
   // Block and ready a thrust at range. Neither action should aim or
   // shoot the stowed rifle. Keep advancing without a scripted pause.
   await key("AltLeft",true)
@@ -667,19 +816,23 @@ try {
   await key("ControlLeft",false)
   const reach=await rendered()
   assert.ok(reach.reach===.5 && !reach.contacts && !reach.thrust && reach.shot===quiet.shot)
-  await frames(15,133.334)
-  const atMark=await rendered()
+  await key("ShiftLeft",true)
+  const plain=await runToRange(70,92)
+  assert.ok(plain.eye<2.5 && shapes.eye-plain.eye>11 && !plain.engagement)
+  await snapshot("plain")
+  const line=await runToRange(31,70)
+  assert.ok(Math.abs(line.eye-plain.eye)<.55 && !line.engagement)
+  await snapshot("mist")
+  const atMark=await runToRange(16.3,58)
+  await key("ShiftLeft",false)
   assert.ok(!atMark.contacts && atMark.drawn===6 && atMark.approachTicks>0 && atMark.approachTicks<55)
-  assert.deepEqual(atMark.leader,quiet.leader,"The commander charged before the patrol closed in")
   await frames(19,133.334)
   const figures=await rendered()
-  assert.ok(figures.visibility>shapes.visibility)
   assert.deepEqual(figures.rank,quiet.rank,"A waiting rank moved with the fog")
-  assert.notDeepEqual(figures.leader,shapes.leader,"The commander never broke ranks")
+  assert.deepEqual(figures.leader,shapes.leader,"The commander advanced down the hill")
   for(const q of figures.legs)assert.ok(Math.abs(Math.hypot(...q)-1)<.001,"Invalid leg rotation in WebGL")
-  assert.notDeepEqual(figures.legs,shapes.legs,"The front guard never stepped forward")
   assert.notDeepEqual(figures.legs[0],figures.legs[1],"The guard's knee stayed locked")
-  await frames(18,133.334)
+  await frames(19,133.334)
   const knives=await rendered()
   assert.ok(knives.knife===1 && knives.approachTicks>300 && !knives.pierced)
   await snapshot("knife")
@@ -690,6 +843,8 @@ try {
     close=await rendered()
   }
   await key("KeyW",false)
+  assert.deepEqual(close.leader,quiet.leader)
+  assert.notDeepEqual(close.legs,shapes.legs,"The guard never took a fighting stance")
   assert.ok(close.counter>0 && close.counter<40,`No wind-up at ${close.approachTicks}, counter ${close.counter}`)
   await key("ControlLeft",true)
   await frames(1,100)
@@ -813,7 +968,7 @@ try {
   await frames(2,100)
   assert.equal((await rendered()).state,2)
   await snapshot("pause")
-  assert.equal(await evaluate('document.querySelector("canvas").getContext("webgl2").getError()'),0)
+  await checkDevice()
   // Start the blade drill from a fresh title screen with real input.
   // Listen to the draw command and footfalls with a silent output
   // device, even though no spire was loaded in the drill.
@@ -825,16 +980,17 @@ try {
   await key("KeyK",true);await key("KeyK",false)
   await frames(2)
   const drill=await rendered()
-  assert.ok(drill.state===1 && !drill.aboard && drill.guards===194 && !drill.bodies &&
+  assert.ok(drill.state===1 && !drill.aboard && drill.guards===3125 && !drill.bodies &&
             drill.calm===1 && drill.squad===6 && drill.hp===100)
-  assert.ok(Math.abs(rangeToLeader(drill)-28)<.1 && !drill.contacts && drill.knife===1 && drill.drawn===6)
+  assert.ok(Math.abs(rangeToLeader(drill)-520)<.1 && !drill.contacts && drill.knife===1 && drill.drawn===6)
   await snapshot("line")
   await key("KeyW",true)
   await frames(145,1000/30)
   await key("KeyW",false)
   await frames(283,1000/30)
   const ready=await rendered()
-  assert.ok(ready.engagement>0 && !ready.approachTicks && ready.knife===1 && !ready.contacts && !ready.shot)
+  assert.ok(!ready.engagement && !ready.approachTicks && ready.knife===1 && !ready.contacts && !ready.shot)
+  assert.ok(rangeToLeader(ready)>500 && rangeToLeader(ready)<510)
   assert.deepEqual(ready.leader,drill.leader,"The guard advanced while the patrol waited at range")
   await key("KeyM",true);await key("KeyM",false)
   const marchMix=await audioLevels([[4000,18800],[48600,100800],[122400,164400],[259200,329000]])
@@ -845,7 +1001,7 @@ try {
   await checkEmbeddedLook(clock)
   await checkEmbeddedDrill(clock)
   assert.deepEqual(errors,[])
-  console.log("Offline WebGL2 rendered with no WebGL or script errors")
+  console.log("Offline mission passed on",backend)
 } finally {
   for (const item of pending.values())clearTimeout(item.timer)
   chrome.kill("SIGTERM")

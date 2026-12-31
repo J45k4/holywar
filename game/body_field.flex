@@ -83,6 +83,7 @@ fn braceGuard(id,pose,idle,wind,gait,t){
     composeLimb(rig+96,-17*ready-19*cover-17*press-15*lag+19*sweep-29*recoil,
                 -9*ready-8*cover-13*lag+20*sweep,3*ready-9*press+8*load-17*recoil);
 }
+fn rankHeading(id){return -marchYaw+((id*379+47)%1000-500)*32;}
 // Generate from the fixed simulation tick. A hit before the end of the
 // tick and the render pass both reuse the exact same solved stance.
 fn poseGuard(id){
@@ -94,10 +95,11 @@ fn poseGuard(id){
     let seed=(id*379+47)%1000-500;
     let idle=fixed3_sin((tick*(1540+seed/3)+id*55701)%360000)/1000;
     let wind=fixed3_sin((tick*2038+id*78159)%360000)/1000;
-    let yaw= -marchYaw+seed*32;
+    let yaw=rankHeading(id);
     let opponent=player;
     if id<vanguard {
-        yaw=fixed3_atan2_mdeg(game_x(player)-game_x(a),game_z(player)-game_z(a));
+        let face=fixed3_atan2_mdeg(game_x(player)-game_x(a),game_z(player)-game_z(a));
+        yaw= -marchYaw+shortTurn(face+marchYaw)*easeFlight(12500-planarDistance(player,a),6900)/1000;
         let j=guardOpponent(id);
         if j>=0 {
             opponent=escortSuit(j);
@@ -302,15 +304,21 @@ fn armourRay(i,from,dx,dy,dz){
 }
 fn guardRay(from,dx,dy,dz,limit){
     let i=0;guardDepth=limit;guardIndex= -1;guardLimb= -1;
+    let extent=companies*companyPitch/2+companyRows*rowPitch+19000;
+    if planarDistance(from,guardAt(0))>limit+extent {return 0;}
     while i<guardCount {
-        let a=guardAt(i);
-        let x=game_x(a)-game_x(from);let y=game_y(a)+1000-game_y(from);let z=game_z(a)-game_z(from);
-        let along=(x*dx+y*dy+z*dz)/1000000;
-        if along> -1300 && along<guardDepth+1300 && !load64(a+56) &&
-           dist2(x,y,z)-along*along<1300*1300 {
-            armourRay(i,from,dx,dy,dz);
+        if i>=vanguard && !((i-vanguard)%companySize()) && outsideCompany(i,from,guardDepth) {
+            i=i+companySize();
+        }else{
+            let a=guardAt(i);
+            let x=game_x(a)-game_x(from);let y=game_y(a)+1000-game_y(from);let z=game_z(a)-game_z(from);
+            let along=(x*dx+y*dy+z*dz)/1000000;
+            if along> -1300 && along<guardDepth+1300 && !load64(a+56) &&
+               dist2(x,y,z)-along*along<1300*1300 {
+                armourRay(i,from,dx,dy,dz);
+            }
+            i=i+1;
         }
-        i=i+1;
     }
     return guardIndex>=0;
 }

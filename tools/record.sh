@@ -17,10 +17,11 @@ record_with_sound() {
             quality=20
             sound=afade=t=in:d=0.025,afade=t=out:st=42.65:d=0.4
         elif [[ $name == Slow-Blade ]]; then
-            quality=20
-            # Let the shot fade when the squad reaches the opening.
-            filter+=,fade=t=out:st=30.6:d=1.4
-            sound=afade=t=in:d=0.025,afade=t=out:st=30.6:d=1.4,volume=-2.5dB
+            quality=23
+            # bladeFrame joins the first 13 s to the last 39 s.
+            filter+=,fade=t=out:st=50.6:d=1.4
+            sound="afade=t=in:d=0.025,aeval='val(ch)*min(1,abs(t-13)*80)':c=same"
+            sound+=,afade=t=out:st=50.6:d=1.4,volume=-2.5dB
         elif [[ $name == Crossing ]]; then
             quality=19
             sound=afade=t=in:d=0.1,afade=t=out:st=17.7:d=0.3,volume=-2.5dB

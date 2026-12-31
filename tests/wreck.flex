@@ -6,7 +6,7 @@ fn checkSupportSpans(){
     while slope<=9 {
         let u= -80;
         while u<=80 {
-            let first=spanFirst(u,slope,2);let last=spanLast(u,slope,17);
+            let first=destruction_span_first(u,slope,2);let last=destruction_span_last(u,slope,17);
             let i=2;
             while i<=17 {
                 if (i>=first && i<=last)!=(u+i*slope>=0) {return 241;}
@@ -58,7 +58,7 @@ fn checkLandings(){
     i=0;
     while i<wreckCount {
         let s=section(i);let p=cell(i);let b=wreckBody(i);
-        if load64(s+56)!=quietWreck || ph_vdot(b+64,b+64) || ph_vdot(b+88,b+88) {return 201;}
+        if load64(s+56)!=DS_QUIET || ph_vdot(b+64,b+64) || ph_vdot(b+88,b+88) {return 201;}
         let j=0;
         while j<load64(p) {
             let v=wreckPoint(i,j);

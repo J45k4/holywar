@@ -1,8 +1,11 @@
-import "native_gl.flex";
+import "engine";
+import "native_assets.flex";
+import "scene.flex";
 import "window.flex";
 import "replay.flex";
 import "boarding.flex";
 
+fn paint(w,h) {return updateScene(w,h) && engine_render(battleScene);}
 fn number(p) {
     let v=0;
     while load8(p)>=48 && load8(p)<=57 && v<100000 {v=v*10+load8(p)-48;p=p+1;}
@@ -47,8 +50,8 @@ fn capture(argc,argv,record) {
     // starts in orbit and advances the same battle through the handoff.
     if record && demo {w=1920;h=1080;count=exitTick+demoIgnition()+514;}
     if w<64 || h<64 || w>8192 || h>8192 || count>9000 {return 1;}
-    let d=render_open_headless(w,h,0);
-    if !d || !initGL(d) {failWith("Failed to start OpenGL");return 1;}
+    let d=engine_create(w,h,sceneCapacity,ENGINE_AUTO);
+    if !initScene(d) {failWith("Failed to start the programmable scene");return 1;}
     let drop=wl_equal(name,"drop");
     let assault=wl_equal(name,"assault");
     let boarding=wl_equal(name,"boarding");
@@ -131,13 +134,14 @@ fn capture(argc,argv,record) {
         if record && wreck && i<wreckTake && blastTicks && age==88 {toggleCraterView();}
         if record {
             // Advance audio even across the cut so late arrivals are kept.
-            let visible=(!breakup || i<120 || i>=198) && (!crossing || i>=crossingLead);
+            let visible=(!breakup || i<120 || i>=198) && (!crossing || i>=crossingLead) &&
+                        (!blades || bladeFrame(i));
             if !tracer {
                 let sound=soundBlock(400);
                 if visible && !recordBytes(3,sound,1600) {return 3;}
             }
             if visible && (blades || crossing || tracer || breakup || mud || distant || drop || assault || boarding || demo || i%2==1) {
-                if !paint(w,h) || !render_read_rgb8(d,0,0,w,h,pixels,w*h*3) {return 4;}
+                if !paint(w,h) || !engine_read_rgb8(d,pixels,w*h*3) {return 4;}
                 if !recordBytes(1,pixels,w*h*3) {return 5;}
             }
         }
@@ -178,9 +182,9 @@ fn capture(argc,argv,record) {
         if wl_equal(name,"pause") {togglePause();}
         if (drill || blades) && state==WON {hud=1;}
         if portrait {enfeilPortrait();}
-        if !paint(w,h) || !render_capture_png(d,path,w,h,0) {return 2;}
+        if !paint(w,h) || !engine_capture(d,path) {return 2;}
     }
-    render_close(d);
+    engine_close(d);
     return 0;
 }
 fn main(argc,argv) {

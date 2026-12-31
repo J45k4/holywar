@@ -141,8 +141,8 @@ fn checkMud(){
     while mm<204800 {
         if soilIndex(mm)!=mm/200 || (soilIndex(mm)>>3)!=mm/1600 {return 67;}
         let t=mm*48271%1000000;
-        if edgeStep(mm,t)!=mm*t/1000000 || edgeStep(-mm,t)!=(-mm)*t/1000000 ||
-           edgeStep(mm,1000000)!=mm || edgeStep(-mm,999999)!=(-mm)*999999/1000000 {return 68;}
+        if destruction_edge_step(mm,t)!=mm*t/1000000 || destruction_edge_step(-mm,t)!=(-mm)*t/1000000 ||
+           destruction_edge_step(mm,1000000)!=mm || destruction_edge_step(-mm,999999)!=(-mm)*999999/1000000 {return 68;}
         mm=mm+1;
     }
     let result=checkGroundMotion();if result {return result;}

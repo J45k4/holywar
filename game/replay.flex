@@ -1,12 +1,15 @@
 global trackingPoint=0;
 global bladeLead=60;
-global bladeTake=1920;
+global bladeTake=6480;
 global dodgeTake=648;
 global demoPlant=815;
 global crossingPlant=882;
 global crossingLead=410;
 global wreckTake=660;
 global mudTake=228;
+// Skip the middle of the run. Show the entire crest, open plain and
+// duel at game speed. Still captures use all 108 seconds of simulation.
+fn bladeFrame(i){return i<780 || i>=4140;}
 fn demoIgnition(){return demoPlant+plantDuration+fuseDuration;}
 // Replays use the same keyboard and mouse controls as play.
 fn steer(yaw,pitch,speed){
@@ -313,22 +316,18 @@ fn bladeDemoTick(){
     let mask=0;
     let yaw=marchYaw;
     let pitch=roadPitch;
-    // Take in the waiting ranks, then walk in with the blade low.
-    let stop=lineFront-guardApproach(0)-2400;
-    if marchAge>50 && advanceDistance<stop {mask=1;}
+    // Run the actual route. Look over the lip and across the plain,
+    // then approach the motionless commander at walking pace.
+    let a=guardAt(0);let d=planarDistance(a,player);
+    let x=game_x(a)-game_x(player);let z=game_z(a)-game_z(player);
+    let target=shortTurn(fixed3_atan2_mdeg(x,-z)-marchYaw);
+    yaw=yaw+target;
+    if marchAge>50 && d>1210 && !breached {mask=1;if d>16200 {mask=33;}}
+    let climb=easeFlight(advanceDistance-summit+97200,35600);
+    let crest=easeFlight(advanceDistance-summit+19200,23800);
+    pitch=pitch+10*climb-19*crest+8*easeFlight(advanceDistance-summit-24700,27700);
     if engagement {
-        let a=guardAt(0);
-        let x=game_x(a)-game_x(player);let z=game_z(a)-game_z(player);
-        let aim=fixed3_atan2_mdeg(x,-z);
-        let target=(aim-yaw+540000)%360000-180000;
-        let look=easeFlight(engagement,54)-easeFlight(approachTicks-100,51)+easeFlight(approachTicks-414,46);
-        let glanceLeft=easeFlight(approachTicks-86,70)-easeFlight(approachTicks-212,88);
-        yaw=yaw+target*look/1000-12*glanceLeft+4*easeFlight(approachTicks-296,56)-4*easeFlight(approachTicks-414,46);
-        pitch=gaitMix(roadPitch,-4600,easeFlight(approachTicks-72,225));
-        if approachTicks>472 && planarDistance(a,player)>1310 && !breached {mask=1;}
-        // React to the actual wind-up, contact and recovery. Footing
-        // and approach speed affect the time at which they happen.
-        pitch=pitch+7*(easeFlight(approachTicks-477,39)-easeFlight(approachTicks-549,34));
+        // React to the actual wind-up, contact and recovery.
         if counter>=14 && counter<19 && !cuts {mask=64;}
         if counter>=39 && (!counterBlocks || tick-clashTime<17) {mask=128;}
         if counterBlocks && tick-clashTime>=27 && !breached {mask=64;}

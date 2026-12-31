@@ -1,4 +1,5 @@
-// Windowed play via Flexscript GUI, OpenGL and the SDL queue audio API.
+// The engine owns the window and presents each frame. Keep the game's
+// existing mouse capture, pause handling and SDL audio queue.
 global nativeWindow=0;
 global outputDevice=0;
 global audioUnavailable=0;
@@ -60,8 +61,15 @@ fn deploy() {
     beginPlay();grabMouse(1);
     if outputDevice {gui__call("SDL_ClearQueuedAudio",outputDevice,0,0,0,0,0);}
 }
-fn startDrill(){
-    beginVanguard();grabMouse(1);
+fn startDrill(event){
+    // Sample Shift at the drill event. A quick release may already be
+    // in the same SDL queue, especially on the first frame after focus.
+    let ridge=gui_key(nativeWindow,225) || gui_key(nativeWindow,229);
+    if gui_event_kind(event)==GUI_KEY_DOWN && (gui_event_modifiers(event)&3) {ridge=1;}
+    if ridge {beginRidge();}
+    else {beginVanguard();}
+    grabMouse(1);
+    if ridge {hotkeys=32;}
     if outputDevice {gui__call("SDL_ClearQueuedAudio",outputDevice,0,0,0,0,0);}
 }
 fn handleEvents(event) {
@@ -76,7 +84,7 @@ fn handleEvents(event) {
                 togglePause();grabMouse(0);
             }else if code==40 && state!=LIVE {deploy();}
             else if code==40 && aboard {leaveTransport();}
-            else if code==14 && state!=LIVE && state!=PAUSE {startDrill();}
+            else if code==14 && state!=LIVE && state!=PAUSE {startDrill(event);}
             else if code==11 {toggleHud();}
             else if code==25 {toggleCraterView();}
             else if code==16 {toggleAudio();}
@@ -92,7 +100,7 @@ fn handleEvents(event) {
             if kind==GUI_MOUSE_DOWN {
                 if state==LIVE {mouseBits=mouseBits|bit;}
                 else if bit==64 && (state==TITLE || state==PAUSE || age>30) {
-                    if drillHit(gui_event_x(event),gui_event_y(event),gui_width(nativeWindow),gui_height(nativeWindow)) {startDrill();}
+                    if drillHit(gui_event_x(event),gui_event_y(event),gui_width(nativeWindow),gui_height(nativeWindow)) {startDrill(event);}
                     else {deploy();}
                 }
             }else {mouseBits=mouseBits&(bit^ -1);}
@@ -107,10 +115,10 @@ fn microseconds(){
     return load64(monotonic)*1000000+load64(monotonic+8)/1000;
 }
 fn interactive() {
-    let d=render_open_msaa("Rain Spire - Battle of Enfeil - Wizards & Sand",1440,810,GUI_RESIZABLE|GUI_HIGH_DPI,0);
-    if !d || !initGL(d) {failWith("Failed to start OpenGL");return 1;}
-    nativeWindow=render_window(d);
-    gui_gl_swap_interval(nativeWindow,1);
+    let d=engine_open("Rain Spire - Battle of Enfeil - Wizards & Sand",1440,810,sceneCapacity,ENGINE_AUTO);
+    if !initScene(d) {failWith("Failed to start the programmable scene");return 1;}
+    nativeWindow=engine_window(d);
+    if engine_backend(d)==ENGINE_GL {gui_gl_swap_interval(nativeWindow,1);}
     if !nativeSound() {return 1;}
     let event=alloc(128);let result=0;
     while !result && handleEvents(event) {
@@ -121,7 +129,6 @@ fn interactive() {
         let w=gui_pixel_width(nativeWindow);let h=gui_pixel_height(nativeWindow);
         if w>0 && h>0 {
             if !paint(w,h) {result=2;}
-            gui_gl_swap(nativeWindow);
         }
         // Cap uncoupled displays, and avoid busy looping when paused.
         let period=6800;if state==PAUSE || w<=0 || h<=0 {period=30000;}
@@ -130,6 +137,6 @@ fn interactive() {
     }
     if outputDevice {gui__call("SDL_CloseAudioDevice",outputDevice,0,0,0,0,0);}
     if gui__sdl {gui__call("SDL_QuitSubSystem",16,0,0,0,0,0);}
-    grabMouse(0);render_close(d);gui_quit();
+    grabMouse(0);engine_close(d);gui_quit();
     return result;
 }

@@ -208,11 +208,11 @@ fn checkTracers(){
     if detonations!=2 || game_y(splashAt(0))!=floor || terrainAt(0,0)>=floor {return 75;}
     // A rim formed in flight intercepts the tracer before nominal arrival.
     b=groundedShot();
-    displace(address(512,462),600,255);
+    destruction_set_height(battlefield,512,462,600,255);
     walkTicks(0,burstFlight-1);
     if detonations!=1 || game_y(splashAt(0))!=600 || load64(splashAt(0)+24)>=burstFlight {return 76;}
     // A 3 m step with both endpoints clear still crosses this 20 cm slope.
-    terrainInit();displace(address(512,462),600,255);
+    terrainInit();destruction_set_height(battlefield,512,462,600,255);
     let a=alloc(24);let p=alloc(24);
     game_vector(a,-1500,300,0);game_vector(p,1500,300,0);
     if !groundContact(a,p) || game_abs(game_x(p)+100)>1 || game_abs(game_y(p)-300)>3 {return 77;}
@@ -460,7 +460,8 @@ fn checkMission(){
     }
     if state!=LIVE || !marchAge || engagement || !collapsed || hp!=100 || rifleBlocks!=5 || dodged!=4 || !armed {return 103;}
     if planarDistance(player,charge)<dangerRadius || launched!=detonations || launched<1000 {return 104;}
-    if drawing<50 || advanceDistance<2700 || advanceDistance>3200 || game_input_held(input)!=1 {return 221;}
+    if drawing<50 || advanceDistance<4100 || advanceDistance>4250 || game_input_held(input)!=1 {return 221;}
+    if !heldLine() || planarDistance(player,guardAt(0))<500000 || !screened(guardAt(0),2000) {return 222;}
     setInput(0);
     let guides=checkGuides();if guides {return guides;}
     return checkLandings();

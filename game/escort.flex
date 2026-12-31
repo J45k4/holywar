@@ -46,7 +46,41 @@ fn rallySquad(){
         escortCount=escortCount+1;
     }
 }
-fn escortPose(f,a,yaw,walk,j){
+// A sprint has a flight phase. Remap the running rig's 72 cm plant
+// onto a longer stride, keeping the support boot fixed until toe-off.
+// The same contact drives the splash, sound and the heel mark.
+fn sprintPhase(p){
+    if p<86000 {return p*126/86;}
+    return 126000+(p-86000)*234/274;
+}
+fn sprintFeet(a,g,angle,step,j){
+    let old=load64(g+40);let start=load64(g+56)!= -2;
+    if start {
+        // Begin on the leg that was already reaching out in the walk.
+        old=0;if load64(g+32)>0 {old=180000;}
+        store64(g+56,-2);
+    }
+    let phase=(old+step*(116+j%3*3))%360000;
+    let s=fixed3_sin(angle);let c=fixed3_cos(angle);
+    gr_copy(g,a,24);store64(g+24,angle);store64(g+40,phase);
+    let side= -1;
+    while side<=1 {
+        let shift=(side+1)*90000;
+        let p=sprintPhase((phase+shift)%360000);
+        let before=sprintPhase((old+shift)%360000);
+        if start && !before {before=359999;}
+        runBoot(a,g,side,p,before,s,c,angle,0);
+        if p<before {
+            gr_copy(g+376,g+128,32);gr_copy(g+128,boot(g,side),24);store64(g+152,tick);
+        }
+        side=side+2;
+    }
+    store64(g+160,step);store64(g+168,-fixed3_cos(phase-39000)/1000);
+    store64(g+344,500-fixed3_cos(phase*2-86000)/2000);
+    store64(g+184,-fixed3_cos(phase+16300)/1000);
+    return load64(g+152)==tick;
+}
+fn escortPose(f,a,yaw,walk,j,step){
     let h=poseScratch;let spine=h+32;let swing=spine+32;let tmp=swing+32;
     let hip=tmp+32;let shoulder=hip+24;let neck=shoulder+24;
     let t=drawTime()-j*4;
@@ -57,7 +91,12 @@ fn escortPose(f,a,yaw,walk,j){
     store64(f+88,bare);
     axisQ(h,1,-yaw);
     let g=suitWalk(a);
-    let contact=strideFeet(g,a,-yaw,j,1000,-1,141+grip*55/1000,74+grip*126/1000);
+    let contact=0;
+    if marchAge && !approachTicks && (step>64 || (step>53 && load64(g+56)== -2)) {
+        contact=sprintFeet(a,g,-yaw,step,j);
+    }else{
+        contact=strideFeet(g,a,-yaw,j,1000,-1,141+grip*55/1000,74+grip*126/1000);
+    }
     let balance=load64(g+168);let swingUp=load64(g+344);let reach=load64(g+184);
     let breath=fixed3_sin(tick*(496+j*23)+j*132918)/1000;
     let run=game_clamp((load64(g+160)-31)*32,0,1000);
@@ -122,12 +161,12 @@ fn marchEscort(i,a){
         v=v+game_max(0,columnProgress+headStart-59*((j*5+3)%7));
     }else{
         // Open a lane for the player, then peel off in pairs to
-        // meet the outer swordsmen as they leave the formation.
+        // meet the outer swordsmen on their own ground.
         let spread=1710+j*344+easeFlight(approachTicks-160,161);
         if j>=2 {spread=4520+(j-2)*889;}
         u=gaitMix(u,side*spread,easeFlight(engagement,144+j*7));
         let cover=columnProgress+fileLead(j)+435-59*((j*5+3)%7);
-        let meet=lineFront-guardApproach(0);
+        let meet=lineFront;
         let close=meet-2070+j%3*405;
         if j<2 {close=meet-1090-528*j;}
         v=gaitMix(game_min(cover,close),close,easeFlight(approachTicks-118,160));
@@ -162,7 +201,10 @@ fn marchEscort(i,a){
     let pace=26+(5*j)%7;
     if marchAge && !approachTicks {
         let arc=load64(suitWalk(a)+344);
-        pace=pace+(arc-550)/213+fixed3_sin(1830*marchAge+j*143063)/480000;
+        // Keep the file near the player on the long run. A straggler
+        // can catch up but still brakes over the last few strides.
+        pace=pace+11+(arc-550)/213+fixed3_sin(1830*marchAge+j*143063)/480000;
+        pace=pace+79*easeFlight(d-105,975)/1000;
     }
     if !marchAge {pace=pace+62*easeFlight(d-2440,3410)/1000;}
     else if approachTicks>118 {pace=pace+33*easeFlight(d-1320,3340)/1000;}
@@ -225,7 +267,7 @@ fn marchEscort(i,a){
     if running {
         runningPose(a,-yaw,phase);store64(f+24,0);
     }else{
-        if escortPose(f,a,yaw,walk,j) && marchAge {
+        if escortPose(f,a,yaw,walk,j,step) && marchAge {
             wetStep(a,suitWalk(a)+128);
             worldSound(32+(marchAge/22+j*11)%6,a+80,game_max(36,117-j*17),878+(j*71+phase/200)%232);
         }

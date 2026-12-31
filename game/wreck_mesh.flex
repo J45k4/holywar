@@ -63,11 +63,11 @@ fn tornEdge(p,f,a,b){
     if load64(f+40) {return 1;}
     let j=0;
     while j<load64(p+8) {
-        let face=polyFace(p,j);
+        let face=destruction_face(p,j);
         if load64(face+40) {
-            let prev=facePoint(p,face,load64(face+32)-1);let k=0;
+            let prev=destruction_face_point(p,face,load64(face+32)-1);let k=0;
             while k<load64(face+32) {
-                let next=facePoint(p,face,k);
+                let next=destruction_face_point(p,face,k);
                 if (prev==a && next==b) || (prev==b && next==a) {return 1;}
                 prev=next;k=k+1;
             }
@@ -121,9 +121,9 @@ fn buildWreckMesh(budget){
     while i<hullPieces && budget {
         let p=cell(i);let j=0;
         while j<load64(p+8) {
-            let f=polyFace(p,j);let a=facePoint(p,f,0);let k=2;
+            let f=destruction_face(p,j);let a=destruction_face_point(p,f,0);let k=2;
             while k<load64(f+32) {
-                let b=facePoint(p,f,k-1);let c=facePoint(p,f,k);
+                let b=destruction_face_point(p,f,k-1);let c=destruction_face_point(p,f,k);
                 let ab= -1;let ca= -1;let bc=edgeHeight(p,f,b,c,a);
                 if k==2 {ab=edgeHeight(p,f,a,b,c);}
                 if k==load64(f+32)-1 {ca=edgeHeight(p,f,c,a,b);}

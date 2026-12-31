@@ -55,7 +55,7 @@ fn rankStance(pose,id){
     store64(pose+128,bend*1000);store64(pose+136,bend*1000);
     store64(pose+152,812*c/1000-812000);
 }
-// Same absolute rotations and bind pivots as guard.vert. Keep the two
+// Same absolute rotations and bind pivots as guard_vertex.flex. Keep the two
 // endpoints at a joint together even on a wide lateral step.
 fn skinLeg(dst,id,side,x,y,z){
     let q=guardLeg(id,side);let delta=fighterPose(id)+128;

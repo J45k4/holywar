@@ -6,7 +6,9 @@ from PIL import Image, ImageStat
 
 
 def read(name):
-    if "--gpu" in sys.argv and name.startswith("web-"):
+    if "--webgpu" in sys.argv and name.startswith("web-"):
+        name="webgpu-"+name[4:]
+    elif "--gpu" in sys.argv and name.startswith("web-"):
         name="gpu-"+name[4:]
     with Image.open(Path("build") / f"{name}.png") as im:
         return im.convert("RGB")
@@ -38,17 +40,39 @@ def main():
     def fireball(frame,box):
         return sum(r>234 and r>g+19 and g>b+43 for r,g,b in colors(region(frame,box)))
 
-    # At the untouched rally point the dark ranks should already
-    # stand out against the sky. A uniform fog bank fails both checks.
+    # The rally is quiet. Shots of the same approach on either side of
+    # the lip must show a hill against sky, then ranks across both wings
+    # of the plain. Measure local horizontal contrast across the silhouettes,
+    # independent of the broad gradients of the storm or the wet ground.
     for name in ("check-line","web-line","web-rally"):
         line=read(name)
-        horizon=ImageStat.Stat(region(line,(.37,.48,.63,.508)))
-        sky=ImageStat.Stat(region(line,(.37,.417,.63,.445)))
-        assert sky.mean[1]-horizon.mean[1]>20 and horizon.stddev[1]>12, \
-            f"Missing waiting army in the rain on {name}"
-
         assert ivory(line,(.51,.63,.75,.893))>.001*line.width*line.height, \
             f"Missing drawn knife at the rally point on {name}"
+
+    def edges(frame,box):
+        area=region(frame,box)
+        values=[p[1] for p in colors(area)]
+        step=round(frame.width*.0037)
+        diff=[abs(values[i]-values[i-step]) for i in range(len(values)) if i%area.width>=step]
+        return sum(diff)/len(diff)
+
+    # The native replay looks down the slope. The WebGL run keeps its
+    # camera level throughout, placing the ranks lower in the frame.
+    for host,lip,row,flat in (("check",.583,.473,.487),("web",.425,.622,.505)):
+        climb,ridge,plain=(read(host+"-"+name) for name in ("climb","ridge","plain"))
+        sky=ImageStat.Stat(region(climb,(.36,lip-.075,.64,lip-.026)))
+        bank=ImageStat.Stat(region(climb,(.36,lip+.022,.64,lip+.071)))
+        assert sky.mean[1]-bank.mean[1]>45, f"Missing foreground hillside on {host}"
+        for x in (.095,.285,.37,.46,.55,.728):
+            ranks=edges(ridge,(x,row-.014,x+.08,row+.014))
+            behind=edges(ridge,(x,row-.091,x+.08,row-.064))
+            assert ranks>7 and ranks>1.55*behind, f"Missing ranks past the crest on {host} at {x}"
+        # On the flat the skyline drops. Windblown standards should
+        # remain visible on both flanks and in the central company.
+        for x in (.045,.35,.645):
+            sky=region(plain,(x,flat-.083,x+.28,flat+.002))
+            flags=sum(r>g+20 and r>b+6 and r<191 for r,g,b in colors(sky))
+            assert flags>65, f"Missing standards on the plain on {host} at {x}"
 
     # A quick cut lights the chest and raised forearm. The field must
     # stay dark below the belt. The slow thrust glows at the ivory tip.
@@ -174,7 +198,11 @@ def main():
     boots=region(manifest,(.311,.83,.393,.90))
     assert sum(g<55 for r,g,b in colors(boots))>.65*boots.width*boots.height, "Missing legs across the aisle"
     play=read("web-play")
-    assert min(pixel(play,.05,.97))>200, "Health bar missing in WebGL"
+    # The HUD is scaled with the viewport. Rasterization can move this
+    # thin bar by one row. Require a continuous bright run across it.
+    bar=region(play,(.038,.964,.101,.976))
+    assert any(all(min(bar.getpixel((x,y)))>200 for x in range(bar.width))
+               for y in range(bar.height)), "Health bar missing in the browser"
     mud=region(play,(.3,.935,.5,.984))
     assert 20<min(ImageStat.Stat(mud).median)<125, "Terrain below the horizon is missing"
 
@@ -204,7 +232,7 @@ def main():
     stream=region(web,(.265,.33,.32,.475))
     plume=region(web,(.355,.39,.45,.53))
     mouth=region(web,(.255,.525,.34,.625))
-    assert sum(r>220 and r-g>55 and r-b>55 for r,g,b in colors(stream))>200, "Missing WebGL burst"
+    assert sum(r>220 and r-g>55 and r-b>55 for r,g,b in colors(stream))>200, "Missing browser burst"
     assert sum(r>g+15 and r>b+15 and g<107 and r<175 for r,g,b in colors(plume))>plume.width*plume.height*.36, "Missing burst spray"
     assert sum(r>245 and g>166 and b<169 for r,g,b in colors(mouth))>mouth.width*mouth.height*.13, "Missing tracer flash"
     # The two-metre layer lights both sides of the view and the ground.

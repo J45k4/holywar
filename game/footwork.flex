@@ -35,6 +35,16 @@ fn ankleFromSole(p,a,s,c,yaw,scale,forward){
     let pitch=load64(p+32);
     let pivot= -forward*82;
     if pitch*forward>0 {pivot=forward*173;}
+    if marchAge && forward<0 && (game_abs(game_x(p))>102400 || game_abs(game_z(p)-10000)>102400) {
+        // Follow the grade from heel to toe. The centre remains the
+        // footprint, but the joint rolls about the loaded end of the sole.
+        let u=fixed3_sin(load64(p+24));let v=fixed3_cos(load64(p+24));
+        let heel=hillHeight(game_x(p)+82*u/1000000,game_z(p)+82*v/1000000);
+        let tip=hillHeight(game_x(p)-173*u/1000000,game_z(p)-173*v/1000000);
+        let support=heel;if pitch<0 {support=tip;}
+        y=y+support-hillHeight(game_x(p),game_z(p));
+        pitch=pitch+shortTurn(fixed3_atan2_mdeg(tip-heel,255));store64(p+32,pitch);
+    }
     let si=fixed3_sin(pitch);let co=fixed3_cos(pitch);
     let offset=(pivot*(1000000-co)+100*si)/1000000;
     let toe=load64(p+24)-yaw;
@@ -175,7 +185,9 @@ fn strideFeet(g,a,angle,seed,scale,forward,spread,stagger){
     let d= -1;
     while d<=1 {
         let p=boot(g,d);
-        if !age || side!=d {store64(p+8,terrainAt(game_x(p),game_z(p)));}
+        if !age || side!=d {
+            store64(p+8,terrainAt(game_x(p),game_z(p)));store64(p+32,0);
+        }
         ankleFromSole(p,a,s,c,angle,scale,forward);
         if support {store64(p+48,load64(p+48)+support*1000/scale);}
         d=d+2;

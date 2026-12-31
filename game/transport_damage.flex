@@ -29,21 +29,16 @@ fn landerHeader(){
     return landerProfile;
 }
 fn airBox(j){return airKit+56*j;}
-fn flightHull(j){return airHulls+polyBytes()*j;}
+fn flightHull(j){return airHulls+destruction_solid_bytes()*j;}
 fn airframeState(i){return airStates+144*i;}
 fn hullRegistered(i){return load64(airframeState(i)+112);}
 fn shipLost(i){return load64(airframeState(i)+56)>=100;}
 fn attachedHull(id){return id>=wreckLimit && load64(section(id)+272);}
-fn airFace(p,a,b,c,d){
-    let f=newFace(p,1);
-    corner(p,f,a);corner(p,f,b);corner(p,f,c);corner(p,f,d);
-    endFace(p,f);
-}
 fn initAirframes(){
     if !landerProfile || sa_u32(landerProfile)!=0x4853454d || sa_u32(landerProfile+16)!=airParts {return 0;}
     perforations=alloc(shipCount*breachSpan());
     airStates=alloc(shipCount*144);airOwners=alloc(shipCount*8);
-    airKit=alloc(airParts*56);airHulls=gr_zero(alloc(polyBytes()*airParts),polyBytes()*airParts);
+    airKit=alloc(airParts*56);airHulls=gr_zero(alloc(destruction_solid_bytes()*airParts),destruction_solid_bytes()*airParts);
     airScratch=alloc(256);smokeTracks=alloc(shipCount*48*24);
     // Share one immutable collision hull per part across the fleet. Its
     // planes and edges enter the same contact generator as the CAD shards.
@@ -55,16 +50,9 @@ fn initAirframes(){
             if k>=3 && v<=0 {return 0;}
             store64(r+8*k,v);k=k+1;
         }
-        let p=flightHull(j);k=0;
-        while k<8 {
-            let x=game_x(r+24);let y=game_y(r+24);let z=game_z(r+24);
-            if !(k&1) {x= -x;}if !(k&2) {y= -y;}if !(k&4) {z= -z;}
-            newPoint(p,game_x(r)+x,game_y(r)+y,game_z(r)+z);k=k+1;
-        }
-        airFace(p,0,4,6,2);airFace(p,1,3,7,5);airFace(p,0,1,5,4);
-        airFace(p,2,6,7,3);airFace(p,0,2,3,1);airFace(p,4,5,7,6);
-        polyBounds(p);
-        if !massProperties(p) || distance(p+72,r) {return 0;}
+        let p=flightHull(j);
+        if !destruction_box(p,game_x(r),game_y(r),game_z(r),game_x(r+24),game_y(r+24),game_z(r+24)) {return 0;}
+        if distance(destruction_center(p),r) {return 0;}
         store64(p+184,0x3f800000);
         j=j+1;
     }
@@ -95,8 +83,8 @@ fn registerShip(i){
         let id=start+j;let s=section(id);let box=airBox(j);
         offsetPose(s,deck,deck+24,game_x(box),game_y(box),game_z(box));
         gr_copy(s+24,deck+24,32);
-        store64(s+56,quietWreck);store64(s+64,-1);store64(s+72,-10000);
-        store64(s+160,s);store64(s+168,quietWreck);store64(s+272,1);store64(s+280,2);
+        store64(s+56,DS_QUIET);store64(s+64,-1);store64(s+72,-10000);
+        store64(s+160,s);store64(s+168,DS_QUIET);store64(s+272,1);store64(s+280,2);
         // Supported by the intact frame until a destructive contact.
         let body=ph_body_add_raw(w,0,game_ph_metres(game_x(s)),game_ph_metres(game_y(s)),game_ph_metres(game_z(s)),0,0,0,0);
         if body!=id+1 {wreckFaults=wreckFaults+1;return 0;}

@@ -6,7 +6,7 @@
 
 Run `./run.sh` from this checkout on Linux x86-64, or use `./run.sh --mute` for a silent start. The native game uses SDL2 2.26+, OpenGL 4.5 and a mouse and keyboard. The launcher builds the compiler from the SDK revision in `flexscript.lock` with an installed Flexscript bootstrap compiler. It uses the ignored `flexscript/` checkout and clones it if missing. Set `FLEXSCRIPT_COMPILER` to select another bootstrap executable.
 
-For an offline desktop browser build, open `build/Rain-Spire.html` directly. Rebuild it with `python3 tools/web.py`. The file includes the WebAssembly simulation, meshes, shaders, textures and sound effects. It needs WebGL 2 and gzip decompression support. A GPU is strongly recommended. Append `#mute` to the file URL for a silent start.
+For an offline desktop browser build, open `build/Rain-Spire.html` directly. Rebuild it with `python3 tools/web.py`. The file includes the WebAssembly simulation, meshes, shaders, textures and sound effects. The game tries WebGPU first, then WebGL 2. A browser with gzip decompression and one of these graphics APIs is required. Append `#mute` to the file URL for a silent start.
 
 For faster WebAssembly physics, the packer uses Binaryen's `wasm-opt` when available. Put it on PATH, set `WASM_OPT` to the executable, or run `npm install --prefix build/wasm-tools --no-audit --no-fund --ignore-scripts binaryen@123.0.0` before packing. This is an optional build step.
 
@@ -16,19 +16,20 @@ Click or press **Enter** to begin the [orbital descent](view/Descent.mp4). Eight
 
 Move the mouse to look around without holding a button. A browser tab can lock the pointer. In an embedded viewer that blocks pointer lock, move near an edge to keep turning and back toward the middle to stop. Leaving the game area stops edge turning. **Esc** pauses the game and restores the cursor.
 
-Click **Blade Drill** or press **K** from the title or debrief to [practise the blade encounter](#the-slow-blade). You start with your blade drawn. Walk forward with **W** to meet the guards.
+To [practise the blade encounter](#the-slow-blade), click **Blade Drill** or press **K** from the title or debrief. You start with your blade drawn, 520 m from the enemy. **Shift + K** starts on the last climb, 171 m from the commander.
 
 **Only the bomb can destroy the spire.**
 
 1. Sprint across the mud. When **BURST / STRAFE** appears, look for a line of splashes racing toward you. Step across it with **A** or **D**. Each cannon commits to a line when its burst begins. The blue field deflects rifle shots, including shots aimed straight at a gun. All five mounts stay operational until the bomb goes off.
 2. Dodge before you reach the shield. The [red band](view/field.png) slows you across its full 2 m width in both directions. Stop inside the small blue ring directly under the suspended hull, within 3 m of its axis. Hold **E** on the ground for 1.5 seconds. Releasing E, jumping, firing or leaving the ring cancels placement.
 3. Hold **W + Shift** to sprint as soon as the bomb is armed. Get at least **14 m from the bomb** before its seven-second fuse expires. Each second, one group of lights goes dark on the charge. The red circle marks the blast radius. The HUD reads **CLEAR** once you are outside it. Survive the blast and the view turns toward the surviving squad.
-4. You and the squad draw blades as you turn away from the wreck. Advance toward the enemy waiting 28 m ahead. Face the lead guard and hold the **right button** when his sword rises. After the clash, release the block and hold the **left button** on his chest to press the blade through.
+4. You and the squad draw blades as you turn away from the wreck. Follow the squad over the ridge and out onto the plain. Hold **W + Shift** to run the 520 m approach. Face the lead guard and hold the **right button** when his sword rises. After the clash, release the block and hold the **left button** on his chest to press the blade through.
 
 | Input | Action |
 | --- | --- |
 | Enter during descent | Skip to the battlefield |
-| K on the title or debrief | Start the blade drill |
+| K on the title or debrief | Start the full 520 m blade drill |
+| Shift + K on the title or debrief | Practise the last 171 m from the climb to the duel |
 | W A S D, Shift, Space | Move, sprint, jump |
 | Mouse or arrows | Look |
 | Left button or Ctrl | Fire. With the knife, tap for a cut or hold for a slow thrust |
@@ -102,6 +103,8 @@ Within 8.5 m, an impact also kicks the view away from the contact and briefly mu
 
 ## Destroying the spire
 
+The [Flexscript destruction module](flexscript/libs/game/destruction/README.md) handles fracture, rigid-body contacts, soil displacement and travelling ground waves. Rain Spire supplies the PuppyCAD shape, the upward rupture, shield and aircraft rules, sound selection and visual effects. The standalone [Impact example](flexscript/examples/render/impact-scene.flex) exercises the same simulation and retained renderer with a smaller scene.
+
 [Watch from 100 metres away](view/Distant.mp4) in one continuous 23-second first-person take at 1080p60. The observer dodges a burst and stops about 100.4 m from the planted case. The flash comes three seconds in. The boom reaches the observer 0.293 seconds later, followed by the separate impacts. The camera follows the plume and debris with a fixed field of view.
 
 [Watch two different detonations](view/Detonation.mp4) or [watch the assault from orbit](view/Rain-Spire.mp4). The explosion starts at the planted case. The pressure front crosses the hover gap, breaks the base first and travels the length of the hull in about half a second. The [plume bursts through the roof](view/eruption.png) and lights the clouds. A second spray of sparks follows it out of the crown. You lose the mission if you are within 14 m at ignition. Once clear, you carry your remaining health into the next fight.
@@ -120,19 +123,25 @@ For repeatable takes, `wreck` and `wreck2` replay the planting sequence and move
 
 ## The slow blade
 
-[Watch the 32-second encounter with stereo audio](view/Slow-Blade.mp4) from the last second of the fuse through the first duel. **K** starts a separate drill with full health and a clear stretch of ground. Both versions use the same squad, fog, personal shields and controls.
+[Watch the 52-second replay with stereo audio](view/Slow-Blade.mp4). It starts in the last second of the fuse. At 0:13 it cuts to the final climb, then plays at game speed all the way through the duel.
 
 The gunfire dies away as the spire falls. Up to six survivors regroup in the wreckage. The squad leader calls “Knives out. Slow blade penetrates the shield.” You sling your rifle and draw alongside them during the turn. The HUD captions the order. You can block or thrust as soon as control returns.
 
-The [enemy line](view/rally.png) is already visible 28 m away. Keep **W** held through the blast to walk between the lead soldiers, or pause and look around. The pair stop with you and let you cross their path. **V** pauses the encounter while you inspect the crater.
+Keep **W** held through the blast to walk between the lead soldiers at the [rally point](view/rally.png). Hold **Shift** as well to run. The two guides match your pace and stop when you do. Allow about 90 seconds to run to the line or just under four minutes to walk. **V** pauses the encounter while you inspect the crater.
 
-After about five metres the squad spreads out. At eleven metres the [five guards](view/vanguard.png) begin to break ranks one by one. Nine ranks of 21 stay behind them. Four squadmates peel off to meet the flanking swordsmen.
+Beyond the wreckage, [rolling ground](view/climb.png) rises to a 20 m ridge about 390 m from the rally point. At [the crest](view/ridge.png) you can see the army spread across 332 m of open ground. Fifteen companies stand 13 abreast and 16 deep, each with two red standards. [Five swordsmen](view/vanguard.png) stand out in front, bringing the total to **3,125 guards**.
+
+After the descent you have about 80 m of open plain to cross. Stop anywhere and the army holds its ground. If you approach a wing, the distance and your fighting pace follow the nearest guard. Every guard has a personal shield.
+
+![The squad faces the waiting companies across the rain-swept plain](view/plain.png)
+
+The squad spreads out over the last 26 m and slows to a fighting walk. Four squadmates take the flanks, leaving you a clear path to the commander.
 
 [A blue ripple](view/personal-shield.png) marks a fast hit and follows the moving armour. Fourteen rounded sections cover the head, torso, arms, hands, legs and boots. A tilted cone covers the hat. The gaps between limbs remain open.
 
-* Walk straight at the lead guard. He steps across to meet you. When [his sword rises](view/sword-arm.png), face him and hold the **right mouse button** or **Alt**. [The blades spark gold](view/parry.png) on a block. Stepping back can also put you out of reach. An unblocked hit takes 32 HP.
+* Close the last few steps yourself. The lead guard holds his ground until you enter sword range. When [his sword rises](view/sword-arm.png), face him and hold the **right mouse button** or **Alt**. [The blades spark gold](view/parry.png) on a block. Stepping back can also put you out of reach. An unblocked hit takes 32 HP.
 * After the clash, release the block. Aim at the chest and hold the **left mouse button** or **Ctrl** for just over a second. A quick cut bounces off. With steady pressure, [the point sinks into the red field](view/slow-thrust.png) and the vibration builds. Turning or stepping out of reach breaks contact.
-* One breach opens the line. The guard buckles, the sword drops into the mud and the reserves advance through the gap. The drill results show how many cuts you parried. Click **Blade Drill** or press **K** to try again. **Enter** redeploys on the battlefield.
+* One breach opens the line. The guard buckles, the sword drops into the mud and the reserves advance through the gap. The drill results show how many cuts you parried. Press **K** to start over or **Shift + K** to retry from the climb. **Enter** redeploys on the battlefield.
 
 The 24 kHz mono bank in `assets/blades.wav` contains the squad order, equipment sounds, steel and six wet footfalls generated with Sound. `tools/blade_sound.py` documents the cuts. The game plays the order over the helmet radio and positions footsteps, steel clashes and shield impacts on the battlefield.
 
@@ -142,7 +151,7 @@ The 24 kHz mono bank in `assets/blades.wav` contains the squad order, equipment 
 
 The solver estimates work absorbed by the soil from the normal impulse and the closing speed at each contact. A hard landing cuts a furrow in the direction of slip, pushes up a rim and throws wet sheets, droplets and clods from the original surface. Gentle resting contacts leave the ground alone. Each crash sound starts at its contact point.
 
-The bomb and heavy strikes also push on a damped wave grid in `game/ground_motion.flex`. It covers the battlefield at 1.6 m intervals, updates at 60 Hz and carries disturbances at about 59 m/s. Wreckage, terrain rendering and the player's boots all sample this moving surface. Head movement follows local vertical motion and slope with a short spring delay. The waves decay. Permanent dents remain until redeployment.
+The bomb and heavy strikes also push on Flexscript’s [damped wave grid](flexscript/libs/game/destruction/ground.flex). It covers the battlefield at 1.6 m intervals, updates at 60 Hz and carries disturbances at about 59 m/s. Wreckage, terrain rendering and the player's boots all sample this moving surface through `game/ground_motion.flex`. Head movement follows local vertical motion and slope with a short spring delay. The waves decay. Permanent dents remain until redeployment.
 
 ## Character movement
 
@@ -150,7 +159,9 @@ The characters use procedural animation at 60 Hz. The squad plans the next step 
 
 During the assault the rifle determines where both hands belong. The elbows bend independently as the stock rises, kicks or moves onto the sling. A squadmate draws a knife from the belt, shifts weight before a thrust and recoils when the edge hits a personal field. The lead guard and four flanking guards plant their feet and turn through the waist before cutting. The same joints position the sword, the shield and the contact point for a parry. The ranks behind them shift their weight in place.
 
-The shared foot and arm solvers are in [footwork.flex](game/footwork.flex) and [arms.flex](game/arms.flex). [guard_steps.flex](game/guard_steps.flex) and [guard.vert](game/shaders/guard.vert) use the same leg pivots for the collision volumes and the visible armour.
+[The formation renderer](game/line_draw.flex) keeps the five lead guards and nearby fighters in the articulated draw list. The engine culls the remaining companies against the camera and batches visible soldiers by mesh, with a simpler mesh beyond 47.5 m. The two detail levels and the shield solver share each soldier’s position, height, bearing and ID. Wind moves the split tails of the [standards](game/shaders/ranks_vertex.flex). The wet ground reflects the first rank and its banners.
+
+The shared foot and arm solvers are in [footwork.flex](game/footwork.flex) and [arms.flex](game/arms.flex). [guard_steps.flex](game/guard_steps.flex) and [guard_vertex.flex](game/shaders/guard_vertex.flex) use the same leg pivots for the collision volumes and the visible armour.
 
 ## Squad physics
 
@@ -188,7 +199,9 @@ Every red streak is one simulated tracer. Its tail and tip come from the same fl
 
 At contact, the surface breaks into streaks of muddy water, droplets slowed by air drag and tumbling clods. The lower spray rises from the new crater floor. Successive hits overlap to form a [moving plume](view/burst-splash.png) and a trench. Rifle shots kick up a small splash without changing the terrain.
 
-`game/terrain.flex` stores a 20 cm height grid. Flat tiles use two triangles at rest and follow the wave grid during ground motion. Only dented tiles need full resolution. Both renderers skip tiles outside the view and share an index buffer. Rendering, walking, falling and rifle traces share the same cell diagonal. Repeated shell impacts can excavate to 2.4 m. The bomb can reach deeper through `game/excavation.flex`. The height field supports depressions and ridges without overhangs. Rain, ripples and glints are shaders.
+[The terrain renderer](game/terrain_draw.flex) connects the scene to the SDK’s 20 cm height grid. Flat tiles use two triangles at rest and follow the wave grid during ground motion. Only dented tiles need full resolution. The engine skips tiles outside the view and reuses indexed geometry for each level of detail. Rendering, walking, falling and rifle traces share the same cell diagonal. Repeated shell impacts can excavate to 2.4 m. The bomb can reach deeper through `game/excavation.flex`. The height field supports depressions and ridges without overhangs. Rain, ripples and glints are shaders.
+
+[Highlands](game/highlands.flex) adds a second grid with 1.6 m cells outside the 204.8 m landing zone. The squad scouts an exit through the wreckage while you turn. The rolling ground, ridge and open plain follow that heading. The two grids meet at the same elevation, and fallen plates keep their original support. Boots, player movement and both renderers use the same terrain triangles. The ridge itself hides the army until you can look over it.
 
 ![Native encounter](view/encounter.png)
 ![Breakaway armor in flight](view/breakup.png)
@@ -208,19 +221,29 @@ At contact, the surface breaks into streaks of muddy water, droplets slowed by a
 
 The importer checks watertightness and positive volume for all 58 occurrences and converts the positioned PuppyCAD 3MF to a Y-up indexed mesh. It derives the five local pivot axes, muzzle positions, beacon, band elevations and radial collision profile from that geometry. Fracture, field, hover, aiming, effects and weather are runtime elements.
 
+## Rendering and lighting
+
+[The battle scene](game/scene.flex) builds one Flexscript retained scene for the window, captures and browser. The shared first-person camera follows the player’s head and a separate roll pivot. The SDK manages the hierarchy, culling, instance batches and uploads. The simulation owns the moving bodies and supplies uniform data, changed terrain rows and streamed mesh updates.
+
+The [shader modules](game/shaders/shaders.flex) are typed Flexscript functions. Each `engine_pipeline` call pairs a vertex function with a fragment function. The compiler emits desktop GLSL for native OpenGL and packages both WGSL and GLSL ES for WebAssembly. Edit the functions and rebuild the game to change a material.
+
+Flexscript handles surface lighting, soft sun shadows, environment reflections and exposure. [Battle lighting](game/lighting.flex) supplies a storm panorama, changes the sunlight as the weather clears and assigns four local lights to the strongest nearby bursts, impacts and explosions. [Shadow vertices](game/shaders/shadows.flex) follow the same poses as the spire, ships and soldiers. A 1,536-pixel shadow map follows the camera and fades at its edges.
+
+The game supplies the [wet armour finish](game/shaders/common.flex), [deformed mud and puddles](game/shaders/terrain_fragment.flex), and [moving cabin lamps](game/shaders/transport_fragment.flex). The lamps use the engine's light model in ship coordinates. [The final pass](game/shaders/post_fragment.flex) adds depth-based cabin shading, bloom, wet glass and the blast flash. This programmable path uses raster lighting. Automatic ray tracing and indirect-light gathering are available in the standard scene renderer.
+
 ## Verification and captures
 
-`./tests/check.sh` runs native and WebAssembly gameplay tests, captures headless frames and validates the WebGL shaders when glslangValidator is present. The transport tests check altitude, impacts, planted boots, audio, pause, skip and the handoff to live combat. They compare every airborne round, all 56 passenger poses and seat records, the damaged ship and its eleven loose parts across a normal descent and direct deployment. Tests also cover walking back up a ramp, rifle cover, all seven teams unloading without interference and ejection before and after deployment. A stress test releases all 952 suit parts at once and checks that every ship starts the next deployment with eight soldiers. The mission tests count airborne rounds and contacts on every tick. They compare three paths through the opening burst and account for every point of damage. Node checks the change in energy and both linear and angular momentum for each connection at rifle and cannon impact poses. Other checks cover shock recovery, stereo flybys, machine sounds, settling and reactivation, crater geometry, shield interception, planting, detonation and escape.
+`./tests/check.sh` runs native and WebAssembly gameplay tests, captures headless frames and links all 25 generated WebGL 2 shader pairs when glslangValidator is present. The transport tests check altitude, impacts, planted boots, audio, pause, skip and the handoff to live combat. They compare every airborne round, all 56 passenger poses and seat records, the damaged ship and its eleven loose parts across a normal descent and direct deployment. Tests also cover walking back up a ramp, rifle cover, all seven teams unloading without interference and ejection before and after deployment. A stress test releases all 952 suit parts at once and checks that every ship starts the next deployment with eight soldiers. The mission tests count airborne rounds and contacts on every tick. They compare three paths through the opening burst and account for every point of damage. Node checks the change in energy and both linear and angular momentum for each connection at rifle and cannon impact poses. Other checks cover shock recovery, stereo flybys, machine sounds, settling and reactivation, crater geometry, shield interception, planting, detonation and escape.
 
 The spire tests check for open edges, lost volume, incorrect inertia, changes to repeatable cuts and missing momentum transfer. They compare clipped rows with a full scan and sample the underside of the settled wreckage against the cratered terrain. They also check the flight of the blast across the gap, the order in which the hull lifts, the effect of mass and slip on a dent, wave travel and decay, airborne and grounded camera response, and reset on redeployment.
 
 The shield checks span both directions of travel, moving-wall impacts, a rifle shot aimed into a firing gap, a deflected fragment landing in the mud, the delayed fall of an ejected passenger, and a one-second breath hold. They also check the stereo filter, pause, mute and redeployment. The browser test reads both clocks from the live render packet and measures seven seconds from arming to detonation.
 
-The [motion tests](tests/motion.flex) check that everyone has drawn a blade at the rally point. They test blocking, a slow reach, a missed cut and an empty magazine without firing a shot. A separate ballistic test checks shield deflection. The tests also measure grounded boots, the knife’s position in the palm, shield coverage and weight transfer. They repeat the shield calculation within a tick to catch accidental extra steps. The mission tests hold **W** through the collapse and check the draw before control returns. In WebGL, the tests follow the lead soldiers’ paths and footfalls and check that the rear ranks stay in place.
+The [motion tests](tests/motion.flex) check that everyone has drawn a blade at the rally point. They cross the landing zone boundary, check foot contact on slopes and trace sightlines to every guard from both sides of the crest. They also test blocking, a slow reach, a missed cut and an empty magazine without firing a shot. The tests check sightlines to the standards, sample the flat ground across both wings and verify a ricochet, quick cut and slow thrust on a guard in the last company. The tests also measure grounded boots, the knife’s position in the palm, shield coverage and weight transfer. They repeat the shield calculation within a tick to catch accidental extra steps. The mission tests hold **W** through the collapse and check the draw before control returns. In WebGL, the tests follow the lead soldiers’ paths and footfalls, check the positions of the waiting ranks and count distinct soldier IDs in the GPU buffers at the crest.
 
 The blade tests move the sword arm through a fixed ray and follow a ripple through the same motion. They check a straight approach with no camera steering, crossing a squadmate’s path, a retreat, a missed block when looking away, a parry on uneven ground, a fast cut and a slow thrust. Turning away mid-thrust has to break contact and stop the sound. The tests also check squad strikes, the dropped sword’s length and ground contacts, and a fresh drill after defeat. Both renderers must show the blue field, the ivory knife and the red pressure point. The native capture also checks the gold flash at the parry.
 
-The embedded browser test clicks **Blade Drill** with the mouse, walks forward, blocks, waits a second after contact and holds the blade through the field. It checks for full health and restarts from the results screen, all without pointer lock.
+The embedded browser test clicks **Blade Drill**, runs the full route, blocks, waits a second after contact and holds the blade through the field. It checks for full health and uses **Shift + K** from the results screen to restart on the climb, all without pointer lock.
 
 The frame pacing test feeds the game 60 Hz and 120 Hz display timestamps rounded to tenths of a millisecond. The clock starts with 1 ms of tolerance so rounding a refresh to 16.6 ms cannot cause a repeated pose followed by two physics ticks. It still accumulates actual elapsed time and catches up after a missed frame.
 
@@ -228,7 +251,7 @@ The flight tests check rail and shoulder launches, grazing contacts, crown defle
 
 `./tests/check.sh --all` runs extra fracture seeds and the original 12-person ground squad twice, checks for overlaps between settled pieces and compares the final positions and orientations of all 168 suit parts. It also re-exports the spire and six infantry configurations from PuppyCAD, checks the infantry STEP files and IR, compares the meshes byte for byte, exercises keyboard and mouse controls in a private Sway compositor, then plays the offline file through detonation, debris landings, the blade draw, the duel and redeployment in Chromium. It also checks the **K** shortcut and listens for the radio order and the squad’s footsteps in offline Web Audio.
 
-Use `./tests/check.sh --all --gpu` to run the browser test with the host GL driver. The default uses SwiftShader. The browser test checks camera movement with all mouse buttons released in a standalone tab and in an embedded frame that denies pointer lock. It reads the GPU frame state to check the handoff, breakup and shock. Pixel checks cover the three helmet options, the shoulder crest, the nearest standing soldier, deployment lights, sparks, torn deck plates, smoke, the opening hatch and the outdoor combat effects. The window test uses a dummy audio device. Chromium disables audio output and renders into offline Web Audio buffers to check the engine, the direction of the first hull strike, the timing of the alarm and the delayed cannon burst. These extra checks use Python 3, Pillow, Sway, wtype, grim, Chromium and a recent Node version.
+Use `./tests/check.sh --all --gpu` to play through the mission on both hardware WebGL 2 and WebGPU. The default browser run uses WebGL 2 with SwiftShader. The browser test checks camera movement with all mouse buttons released in a standalone tab and in an embedded frame that denies pointer lock. It reads the GPU frame state to check the handoff, breakup and shock. Pixel checks cover the three helmet options, the shoulder crest, the nearest standing soldier, deployment lights, sparks, torn deck plates, smoke, the opening hatch and the outdoor combat effects. The window test uses a dummy audio device. Chromium disables audio output and renders into offline Web Audio buffers to check the engine, the direction of the first hull strike, the timing of the alarm and the delayed cannon burst. These extra checks use Python 3, Pillow, Sway, wtype, grim, Chromium and a recent Node version.
 
 ```sh
 ./run.sh --capture build/drop.png drop 48 1920 1080
@@ -264,17 +287,20 @@ Use `./tests/check.sh --all --gpu` to run the browser test with the host GL driv
 ./run.sh --capture view/enfeil-bay.png drop 48 1920 1080
 ./tools/record.sh blades
 ./run.sh --capture view/rally.png blades 718 1920 1080
-./run.sh --capture view/vanguard.png blades 1451 1920 1080
-./run.sh --capture view/personal-shield.png blades 1576 1920 1080
-./run.sh --capture view/sword-arm.png blades 1596 1920 1080
-./run.sh --capture view/parry.png blades 1613 1920 1080
-./run.sh --capture view/slow-thrust.png blades 1707 1920 1080
-./run.sh --capture build/drill.png drill 459 1280 720
+./run.sh --capture view/climb.png blades 3025 1920 1080
+./run.sh --capture view/ridge.png blades 4478 1920 1080
+./run.sh --capture view/plain.png blades 5532 1920 1080
+./run.sh --capture view/vanguard.png blades 6018 1920 1080
+./run.sh --capture view/personal-shield.png blades 6166 1920 1080
+./run.sh --capture view/sword-arm.png blades 6178 1920 1080
+./run.sh --capture view/parry.png blades 6201 1920 1080
+./run.sh --capture view/slow-thrust.png blades 6281 1920 1080
+./run.sh --capture build/drill.png drill 4632 1280 720
 ./tools/record.sh
 ```
 
-The recording script uses FFmpeg to mux a deterministic input replay and the stereo game mix into [Rain-Spire.mp4](view/Rain-Spire.mp4). It writes audio directly to a file. The 43.05-second assault recording runs from orbit to the spire collapse at 1080p60. The `blades` replay starts one second before ignition. The `drill` capture counts ticks from the rally point on the practice field. It uses the same movement, block, thrust and damage rules as the mission. For a still in `demo` mode, ticks count from deployment on the ground. The 11-second `boarding` replay follows the same deployment from cameras on ships 07, 03, 05 and 04. Pass `drop`, `assault`, `boarding`, `crossing`, `blades`, `demo`, `wreck`, `distant`, `mud`, `breakup`, `compare`, `dodge`, `flyby` or `burst` to `./tools/record.sh` to regenerate one clip. [Tracer.mp4](view/Tracer.mp4) isolates one ordinary round and follows it at quarter speed without audio.
+The recording script uses FFmpeg to mux a deterministic input replay and the stereo game mix into [Rain-Spire.mp4](view/Rain-Spire.mp4). It writes audio directly to a file. The 43.05-second assault recording runs from orbit to the spire collapse at 1080p60. The `blades` replay starts one second before ignition. For stills, count ticks on the full 108-second timeline. The 52-second movie keeps seconds 0–13 and 69–108. The `drill` capture counts ticks from the rally point on the practice field. It uses the same movement, block, thrust and damage rules as the mission. For a still in `demo` mode, ticks count from deployment on the ground. The 11-second `boarding` replay follows the same deployment from cameras on ships 07, 03, 05 and 04. Pass `drop`, `assault`, `boarding`, `crossing`, `blades`, `demo`, `wreck`, `distant`, `mud`, `breakup`, `compare`, `dodge`, `flyby` or `burst` to `./tools/record.sh` to regenerate one clip. [Tracer.mp4](view/Tracer.mp4) isolates one ordinary round and follows it at quarter speed without audio.
 
 Run `./cad/infantry.sh` to export the saved soldier figures and update both crew meshes, the squad, the player's gauntlet and the rifle. The [infantry notes](cad/README.md) cover the editable parts, poses, STEP export and offline viewer.
 
-Run `python3 tools/lander.py` to rebuild the transport exterior and missile meshes. Run `python3 tools/transport.py` to regenerate the near and distant versions of the bay, doors and crew. Run `python3 tools/wardens.py` to rebuild the detailed guard, distant ranks, ivory blade and glove. The other supporting meshes come from `tools/rifle.py`, `tools/charge.py` and `tools/squad.py`. The weather textures use NumPy in `tools/weather.py`. The optional font rebuild uses Pillow in `tools/type.py`, with Noto Sans SemiCondensed Bold and Condensed Black. Font attribution and license are in `assets/Noto-OFL.txt`.
+Run `python3 tools/lander.py` to rebuild the transport exterior and missile meshes. Run `python3 tools/transport.py` to regenerate the near and distant versions of the bay, doors and crew. Run `python3 tools/wardens.py` to rebuild the detailed guard, both reserve meshes, the field standard, ivory blade and glove. The other supporting meshes come from `tools/rifle.py`, `tools/charge.py` and `tools/squad.py`. The weather textures use NumPy in `tools/weather.py`. The optional font rebuild uses Pillow in `tools/type.py`, with Noto Sans SemiCondensed Bold and Condensed Black. Font attribution and license are in `assets/Noto-OFL.txt`.

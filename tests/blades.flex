@@ -38,7 +38,7 @@ fn checkSword(){
     // stationary target over repeated passes. One cut can only hit once.
     let j=0;
     while j<3 {
-        resetGame(TITLE);beginVanguard();
+        resetGame(TITLE);beginDrill(lineDistance-21400);
         let k=0;
         while k<1200 && counter<21 {bladeDemoTick();k=k+1;}
         if counter!=21 || hp!=100 {return 52;}
@@ -66,15 +66,15 @@ fn checkSword(){
 // Walk straight in without the replay steering. A raised knife must
 // have room to intercept the sword even with W still held on the lip.
 fn checkApproach(){
-    resetGame(TITLE);beginVanguard();
+    resetGame(TITLE);beginDrill(lineDistance-21700);
     let i=0;
     while i<874 && counter<30 {
         walkTicks(1,1);i=i+1;
         // Don't cue a doomed thrust just before the first wind-up.
-        if approachTicks>=duelStart && guardIndex==0 && !cutThreat() {return 72;}
+        if approachTicks && guardIndex==0 && !cutThreat() {return 72;}
     }
     let a=guardAt(0);let yaw=game_freecam_yaw(sight);
-    if counter!=30 || approachTicks>400 || yaw || guardIndex || duelView<940 ||
+    if counter!=30 || approachTicks<500 || yaw || guardIndex || duelView<940 ||
        game_abs(game_x(a)-game_x(player))>50 || planarDistance(a,player)<bladeSpace-1 {return 58;}
     walkTicks(129,43);
     if counterBlocks!=1 || hp!=100 || tick-clashTime>21 || cutThreat() {return 59;}
@@ -96,7 +96,7 @@ fn checkApproach(){
 // Cutting across the right-hand duel used to pass the camera
 // through the soldier's pack. Let him step aside without steering us.
 fn checkSquadClearance(){
-    resetGame(TITLE);beginVanguard();
+    resetGame(TITLE);beginDrill(lineDistance-21700);
     let i=0;
     while i<874 && counter<30 {walkTicks(1,1);i=i+1;}
     walkTicks(8,57);
@@ -134,10 +134,40 @@ fn checkOpening(){
     if !contacts || cuts!=1 {return 69;}
     return 0;
 }
+// Beyond the old scene bounds and the articulated draw-slot limit,
+// the rightmost company must still stop a shot, a charge and a quick
+// cut. A patient thrust engages that same guard, even off the main road.
+fn checkOuterFile(){
+    resetGame(TITLE);beginDrill(lineDistance-10000);
+    let at=alloc(24);let i=vanguard;
+    while i<guardCount {
+        let b=guardAt(i);
+        game_vector(at,game_x(b),game_y(b)+1160,game_z(b)+1340);
+        if !guardRay(at,0,0,-1000000,1820) || guardIndex!=i || guardDepth>=1340 {return 108;}
+        i=i+1;
+    }
+    let id=companyStart(companies-1)+companyFiles-1;
+    let a=guardAt(id);let x=game_x(a);let z=game_z(a)+8400;
+    game_place(player,x,terrainAt(x,z),z);store64(player+48,1);
+    game_freecam_set(sight,x,game_y(player)+1290,z,0,0);
+    game_vector(at,x,game_y(a)+1160,game_z(a));
+    pointAt(at);fire();
+    if personalBlocks!=1 || guardIndex!=id || load64(guardHit(0)+56)!=id || shotKind!=PERSONAL {return 108;}
+    walkTicks(33,302);walkTicks(0,27);
+    pointAt(at);
+    if nearestGuard!=id || game_abs(planarDistance(player,a)-bladeSpace)>5 || !sightGuard(1140) || guardIndex!=id {return 108;}
+    walkTicks(64,2);walkTicks(0,45);
+    if cuts!=1 || breached || load64(guardHit(1)+56)!=id {return 109;}
+    walkTicks(64,108);
+    if !breached || breachIndex!=id || !load64(a+56) || !steelLength || load64(guardAt(0)+56) {return 109;}
+    return 0;
+}
 fn checkBlades(samples,bytes){
     if initBlades(samples,bytes-1) || !initBlades(samples,bytes) {return 38;}
     let draw=checkBladeDraw();if draw {return draw;}
+    let route=checkWreckRoute();if route {return route;}
     let march=checkMarch();if march {return march;}
+    let flank=checkOuterFile();if flank {return flank;}
     resetGame(TITLE);
     if beginVanguard()!=LIVE || !inDrill() || escortCount!=6 || !marchAge {return 39;}
     walkTicks(0,320);
@@ -147,11 +177,13 @@ fn checkBlades(samples,bytes){
     walkTicks(1,151);
     if engagement || advanceDistance<3800 {return 42;}
     walkTicks(1,69);
-    if !engagement || fogLift<450 || fogLift>=1000 || approachTicks || personalBlocks {return 43;}
-    let v=engagement;togglePause();walkTicks(1,100);togglePause();
-    if engagement!=v || !onMarch() {return 44;}
+    if engagement || fogLift<450 || fogLift>=1000 || approachTicks || personalBlocks {return 43;}
+    let v=advanceDistance;togglePause();walkTicks(1,100);togglePause();
+    if advanceDistance!=v || !onMarch() {return 44;}
+    resetGame(TITLE);beginRidge();
+    if advanceDistance!=summit-41000 || !screened(guardAt(0),2000) || !heldLine() {return 238;}
     let i=0;
-    while i<260 && !approachTicks {walkTicks(1,1);i=i+1;}
+    while i<1990 && !approachTicks {walkTicks(33,1);i=i+1;}
     if !approachTicks || fired || guardHitsCount() || !bladesOut() {return 45;}
     walkTicks(0,558);
     let result=checkWrist();if result {return result;}
@@ -162,13 +194,13 @@ fn checkBlades(samples,bytes){
     // thrust and debrief without setting any attack state by hand.
     resetGame(TITLE);beginVanguard();i=0;
     let motion=gr_zero(alloc(144),144);
-    while i<1400 && state==LIVE {
+    while i<6200 && state==LIVE {
         bladeDemoTick();i=i+1;
         if !breached {
             result=checkFooting(motion);if result {return result;}
         }
     }
-    if load64(motion+8)<12 || load64(motion+16)<4 || !load64(motion+88) {return 211;}
+    if load64(motion+8)<300 || load64(motion+16)<1 || !load64(motion+88) {return 211;}
     if state!=WON || !breached || !cuts || !counterBlocks || hp!=100 || !flankBlocks ||
        fired || personalBlocks || !load64(guardAt(breachIndex)+56) {return 48;}
     result=checkOpening();if result {return result;}

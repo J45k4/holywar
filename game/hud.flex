@@ -116,7 +116,10 @@ fn banner(){
     bar(x,y+262,188,51,honey);
     centerLabel(x+94,y+280,key,15,3,dim);
     label(x,y+332,prompt,11,2,snow);
-    if state!=PAUSE {drillButton(x+204,y+262);}
+    if state!=PAUSE {
+        drillButton(x+204,y+262);
+        centerLabel(x+316,y+332,"SHIFT + K   /   RIDGE",11,2,snow);
+    }
     let cy=tall-65;
     let pos=x;
     pos=pos+label(pos,cy,"WASD",13,1,snow)+12;
@@ -259,16 +262,23 @@ fn marchHud(){
     if inDrill() {cue=marchAge-1;}
     if cue>=0 && cue<76 {caption("KNIVES OUT.",snow);}
     else if cue>=103 && cue<279 {caption("SLOW BLADE PENETRATES THE SHIELD.",snow);}
-    else if cue>=279 && !engagement && advanceDistance<1050 {caption("W   /   ADVANCE WITH THE SQUAD",snow);}
+    else if cue>=279 && !engagement && advanceDistance<1050 {caption("W   /   ADVANCE      SHIFT   /   RUN",snow);}
     if !marchAge {return 0;}
     let x=wide/2;let y=tall/2;
     let left=wide*34/1000;let bottom=tall-63;
-    let face=marchYaw;
-    if engagement {
-        let a=guardAt(0);
-        face=fixed3_atan2_mdeg(game_x(a)-game_x(player),game_z(player)-game_z(a));
+    let a=guardAt(nearestGuard);let range=planarDistance(a,player);
+    let face=fixed3_atan2_mdeg(game_x(a)-game_x(player),game_z(player)-game_z(a));
+    let turn=shortTurn(face-game_freecam_yaw(sight));
+    if range>26500 {
+        // A bearing on the objective, without marking anyone through
+        // the hill. Movement and aim stay entirely with the player.
+        bar(x-96,31,192,37,0x0d131bbd);
+        label(x-79,43,"ADVANCE",13,2,snow);
+        alignEnd(x+61,42,digits((range+500)/1000,1),15,1,honey);
+        label(x+66,44,"M",12,0,honey);
+        bar(x-96,68,192,2,0xaab8c165);
+        bar(x-4+game_clamp(turn/330,-92,92),67,8,4,honey);
     }
-    let turn=(face-game_freecam_yaw(sight)+540000)%360000-180000;
     if game_abs(turn)>47100 {
         if turn<0 {label(left,y,"<<",21,1,honey);}
         else {alignEnd(wide-left,y,">>",21,1,honey);}
@@ -285,7 +295,7 @@ fn marchHud(){
     if bladeTravel && !threat {return 0;}
     let ink=milk;
     let action="W   /   CLOSE IN";
-    if planarDistance(guardAt(0),player)<1440 {action="AIM AT THE ARMOUR";}
+    if range<1440 {action="AIM AT THE ARMOUR";}
     if guardIndex>=0 {action="HOLD LMB   /   SLOW THRUST";ink=honey;}
     if bladeBounce && !raised {action="TOO FAST   /   HOLD LMB";ink=sky;}
     if threat {action="HOLD RMB   /   BLOCK";ink=ember;}
@@ -299,7 +309,7 @@ fn marchHud(){
         bar(x-3,y-3,6,6,0x0b141d91);
         bar(x-2,y-2,4,4,ink);
     }
-    if approachTicks>480 || threat || guardIndex>=0 || bladeBounce {
+    if range<2800 || threat || guardIndex>=0 || bladeBounce {
         centerLabel(x,tall-55,action,14,2,ink);
     }
 }

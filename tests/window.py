@@ -4,7 +4,7 @@ import subprocess as sp
 import tempfile
 import time
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageStat
 
 
 def test_pointer(display):
@@ -110,6 +110,21 @@ def main():
             run('wtype','-k','Return','-k','h')
             snap('resume')
             assert game.poll() is None
+            run('wtype','-k','Escape','-s','150','-k','Escape')
+            assert game.wait(timeout=4)==0
+            # Press and release in one batch. Reading global modifier
+            # state after polling can turn this into an ordinary K.
+            game=sp.Popen(['./run.sh','--mute'],env=env,stdout=log,stderr=log)
+            wait_until(lambda:b'Rain Spire' in run('swaymsg','-t','get_tree'))
+            snap('title')
+            run('wtype','-M','shift','-k','k','-m','shift')
+            snap('ridge')
+            with Image.open(root/'native-ridge.png') as im:
+                # From the 171 m start the crest crosses the top fifth
+                # of the view. Sample on either side, below the HUD.
+                sky=ImageStat.Stat(im.crop((594,110,865,136))).mean[1]
+                hill=ImageStat.Stat(im.crop((594,231,865,257))).mean[1]
+                assert sky-hill>65, 'Shift+K started on the flat instead of the ridge'
             run('wtype','-k','Escape','-s','150','-k','Escape')
             assert game.wait(timeout=4)==0
             print('Window opened and closed normally. Frames in build/native-*.png')
