@@ -19,6 +19,98 @@ fn spin(v: vec3f, q: vec4f) -> vec3f {
     return v + 2.0*cross(q.xyz, cross(q.xyz, v) + q.w*v);
 }
 
+// Camera-space pose shared by the hands, the prop and the projected
+// flash at its tip. The firing ray continues to come from the camera.
+fn riflePose(position: vec3f, normal: vec3f, part: i32, finish: i32) -> JointPose {
+    let p = position;
+    let n = normal;
+    // The sight channel sits just below the centre ray at full aim.
+    // Group 12 is the same rigid prop used by the soldiers above.
+    let phase = u[4].x;
+    let run = u[4].z;
+    let walk = u[4].y;
+    let kick = sq(u[4].w);
+    let swap = min(u[5].x, 1.0 - u[5].x);
+    let change = smoothstep(0.0, 0.32, swap);
+    let bob = sin(phase)*walk;
+    let lift = cos(phase*2.0)*walk;
+    let idle = sin(helmetTime()*2.15)*(1.0 - holdingBreath());
+    let freeHand = 1.0 - ads();
+    // The hand reaches the cell before the two travel down its rake.
+    let pull = smoothstep(0.286, 0.482, swap);
+    if part == 12 && finish == 3 {
+        p.y -= 0.194*pull;
+        p.z += 0.172*pull;
+    }
+    let cuff = vec3f(-0.071,-0.065,-0.076);
+    if part == 2 || part == 3 {
+        if part == 3 {p = cuff;}
+        let reach = smoothstep(0.018, 0.26, swap);
+        let wrist = rot(-0.74*reach);
+        let grip = vec2f(-0.045,-0.099);
+        let hand = wrist*(p.yz-grip) + grip;
+        let normalTurn = wrist*n.yz;
+        n.y = normalTurn.x; n.z = normalTurn.y;
+        p.y = hand.x - 0.068*reach - 0.194*pull;
+        p.z = hand.y + 0.126*reach + 0.172*pull;
+        p.x -= 0.05*sin(PI()*reach);
+    }
+    let pitch = freeHand*(-0.123 + lift*0.012 + 0.0037*idle - 0.106*run + 0.134*change)
+        + kick*0.035;
+    let yaw = freeHand*(-0.042 + 0.013*bob + 0.091*run - 0.51*change);
+    let roll = freeHand*(bob*0.035 - run*0.34 - change*0.74);
+    // The field rattles the weapon around its grip. Bracing the
+    // stock reduces the excursion and never perturbs the shot ray.
+    let tension = fieldLoad()*(0.16 + 0.84*freeHand);
+    pitch += tension*(0.009*sin(helmetTime()*94.0) + 0.005*sin(helmetTime()*137.0));
+    yaw += tension*(0.007*sin(helmetTime()*113.0) + 0.004*sin(helmetTime()*79.0));
+    roll += tension*(0.013*sin(helmetTime()*83.0) + 0.021*interference());
+    let shift1 = rot(roll)*p.xy;
+    p.x = shift1.x; p.y = shift1.y;
+    let shift2 = rot(roll)*n.xy;
+    n.x = shift2.x; n.y = shift2.y;
+    let shift3 = rot(pitch)*p.yz;
+    p.y = shift3.x; p.z = shift3.y;
+    let shift4 = rot(pitch)*n.yz;
+    n.y = shift4.x; n.z = shift4.y;
+    let shift5 = rot(yaw)*p.xz;
+    p.x = shift5.x; p.z = shift5.y;
+    let shift6 = rot(yaw)*n.xz;
+    n.x = shift6.x; n.z = shift6.y;
+    p += mix(vec3f(0.166 + 0.011*bob + 0.002*idle - 0.025*change,
+                   -0.194 + 0.005*lift + 0.095*change - 0.002*run, -0.446),
+             vec3f(0.0, -0.0612, -0.192), ads());
+    p.z += 0.047*kick;
+    let lower = smoothstep(0.0, 0.21, planting()) + smoothstep(4.62, 5.0, fuseSeconds());
+    if calm() > 0.0 {
+        lower += line[6].x + 0.095*(1.0 - smoothstep(0.0, 0.69, contactTime()))*calm()*(1.0 - ads());
+    }
+    if aboard() {
+        lower = 1.0 - smoothstep(0.54, 0.975, runOut());
+    }
+    p.y -= lower*0.46;
+    p.x += lower*0.11;
+    if part == 3 {
+        // The hand turns with the cell. Pivot the sleeve at the wrist
+        // so the elbow stays below the camera throughout the reach.
+        let rest = normalize(vec3f(-0.155,-0.164,0.310));
+        let arm = normalize(vec3f(-0.11,-0.43-lower*0.46,-0.19) - p);
+        let axis = cross(rest,arm);
+        let c = dot(rest,arm);
+        p += swing(position-cuff,axis,c);
+        n = swing(normal,axis,c);
+    }
+    return JointPose(p,n);
+}
+
+fn rifleClip(p: vec3f) -> vec4f {
+    let clip = project(vec3f(p.xy, -p.z));
+    let scale = mix(1.945, 2.44, ads())/focal();
+    clip.x *= scale;
+    clip.y *= scale;
+    return clip;
+}
+
 fn meshVertex(position: vec3f, normal: vec3f, paint: vec4f, joint: f32, instance_index: u32) -> MeshVertex {
     let output = MeshVertex(vec4f(0.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), vec3f(0.0), 0, 0, 0, 0.0);
     output.kit = 0;
@@ -72,63 +164,11 @@ fn meshVertex(position: vec3f, normal: vec3f, paint: vec4f, joint: f32, instance
         p += u[slot].xyz;
     }
     if drawData.variant.x == 2 {
-        // X and Y in camera space. The open hood's origin coincides with
-        // the centre ray at full aim regardless of pitch, recoil and FOV.
-        let phase = u[4].x;
-        let run = u[4].z;
-        let walk = u[4].y;
-        let kick = sq(u[4].w);
-        let change = sin(PI()*u[5].x);
-        let bob = sin(phase)*walk;
-        let lift = cos(phase*2.0)*walk;
-        let idle = sin(helmetTime()*2.15)*(1.0 - holdingBreath());
-        let freeHand = 1.0 - ads();
-        if output.group == 1 {
-            p.y -= pow(change, 5.0)*0.26;
-        }
-        if output.group == 2 {
-            p.y -= 0.162*change;
-            p.z += 0.213*change;
-        }
-        let pitch = freeHand*(-0.176 + lift*0.012 + 0.0037*idle - 0.10*run + 0.22*change)
-            + kick*0.035;
-        let yaw = freeHand*(-0.042 + 0.013*bob + 0.091*run - 0.087*change);
-        let roll = freeHand*(bob*0.035 - run*0.34 + change*0.89);
-        // The field rattles the weapon around its grip. Bracing the
-        // optic reduces the excursion and never perturbs the shot ray.
-        let tension = fieldLoad()*(0.16 + 0.84*freeHand);
-        pitch += tension*(0.009*sin(helmetTime()*94.0) + 0.005*sin(helmetTime()*137.0));
-        yaw += tension*(0.007*sin(helmetTime()*113.0) + 0.004*sin(helmetTime()*79.0));
-        roll += tension*(0.013*sin(helmetTime()*83.0) + 0.021*interference());
-        let shift1 = rot(roll)*p.xy;
-        p.x = shift1.x; p.y = shift1.y;
-        let shift2 = rot(roll)*n.xy;
-        n.x = shift2.x; n.y = shift2.y;
-        let shift3 = rot(pitch)*p.yz;
-        p.y = shift3.x; p.z = shift3.y;
-        let shift4 = rot(pitch)*n.yz;
-        n.y = shift4.x; n.z = shift4.y;
-        let shift5 = rot(yaw)*p.xz;
-        p.x = shift5.x; p.z = shift5.y;
-        let shift6 = rot(yaw)*n.xz;
-        n.x = shift6.x; n.z = shift6.y;
-        p += mix(vec3f(0.178 + 0.011*bob + 0.002*idle - 0.06*change, -0.208 + 0.005*lift - 0.04*change - 0.019*run, -0.387), vec3f(0.0, -0.081, -0.189), ads());
-        p.z += 0.047*kick;
-        let lower = smoothstep(0.0, 0.21, planting()) + smoothstep(4.62, 5.0, fuseSeconds());
-        if calm() > 0.0 {
-            lower += line[6].x + 0.095*(1.0 - smoothstep(0.0, 0.69, contactTime()))*calm()*(1.0 - ads());
-        }
-        if aboard() {
-            lower = 1.0 - smoothstep(0.54, 0.975, runOut());
-        }
-        p.y -= lower*0.46;
-        p.x += lower*0.11;
+        let pose = riflePose(position,normal,output.group,output.kind);
         let basis = mat3f(rightDir(), upDir(), -forwardDir());
-        output.worldPos = eye() + basis*p;
-        output.surfaceNormal = basis*n;
-        output.position = project(vec3f(p.xy, -p.z));
-        let shift7 = vec2f(mix(1.945, 2.44, ads())/focal());
-        output.position.x *= shift7.x; output.position.y *= shift7.y;
+        output.worldPos = eye() + basis*pose.p;
+        output.surfaceNormal = basis*pose.n;
+        output.position = rifleClip(pose.p);
         return output;
     }
     if drawData.variant.x == 3 {

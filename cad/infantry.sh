@@ -28,5 +28,5 @@ done
 # Only overwrite outputs after all configurations and both game rigs succeed.
 if [[ $source != cad/infantry.pcad ]]; then mv "$source" cad/; fi
 mv "$work"/infantry.pcad.ir "$work"/{Atreides,Fremen}.step cad/
-mv "$work"/{squad,crew,crew-far,gauntlet,rifle}.mesh assets/
+mv "$work"/{squad,crew,crew-far,gauntlet,rifle,sleeve}.mesh assets/
 mv "$work"/Infantry.html build/

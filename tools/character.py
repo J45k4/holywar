@@ -26,7 +26,7 @@ BUILD = Path('build')
 def extended_gloves():
     """Uncurl the gloves for the T-pose. The game keeps its weapon grips."""
     m=Shapes()
-    s=Tailor(m,None)
+    s=Tailor(m)
     for sign in (-1,1):
         s.joint=10+(sign==1)
         def at(x,y,z):

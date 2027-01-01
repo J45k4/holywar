@@ -3,11 +3,8 @@ and the two-handed carry for the Enfeil assault team.
 Run from the checkout root with python3 tools/transport.py.
 """
 from pathlib import Path
-from math import cos, sin
 from shapes import Shapes
-from squad import body, rig, Kit
-import armour
-from kit_pose import SHOULDER, ELBOW, PALM, sleeve_fit
+from squad import arms, body, rig, Kit
 
 # Surface numbers shared with transport_fragment.flex.
 METAL, CLOTH, RUBBER, LAMP, SIGNAL, MARK, DECK, WARNING, DISPLAY, GLASS, ID, LED = range(1, 13)
@@ -204,95 +201,15 @@ def endwall(factory=Shapes):
 
 
 def infantry(factory=Kit,pieces=None,out=Path('assets')):
-    # Same anchors and animated joints as the field kit, seen at arm's length.
+    # The deck, ramp and field use the same arm bind pose. The animated
+    # weapon is a separate instance on joint 12, even at long range.
     if factory.distant:
         s=body(factory)
-        carry(s)
+        arms(s)
     else:
         from import_infantry import dress, gear
-        s=rig(factory)
-        sleeves=carry(s)
-        dress(s,gear() if pieces is None else pieces,sleeves)
+        s=dress(rig(factory),gear() if pieces is None else pieces)
     s.write(out/"crew.mesh")
-
-
-def carry(s):
-    # A two-handed, muzzle-down carry. The gun has its own local frame
-    # so both hands stay on the grips when the shoulders brace.
-    b, t, e = s.box, s.tube, s.ell
-    pitch, yaw = -.693, .872
-    def grip(x, y, z):
-        y, z = y*cos(pitch)-z*sin(pitch), z*cos(pitch)+y*sin(pitch)
-        x, z = x*cos(yaw)+z*sin(yaw), z*cos(yaw)-x*sin(yaw)
-        return x+.203, y+1.393, z-.203
-
-    def stock(x, y, z, w, h, d, col, bevel=.003):
-        b(grip(x, y, z), (w, h, d), col, bevel, rx=pitch, ry=yaw)
-
-    s.joint = 12
-    stock(0, -.024, -.027, .063, .125, .058, rubber, .012)
-    stock(0, -.003, -.116, .063, .068, .18, primer, .01)
-    stock(0, -.009, -.266, .077, .093, .201, graphite, .009)
-    stock(0, -.084, -.214, .041, .118, .044, rubber, .007)
-    stock(0, -.102, -.324, .055, .144, .072, primer, .006)
-    stock(0, -.17, -.324, .058, .015, .078, black)
-    stock(0, .003, -.482, .061, .067, .263, graphite, .009)
-    stock(0, .042, -.357, .041, .015, .492, black)
-    for i in range(25):
-        stock(0, .053, -.138-i*.019, .042, .009, .011, primer, .001)
-    stock(0, .067, -.253, .046, .032, .086, primer)
-    for side in (-1, 1):
-        stock(side*.022, .094, -.253, .011, .044, .044, black)
-        for k in range(3):
-            stock(.028*side, -.109, -.303-k*.018, .008, .076, .008, graphite)
-        stock(.04*side, .009, -.256, .007, .021, .162, black)
-        for k in range(10):
-            stock(.033*side, .007, -.372-k*.024, .006, .013, .018, black)
-    stock(0, .118, -.251, .048, .009, .044, graphite)
-    stock(0, .063, -.598, .015, .043, .016, black)
-    t(grip(0, 0, -.608), grip(0, 0, -.797), .014, primer)
-    t(grip(0, 0, -.735), grip(0, 0, -.818), .022, graphite, edge=.003)
-    t(grip(0, 0, -.818), grip(0, 0, -.819), .014, black)
-    for k in range(4):
-        z=-.746-.017*k
-        t(grip(0, 0, z), grip(0, 0, z-.008), .023, black)
-
-    sleeves={}
-    for side in (-1, 1):
-        s.joint = 8 if side < 0 else 9
-        shoulder=(SHOULDER*side, 1.39, -.027)
-        elbow=(.249*side, 1.103, -.096 if side>0 else -.158)
-        hand=grip(.021, -.087, -.213) if side>0 else grip(-.026, -.022, -.516)
-        e(shoulder, (.076, .077, .079), canvas)
-        t(shoulder, elbow, .075, canvas, CLOTH, 14, .054, .009)
-        e((.213*side, 1.315, -.058), (.071, .109, .071), graphite)
-        if s.distant:
-            armour.pauldron(s,side,shoulder,elbow)
-        else:
-            sleeves[s.joint]=sleeve_fit(shoulder,ELBOW[side],shoulder,elbow)
-        for k in range(3):
-            e((.23*side, 1.254-k*.042, -.091), (.063, .04, .058), canvas,
-              CLOTH, 12, 6, .18, -.4*side)
-        e(elbow, (.062, .061, .063), graphite)
-        s.joint += 2
-        t(elbow, hand, .061, canvas, CLOTH, 14, .044, .009)
-        if s.distant:
-            armour.vambrace(s,elbow,hand,side)
-        else:
-            sleeves[s.joint]=sleeve_fit(ELBOW[side],PALM[side],elbow,hand)
-        e(hand, (.055, .052, .063), rubber)
-        # Glove fingers close around the handguard and the pistol grip.
-        for k in range(4):
-            if side<0:
-                z=-.556+.021*k
-                e(grip(-.009, -.038, z), (.043, .016, .018), rubber)
-                e(grip(.026, -.019, z), (.018, .026, .016), canvas)
-                e(grip(-.052, -.012, z), (.018, .025, .017), graphite)
-            else:
-                e(grip(-.013, -.056-k*.019, -.227), (.028, .015, .021), graphite)
-        e(grip(-.037, .017, -.491) if side<0 else grip(.018, -.047, -.181),
-          (.024, .024, .039), rubber)
-    return sleeves
 
 
 if __name__ == "__main__":

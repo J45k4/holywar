@@ -161,7 +161,10 @@ fn braceAt(a,i,when,impact,shift,bump,ready,deck){
     composeQ(swing,swing,axisQ(tmp,0,-1700+breath/392-brace*9));
     attachPiece(a,1,neck,swing,0,1529,-14);
     offsetPose(shoulder,hip,spine,0,410,0);
-    carryRifle(a,shoulder,spine,-2700+seed*6+breath/615+ready*13-brace*3,
+    // Keep the long nose down in the crowded aisle. Lift into the
+    // existing ready pose as the hatch opens and the pairs turn out.
+    let pitch=gaitMix(-28400+seed*9,-2700+seed*6,ready);
+    carryRifle(a,shoulder,spine,pitch+breath/615+ready*13-brace*3,
                13800-ready*10+lean/7,3620+bump*5,-27+ready/22,brace/48,0);
     rifleArms(a,shoulder,spine,321+brace/6);
 }

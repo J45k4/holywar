@@ -21,6 +21,7 @@ node tests/check.mjs "$@"
 ./run.sh --capture build/check-guards.png boarding 660 1280 720
 ./run.sh --capture build/check-salvo.png play 12 1280 720
 ./run.sh --capture build/check-play.png play 16 1280 720
+./run.sh --capture build/check-aim.png aim 16 1280 720
 ./run.sh --capture build/check-shield.png play 64 1280 720
 ./run.sh --capture build/check-missiles.png play 100 1280 720
 ./run.sh --capture build/check-tracer.png tracer 35 1280 720

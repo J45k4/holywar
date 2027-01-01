@@ -31,6 +31,7 @@ For changes to the game, edit [infantry.pcad](infantry.pcad) in PuppyCAD. Set `P
 ```sh
 ./cad/infantry.sh
 python3 cad/enfeil_squad.py
+python3 cad/enfeil_rifle.py
 python3 tests/cad.py
 python3 tools/character.py --bundle
 ```
@@ -39,10 +40,16 @@ The exporter also writes the text IR, both faceted STEP assemblies and the offli
 
 **Running `./cad/infantry.sh --design` replaces the edited project** with the Python tailoring patterns. Save a copy before doing this. The design combines sketch lofts, revolved seals, Bézier shoulders, convex plate and fitting tools, and closed meshes for the sculpted surfaces. Repeated parts share their definition. In the supplied design 963 part definitions supply 1,187 distinct mounted solids across the six assemblies. The STEP files contain individually closed solids. The pieces overlap at joints and attachment points, as expected for a game figure.
 
+## Enfeil rifle
+
+The [prop generator](../tools/rifle.py) extrudes the side profiles, bevels the edges and adds the top channel, sight marks and fittings. Run `python3 tools/rifle.py` from the repository root to regenerate `assets/rifle.mesh` and the separate first-person `assets/sleeve.mesh`. The [scene](../game/scene.flex) uploads the rifle once and reuses the whole mesh at every distance. Suit joint 12 carries it through the field, cabin and debris poses. The cell finish identifies the part that moves during a first-person reload.
+
+Run `python3 cad/enfeil_rifle.py` to write `build/Enfeil-Rifle.pcad` and `build/Enfeil-Rifle.glb`. The exporter checks the game mesh byte for byte and opens the saved assembly in PuppyCAD to verify its 297 closed solids. The GLB keeps the game's Y-up coordinates, normals and colours and groups the parts into seven named sections. Edit the profiles in the generator to change all three outputs together.
+
 ## Geometry and animation
 
 * Keep the occurrence IDs when changing a part. They store the joint, equipment layer, smoothing threshold and mount number. Occurrence names can change and must remain unique within each assembly. Shared occurrences use the same transform across assemblies.
-* [The importer](../tools/import_infantry.py) checks matching faces along every edge and positive volume for each unique placed 3MF object. It reverses the neutral arm positions, converts to metres and binds the geometry to the game skeleton. The transport grip uses a second sleeve pose. The distant crew uses a simplified version of the same tailoring patterns.
+* [The importer](../tools/import_infantry.py) checks matching faces along every edge and positive volume for each unique placed 3MF object. It reverses the neutral arm positions, converts to metres and binds the geometry to the game skeleton. The field and transport crews share the same arm pivots and grip. The distant crew uses a simplified version of the same tailoring patterns.
 * The native CAD face has separate eyes, lids, brows and lips. [The close-up importer](../tools/heads.py) resamples the head loft, splits the moving lid margins, shapes the ears and uses the CAD hair paths as physical guides. The [portrait atlas](../concept/enfeil-six.png) was generated from the six character references. Each face has a 512 × 512 tile. To reproduce the raw pixels, run `ffmpeg -v error -y -i concept/enfeil-six.png -f rawvideo -pix_fmt rgba assets/fremen.rgba` from the repository root.
 * Use the [character workshop](character/README.md) to edit those heads and export an offline mission. A saved profile records the surface edits independently of the PuppyCAD assembly. The guide solver, subdivision, sculpting, UV paint, skinning, modifiers and shape keys live in [Flexscript CAD](https://github.com/J45k4/flexscript/blob/3b882585963560ef09a2f32350de7565281f8ec0/libs/cad/characters.md).
 * Collision uses fourteen moving boxes per soldier. A falling passenger uses a torso and two hinged legs until a hit separates the pieces. For a substantial change in silhouette, review the bounds in [squad.py](../tools/squad.py) and [ejection.flex](../game/ejection.flex).

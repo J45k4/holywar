@@ -94,10 +94,35 @@ let separated=false, peak=0, stretch=0
 // fine hairs attached to an empty seat when its occupant crosses the ramp.
 let deckDetail=false, groundDetail=false
 let drapePeak=0,drapeStretch=0
-function fibreCopies(layer){
+function copies(layer){
   const binding=game.ep_binding(scene,game.layer(BigInt(layer)))
   assert(binding)
   return Number(new DataView(game.memory.buffer).getBigInt64(Number(binding)+48,true))
+}
+// Check retained geometry identity across hands, field, near and distant
+// transports, and the player's cabin. Similar silhouettes are insufficient.
+function geometry(layer){
+  const node=game.en_node(scene,game.layer(BigInt(layer)))
+  assert(node)
+  const mesh=new DataView(game.memory.buffer).getBigInt64(Number(node)+40,true)
+  return Number(game.ep_geometry(game.engine_pass_packet(scene),mesh))
+}
+const rifle=geometry(37), sleeve=geometry(64)
+for(const id of [60,61,62,63])assert.equal(geometry(id),rifle)
+assert.notEqual(sleeve,rifle)
+assert.equal(copies(60),8)
+assert.equal(copies(63),copies(32))
+const prop=readFileSync("assets/rifle.mesh")
+const elements=prop.readUInt32LE(8)
+// Reconstruct each palm from the forearm's bind pose (tools/kit_pose.py).
+// Sample both arm chains independently of the IK solver's scratch targets.
+const palm=game.__flex_alloc(48n), grip=palm+24n
+function checkGrip(suit,j,x,y,z,gx,gy,gz){
+  const arm=game.pieceAt(suit,j), rest=game.suitBox(suit,j)
+  const weapon=game.pieceAt(suit,12n)
+  game.offsetPose(palm,arm,arm+24n,x-game.game_x(rest),y-game.game_y(rest),z-game.game_z(rest))
+  game.offsetPose(grip,weapon,weapon+24n,gx,gy,gz)
+  assert(game.distance(palm,grip)<10n,`Palm on joint ${j} lost contact with the rifle`)
 }
 assert.equal(new Set(rigs.map(game.hairRig)).size,10)
 // The last two passengers need a further second to saturate after the ramp.
@@ -110,12 +135,16 @@ for(let t=0;t<1060;t++){
     assert(activeSlots()<=6)
     let visibleInside=0
     for(const slot of [1,2,3,4,5]) {
-      const inside=fibreCopies(48+slot), outside=fibreCopies(54+slot)
+      const inside=copies(48+slot), outside=copies(54+slot)
       assert(!(inside && outside))
       if(inside)visibleInside++
       if(outside)groundDetail=true
     }
     if(visibleInside>=2)deckDetail=true
+    if(game.exteriorVisible()){
+      assert.equal(copies(61),copies(10))
+      assert.equal(copies(62),copies(13))
+    }
   }
   if(t===200){
     const frozen=tips()
@@ -125,6 +154,12 @@ for(let t=0;t<1060;t++){
     game.beginPlay()
   }
   if(t%5!==0)continue
+  for(let i=0n;i<8n;i++){
+    const suit=game.showWeapon()?game.trooper(i):game.crewMember(i)
+    if(game.down(suit))continue
+    checkGrip(suit,10n,24n,1272n,-451n,-32n,-24n,-107n)
+    checkGrip(suit,11n,166n,1251n,-302n,23n,-60n,99n)
+  }
   for(const g of drapes.values()){
     let prev=game.strand_particle(g,0n,0n)
     assert.equal(game.strand__distance(prev,prev+24n),0n)
@@ -170,6 +205,7 @@ assert(drapePeak>10000 && drapePeak<254000 && drapeStretch<.02,'Unstable braid o
 game.resetGame(0n)
 assert.equal(game.beginVanguard(),1n)
 assert(game.updateScene(960n,540n))
+assert.deepEqual([copies(37),copies(64),copies(38)],[0,0,1])
 const file=Array.from({length:6},(_,j)=>game.escortSuit(BigInt(j)))
 const armed=rearPacket()
 assert.equal(new Set(file).size,6)
@@ -208,7 +244,13 @@ try {
           catch(error) {throw Error(String(error.stdout)+String(error.stderr))}
         }
       },
-      mesh(){},range(){},end(){},
+      props:0, rifleDraws:[],
+      mesh(id,format,vertices,indices){
+        if(id===rifle){
+          ++this.props
+          assert(prop.subarray(256).equals(Buffer.concat([vertices,indices])))
+        }
+      },range(){},end(){},
       block(slot,data) {
         if(slot===9) { ++this.lights; assert.equal(data.byteLength,544) }
       },
@@ -220,7 +262,13 @@ try {
         assert.deepEqual([side,refresh],[1536,1])
         this.depth=true
       },
-      draw() { if(this.depth) ++this.casters },
+      draw(i,shader,mesh,flags,count,instances) {
+        if(this.depth) ++this.casters
+        if(mesh===rifle) {
+          assert.equal(count,elements)
+          this.rifleDraws.push([this.depth,instances])
+        }
+      },
       scene() { assert(this.depth); this.depth=false }
     }
     submitPasses(game,Number(game.engine_packet(scene)),Number(game.engine_pass_packet(scene)),device)
@@ -228,7 +276,10 @@ try {
     assert.equal(device.surfaces,8)
     assert.deepEqual([device.lights,device.skies,device.depth],[1,1,false])
     assert(device.casters>=2)
+    assert.equal(device.props,1)
+    assert.deepEqual(device.rifleDraws,[[true,8],[false,8],[false,1]])
   }
+  console.log("Both backends share one complete rifle upload across the squad, shadow and first-person draws")
   console.log("Linked 25 WebGL2 shader pairs, checked WebGPU entries and verified lighting and shadow packets")
 } finally {
   rmSync(work,{recursive:true,force:true})

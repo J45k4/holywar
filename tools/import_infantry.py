@@ -16,7 +16,7 @@ from tempfile import TemporaryDirectory
 
 from kit_pose import reconstruct
 from mesh import dot, cross
-from armour import DESERT, HOUSE, OPEN, FACE
+from armour import DESERT, OPEN, FACE
 import enfeil
 from heads import emit_ears, emit_face, wet_hair
 
@@ -114,7 +114,7 @@ def gear():
         return read(root)
 
 
-def dress(s,pieces,sleeves=None):
+def dress(s,pieces):
     guides=wet_hair(s,pieces) | emit_ears(s,pieces)
     for index,name,vertices,faces,colour,material,joint,cosine in pieces:
         if index in guides or enfeil.refit(material,joint,cosine):
@@ -122,16 +122,11 @@ def dress(s,pieces,sleeves=None):
         if joint==1 and material==OPEN+FACE:
             emit_face(s,vertices)
             continue
-        if sleeves and joint in sleeves:
-            if material<HOUSE:
-                # The cabin grip and undersleeve are shaped around the rifle.
-                continue
-            vertices=[sleeves[joint](p) for p in vertices]
         try:
             s.solid(vertices,faces,colour,material,joint,cosine)
         except ValueError as exc:
             raise ValueError(f'{name} - {exc}') from exc
-    enfeil.dress(s,sleeves)
+    enfeil.dress(s)
     return s
 
 

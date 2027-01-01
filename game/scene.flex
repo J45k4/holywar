@@ -41,13 +41,16 @@ fn sceneImage(slot,path,w,h,channels,wrap){
     return engine_image(battleScene,slot,data,w,h,channels,ENGINE_LINEAR|ENGINE_MIPMAPS|wrap);
 }
 fn layer(id){return load64(sceneLayers+id*8);}
-fn addLayer(parent,id,shader,mesh,flags,variant){
-    let node=engine_drawable(battleScene,parent,shader,mesh,id,flags,variant);
+fn addLayerAt(parent,id,order,shader,mesh,flags,variant){
+    let node=engine_drawable(battleScene,parent,shader,mesh,order,flags,variant);
     if !node {sceneValid=0;return 0;}
     // These are screen passes or batched simulation draws. Individually
     // positioned geometry (terrain and companies) uses the engine frustum.
     engine_flags(battleScene,node,ENGINE_NO_CULL);
     store64(sceneLayers+id*8,node);return node;
+}
+fn addLayer(parent,id,shader,mesh,flags,variant){
+    return addLayerAt(parent,id,id,shader,mesh,flags,variant);
 }
 fn procedural(parent,id,shader,count,flags){
     let mesh=engine_geometry(battleScene,ENGINE_GENERATED,0,count,0,0,0,0);
@@ -58,23 +61,26 @@ fn setRange(id,count,instances){
 }
 fn setInstances(id,n){setRange(id,0,n);}
 fn setVertices(id,n){setRange(id,n,n>0);}
-fn makeDeck(parent,shader,first,far,bay,wall,suits){
+fn makeDeck(parent,shader,first,far,bay,wall,suits,rifle){
     let kind=3+3*far;
     let flags=ENGINE_TEST|ENGINE_WRITE|ENGINE_CULL_BACK;
     addLayer(parent,first,shader,suits,flags,kind+1);
+    addLayerAt(parent,61+far,first,shader,rifle,flags,kind+1);
     addLayer(parent,first+1,shader,wall,flags,kind+2);
     addLayer(parent,first+2,shader,bay,flags,kind);
 }
 fn setDeck(first,far){
     let ships=drawnCabins(far);
-    setInstances(first,drawnTroops(far));setInstances(first+1,ships*2);setInstances(first+2,ships*6);
+    let seats=drawnTroops(far);
+    setInstances(first,seats);setInstances(61+far,seats);
+    setInstances(first+1,ships*2);setInstances(first+2,ships*6);
 }
 fn initScene(e){
     if !e || !engine_passes(e) {return 0;}
     battleScene=e;sceneValid=1;
     battleLens=engine_fps_create(e);battleHead=engine_group(e,0);battleEyes=engine_group(e,battleHead);
     if !battleHead || !battleEyes || !battleLens || !engine_fps_attach(battleLens,battleEyes,0) {return 0;}
-    sceneLayers=gr_zero(alloc(64*8),64*8);
+    sceneLayers=gr_zero(alloc(65*8),65*8);
     exteriorGroup=engine_group(e,0);deckGroup=engine_group(e,0);weaponGroup=engine_group(e,0);
     if !exteriorGroup || !deckGroup || !weaponGroup {return 0;}
     let clouds=asset("assets/storm.rgba");
@@ -96,6 +102,9 @@ fn initScene(e){
     let guard=modelAsset("assets/warden.mesh",0,2350);
     let rank=modelAsset("assets/rank.mesh",0,2350);
     let knife=modelAsset("assets/knife.mesh",0,1000);
+    // One vertex/index buffer. Every exterior draw uses the suit's instance
+    // order and joint 12, including after it separates from the soldier.
+    let rifle=modelAsset("assets/rifle.mesh",0,1000);
 
     let solid=ENGINE_TEST|ENGINE_WRITE;let culled=solid|ENGINE_CULL_BACK;
     let glass=ENGINE_TEST|ENGINE_BLEND;let light=ENGINE_TEST|ENGINE_ADDITIVE;
@@ -117,11 +126,12 @@ fn initScene(e){
     wreckGeometry=engine_geometry(e,ENGINE_XYZ_NORMAL_RGBA_TAG,empty,3,0,0,0,120000);
     addLayer(world,6,mesh,wreckGeometry,solid,4);
     addLayer(world,7,mesh,squad,solid,1);setInstances(7,12);
+    addLayerAt(world,60,7,mesh,rifle,culled,1);setInstances(60,firstGunner);
     addLayer(world,8,air,carrier,culled,0);
     addLayer(world,9,air,modelAsset("assets/missile.mesh",0,2800),culled,1);
-    makeDeck(world,transport,10,0,bay,wall,crew);
+    makeDeck(world,transport,10,0,bay,wall,crew,rifle);
     makeDeck(world,transport,13,1,modelAsset("assets/bay-far.mesh",0,12000),
-             modelAsset("assets/bulkhead-far.mesh",0,12000),modelAsset("assets/crew-far.mesh",0,2300));
+             modelAsset("assets/bulkhead-far.mesh",0,12000),modelAsset("assets/crew-far.mesh",0,2300),rifle);
     addLayer(world,16,fighters,guard,solid,0);addLayer(world,17,fighters,rank,solid,1);
     if !makeArmy(engine_pipeline(e,ranksVertex,ranksFragment),rank,
                  modelAsset("assets/host.mesh",0,2350),modelAsset("assets/standard.mesh",0,7100)) {return 0;}
@@ -132,11 +142,13 @@ fn initScene(e){
     // particles and first-person arms out of the caster list.
     let kitDepth=engine_pipeline(e,kitShadow,engine_shadow_depth);
     let guardDepth=engine_pipeline(e,guardShadow,engine_shadow_depth);
+    let deckDepth=engine_pipeline(e,troopShadow,engine_shadow_depth);
     if !engine_shadow_shader(e,layer(5),kitDepth) || !engine_shadow_shader(e,layer(6),kitDepth) ||
        !engine_shadow_shader(e,layer(7),kitDepth) || !engine_shadow_shader(e,layer(23),kitDepth) ||
        !engine_shadow_shader(e,layer(16),guardDepth) || !engine_shadow_shader(e,layer(17),guardDepth) ||
        !engine_shadow_shader(e,layer(8),engine_pipeline(e,shipShadow,engine_shadow_depth)) ||
-       !engine_shadow_shader(e,layer(10),engine_pipeline(e,troopShadow,engine_shadow_depth)) {return 0;}
+       !engine_shadow_shader(e,layer(60),kitDepth) || !engine_shadow_shader(e,layer(10),deckDepth) ||
+       !engine_shadow_shader(e,layer(61),deckDepth) {return 0;}
 
     procedural(world,24,engine_pipeline(e,screenVertex,blastFragment),3,glass);
     procedural(world,25,engine_pipeline(e,sprayVertex,sprayFragment),6*8192,glass);
@@ -148,6 +160,7 @@ fn initScene(e){
     procedural(world,31,engine_pipeline(e,rainVertex,rainFragment),6*86500,light);
 
     addLayer(deckGroup,32,transport,crew,culled,1);setInstances(32,crewCount);
+    addLayerAt(deckGroup,63,32,transport,rifle,culled,1);setInstances(63,crewCount);
     let i=0;
     while i<6 {
         if hairRig(i) {addFibres(world,mesh,7,1,i,42+i);}
@@ -162,10 +175,11 @@ fn initScene(e){
     procedural(deckGroup,35,engine_pipeline(e,cabinFxVertex,fireFragment),6*384,light);
     procedural(0,36,engine_pipeline(e,breachFxVertex,airFxFragment),6*32768,smoke);
 
-    addLayer(weaponGroup,37,mesh,modelAsset("assets/rifle.mesh",0,2000),solid|ENGINE_CLEAR_DEPTH,2);
+    addLayer(weaponGroup,37,mesh,rifle,culled|ENGINE_CLEAR_DEPTH,2);
+    addLayerAt(weaponGroup,64,38,mesh,modelAsset("assets/sleeve.mesh",0,1000),solid,2);
     addLayer(weaponGroup,38,fighters,knife,solid|ENGINE_CLEAR_DEPTH,3);
     addLayer(weaponGroup,39,fighters,modelAsset("assets/gauntlet.mesh",0,1000),solid,3);
-    procedural(0,40,engine_pipeline(e,screenVertex,postFragment),3,ENGINE_OUTPUT);
+    procedural(0,40,engine_pipeline(e,postVertex,postFragment),3,ENGINE_OUTPUT);
     hudGeometry=engine_geometry(e,ENGINE_XY_UV_RGBA,empty,3,0,0,0,0);lastHud=alloc(12288*12);
     addLayer(0,41,engine_pipeline(e,hudVertex,hudFragment),hudGeometry,ENGINE_OUTPUT|ENGINE_BLEND,0);
     return sceneValid;
@@ -204,7 +218,8 @@ fn updateScene(w,h){
     }
     drawFibres();
     setVertices(36,6*ventQuads());
-    setInstances(37,!handBlade());setInstances(38,handBlade()!=0);setInstances(39,handBlade()!=0);
+    let blade=handBlade()!=0;
+    setInstances(37,!blade);setInstances(64,!blade);setInstances(38,blade);setInstances(39,blade);
     let ui=drawHud(w,h);
     if hudCount && (hudCount!=lastHudCount || !en_equal(lastHud,ui,hudCount*12)) {
         gr_copy(lastHud,ui,hudCount*12);lastHudCount=hudCount;hudRevision=hudRevision+1;

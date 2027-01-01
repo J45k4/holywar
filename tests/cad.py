@@ -1,4 +1,5 @@
 """Check the saved PuppyCAD assembly against the actual game asset, read-only."""
+from collections import Counter
 import json
 import os
 import shutil
@@ -12,6 +13,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 sys.path.insert(1,str(Path(__file__).resolve().parents[1]/'cad'))
 import import_infantry as infantry
 import enfeil_squad
+import enfeil_rifle
 from enfeil import IRON, CAP, PLAIT, MARK, CLOTH, LOCK, LEATHER, TAIL
 from armour import DESERT, HOUSE, SCARF
 from kit_pose import cad, placement, reconstruct
@@ -42,14 +44,23 @@ def check_infantry(root,app):
         bound=reconstruct(j)(placement(j,cad(point)))
         assert max(abs(a-b) for a,b in zip(bound,point))<1e-8
     infantry.build(root)
-    for name in ('squad','crew','crew-far','gauntlet','rifle'):
+    for name in ('squad','crew','crew-far','gauntlet','rifle','sleeve'):
         mesh=(root/(name+'.mesh')).read_bytes()
         assert mesh==Path(f'assets/{name}.mesh').read_bytes(), f'Re-export {name} via cad/infantry.sh'
-        if name in ('gauntlet','rifle'):
-            continue
         count,_,stride=struct.unpack_from('<3I',mesh,4)
         assert stride==32
         tags=set(mesh[256+27:256+stride*count:stride])
+        joints={j for j, in struct.iter_unpack('<28xf',mesh[256:256+stride*count])}
+        if name=='rifle':
+            assert joints=={12} and tags=={1,2,3,4}
+            continue
+        if name=='sleeve':
+            assert joints=={0,2,3}
+            continue
+        if name=='gauntlet':
+            continue
+        assert 12 not in joints, f'Second rifle baked into {name}'
+        assert {8,9,10,11}<=joints, f'Missing arms in {name}'
         assert {t>>5 for t in tags if t&31 < SCARF}==set(range(7)), name
         if name=='crew-far':
             assert max(t&31 for t in tags)<SCARF
@@ -79,7 +90,31 @@ def check_infantry(root,app):
         shoulders=surface(0,0)
         assert .54<max(shoulders)-min(shoulders)<.62, f'Shoulder span on {name}'
         assert .15<max(surface(13,2))<.2, f'Backplate on {name}'
-    print('Six infantry assemblies, both STEP exports and five game meshes match the saved project')
+    print('Six infantry assemblies, both STEP exports and six game meshes match the saved project')
+    prop=root/'rifle'
+    prop.mkdir()
+    _,file=enfeil_rifle.export(prop,app)
+    data=file.read_bytes()
+    assert struct.unpack_from('<4sII',data)==(b'glTF',2,len(data))
+    end=20+struct.unpack_from('<I',data,12)[0]
+    doc=json.loads(data[20:end])
+    assert {node['name'] for node in doc['nodes']}=={'Stock','Grip','Receiver','Shroud','Spine','Sights','Cell'}
+    mesh=(prop/'rifle.mesh').read_bytes()
+    vertices=struct.unpack_from('<I',mesh,4)[0]
+    assert doc['accessors'][0]['count']==vertices
+    # The GLB changes colour encoding and regroups triangles by finish.
+    # The points, normals, winding and set of faces must stay identical.
+    binary=memoryview(data)[end+8:]
+    stride=doc['bufferViews'][0]['byteStride']
+    for i in range(vertices):
+        assert binary[i*stride:i*stride+24]==mesh[256+i*32:280+i*32]
+    faces=Counter()
+    for part in doc['meshes']:
+        for p in part['primitives']:
+            a=doc['accessors'][p['indices']]
+            start=doc['bufferViews'][a['bufferView']]['byteOffset']+a['byteOffset']
+            faces.update(struct.iter_unpack('<3I',binary[start:start+4*a['count']]))
+    assert faces==Counter(struct.iter_unpack('<3I',mesh[256+vertices*32:]))
     # Export the role selection through the real PuppyCAD reader as well.
     # Placed verifies that every instance becomes a closed, positive solid.
     work=root/'enfeil'

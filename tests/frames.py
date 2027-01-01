@@ -204,6 +204,13 @@ def main():
         for box in ((0,.57,.125,.92),(.145,.57,.38,.92)):
             assert fireball(salvo,box)>750, f"Missing missile detonation in {host}"
         assert fireball(missiles,(.7,.57,1,.95))>2000, f"Missing fast shoulder rocket impact in {host}"
+        # Both teal rear marks should flank the aim ray, even in the
+        # browser capture taken during recoil against the glowing shield.
+        aim=read(f"{host}-aim")
+        for x in (.45,.55):
+            mark=region(aim,(x-.019,.51,x+.019,.56))
+            lit=sum(88<g<172 and g>b+3 and b>r+38 for r,g,b in colors(mark))
+            assert lit>.02*mark.width*mark.height, f"Missing rifle sight at {x} on {host}"
     # Ride inside ship 03 while the deck is still hidden from outside
     # cameras. Check the same hatch after landing, followed by the two
     # guards on 04 and the player's team seen from the ramp in WebGL.
@@ -227,7 +234,9 @@ def main():
     # Kesra's silver hair and the recruit's gold bands remain behind them.
     curls=region(manifest,(.326,.353,.35,.375))
     assert sum(r>85 and g>124 and b>110 for r,g,b in colors(curls))>.4*curls.width*curls.height, "Missing medic in 07"
-    bands=region(manifest,(.665,.445,.69,.478))
+    # With the stock braced, the two stripes on the aisle-side upper arm
+    # face the camera. The outer arm turns under the green bay light.
+    bands=region(manifest,(.61,.45,.63,.49))
     assert sum(r>g-33 and b<g-27 and g>89 and r>57 for r,g,b in colors(bands))>12, "Missing recruit in 07"
     # Look for both fallen passengers. The veteran's cord curves over his
     # silver backplate. Rukan's shaved head lies lower, against the floor.
@@ -237,8 +246,13 @@ def main():
     plate=region(manifest,(.473,.729,.506,.784))
     assert sum(min(rgb)>104 and max(rgb)-min(rgb)<31 for rgb in colors(plate))>.52*plate.width*plate.height, \
         "Missing veteran's fallen armour in 07"
-    head=region(manifest,(.427,.895,.456,.943))
-    assert sum(r>55 and r>g+10 and r>b+14 for r,g,b in colors(head))>.085*head.width*head.height, \
+    # The long shroud lies across the old sightline to Rukan's head.
+    # Check the blue-grey metal, then the strip of skin in its shadow.
+    shroud=region(manifest,(.42,.91,.445,.936))
+    assert sum(b>r+7 and b>g+1 for r,g,b in colors(shroud))>.45*shroud.width*shroud.height, \
+        "Missing fallen rifle in 07"
+    head=region(manifest,(.443,.926,.466,.956))
+    assert sum(r>30 and r>g+9 and r>b+10 for r,g,b in colors(head))>.15*head.width*head.height, \
         "Missing charge carrier under the veteran in 07"
     boots=region(manifest,(.311,.83,.393,.90))
     assert sum(g<55 for r,g,b in colors(boots))>.65*boots.width*boots.height, "Missing legs across the aisle"

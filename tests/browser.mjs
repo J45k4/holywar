@@ -49,7 +49,10 @@ chrome.stdio[4].setEncoding("utf8").on("data",chunk=>{
 function command(method,params={},target=sessionId) {
   return new Promise((resolve,reject)=>{
     const id=++seq
-    const timer=setTimeout(()=>reject(new Error("Timed out in "+method)),90000)
+    // At a hull breach the CPU renderer must finish drawing both the
+    // cabin and the battlefield before Chromium can read back the frame.
+    const readback=!hardware && method==="Page.captureScreenshot"
+    const timer=setTimeout(()=>reject(new Error("Timed out in "+method)),readback?240000:90000)
     pending.set(id,{resolve,reject,timer})
     chrome.stdio[3].write(JSON.stringify({id,method,params,sessionId:target})+"\0")
   })
@@ -63,7 +66,9 @@ async function evaluate(expression) {
 // events and WebGL. A slow software GPU cannot kill the player between inputs.
 async function frames(n,step=0) {
   while(n>0) {
-    const count=Math.min(n,12)
+    // Keep each DevTools request within its timeout even when SwiftShader
+    // draws a full transport. The number of rendered frames stays the same.
+    const count=Math.min(n,hardware?12:3)
     await evaluate(`new Promise(resolve=>{
       let i=${count}
       function next() {

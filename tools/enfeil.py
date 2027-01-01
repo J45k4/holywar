@@ -1,9 +1,8 @@
 """Equipment fitted over the articulated PuppyCAD infantry lining.
 
-Dimensions here are millimetres in the field bind pose. Closed pieces are
-shared by the field and the landing bay. Only the two arm chains need to
-be refitted for the different grip. A role is a selection of real parts
-on that rig, so turns, shadows and detached pieces all use the same cut.
+Dimensions here are millimetres in the bind pose shared by the field
+and landing bay. A role is a selection of real parts on that rig, so
+turns, shadows and detached pieces all use the same cut.
 """
 from math import cos, sin, pi, tau
 
@@ -32,15 +31,12 @@ def refit(material, joint, cosine):
 
 
 class Tailor(Shapes):
-    def __init__(self, model, sleeves):
+    def __init__(self, model):
         self.model = model
-        self.sleeves = sleeves or {}
         self.role = None
 
     def solid(self, verts, faces, col, mat, joint, cosine):
         verts = [mul(p, .001) for p in verts]
-        if joint in self.sleeves:
-            verts = [self.sleeves[joint](p) for p in verts]
         if self.role is not None:
             mat += 32*(self.role+1)
         if cosine==.994:
@@ -687,8 +683,8 @@ def knot(s):
     s.role=None
 
 
-def dress(squad, sleeves):
-    s=Tailor(squad,sleeves)
+def dress(squad):
+    s=Tailor(squad)
     for make,label in ((gorget,'Gorget'),(breast,'Breastplate'),(back,'Backplate'),
                        (shoulders,'Pauldron'),(belt,'Belt and tassets'),(scabbards,'Sheath'),
                        (gaiters,'Gaiters'),(palm,'Palm'),

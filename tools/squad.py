@@ -173,7 +173,8 @@ def arms(s):
         hand=PALM[side]
         e(shoulder,(.076,.077,.079),fabric)
         armour.pauldron(s,side,shoulder,elbow)
-        stillsuit.sleeve(s,shoulder,elbow,side)
+        if not s.distant:
+            stillsuit.sleeve(s,shoulder,elbow,side)
         t(shoulder,elbow,.075,canvas,2,14,.054,.009)
         mid=armour.between(shoulder,elbow,.35)
         e(mid,(.069,.093,.069),twill,2,12,7,.42,side*-.19)
@@ -181,7 +182,8 @@ def arms(s):
         s.joint+=2
         t(elbow,hand,.061,fabric,2,14,.044,.009)
         armour.vambrace(s,elbow,hand,side)
-        stillsuit.cuff(s,elbow,hand,side)
+        if not s.distant:
+            stillsuit.cuff(s,elbow,hand,side)
         b((elbow[0]+.019*side,elbow[1]-.003,elbow[2]+.051),(.075,.082,.021),strap,.01,1,rx=-.43)
         armour.hand(s,hand,side)
 
@@ -189,14 +191,6 @@ def arms(s):
 def build(pieces=None,out=Path('assets')):
     from import_infantry import dress, gear
     s=dress(rig(),gear() if pieces is None else pieces)
-    t,b=s.tube,s.box
-    s.joint=12
-    b((.137,1.329,-.318),(.073,.094,.435),dark,.01)
-    b((.142,1.348,-.172),(.071,.077,.251),canvas,.01)
-    t((.137,1.328,-.483),(.137,1.33,-.722),.024,shell,1,10)
-    t((.137,1.326,-.718),(.137,1.329,-.822),.014,dark,1,10)
-    b((.137,1.226,-.34),(.053,.151,.078),strap,.006,rx=.22)
-    b((.137,1.409,-.278),(.06,.069,.086),steel,.008)
     launcher(s)
     s.write(out/'squad.mesh')
 

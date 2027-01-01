@@ -221,8 +221,8 @@ fn postFragment(pixel: ScreenVertex) -> vec4f {
         col += hot()*exp(-dist*0.41)*0.53*ads()*signal;
         // Brief, soft peripheral muzzle flare. Clear centre for aiming.
         let flash = exp(-u[30].w*41.0);
-        let src = mix(vec2f(0.217, -0.551), vec2f(0.0, -0.145), ads());
-        col += vec3f(1.0, 0.571, 0.25)*flash*0.74*exp(-dot(pixel.screen - src, pixel.screen - src)*31.0);
+        let delta = (pixel.screen - pixel.flashOrigin)*vec2f(aspect(),1.0);
+        col += vec3f(1.0, 0.571, 0.25)*flash*0.74*exp(-dot(delta,delta)*29.0);
     } else if u[5].y != 1.0 && u[6].w >= 0.0 && !overheadView() {
         let shade = 1.0 - smoothstep(0.06, 0.68, uv.x);
         let bottom = 1.0 - smoothstep(0.0, 0.24, uv.y);

@@ -71,7 +71,7 @@ def colour(role,mat,base):
 def project(doc):
     base=next(item for item in doc['items'] if item['name']=='Assault veteran')
     fittings=Fittings()
-    dress(fittings,None)
+    dress(fittings)
     parts={part['id']:part for part in doc['items'] if part['type']=='part'}
     for part in fittings.parts:
         part['id']='storm-'+part['id']
