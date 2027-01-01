@@ -49,35 +49,55 @@ fn rallySquad(){
 // A sprint has a flight phase. Remap the running rig's 72 cm plant
 // onto a longer stride, keeping the support boot fixed until toe-off.
 // The same contact drives the splash, sound and the heel mark.
-fn sprintPhase(p){
+fn sprintPhase(p,entry){
     if p<86000 {return p*126/86;}
+    if entry>=0 && p>=180000 {
+        // The first push-off starts with a walking heel on the ground.
+        // Ease it into the faster recovery without snapping the knee.
+        let t=(p-180000-entry)*1000/(180000-entry);
+        return 126000+234*(t-t*(1000-t)*(1000-t)/1300000);
+    }
     return 126000+(p-86000)*234/274;
 }
-fn sprintFeet(a,g,angle,step,j){
-    let old=load64(g+40);let start=load64(g+56)!= -2;
-    if start {
-        // Begin on the leg that was already reaching out in the walk.
-        old=0;if load64(g+32)>0 {old=180000;}
+fn sprintFeet(a,g,angle,step,j,grade){
+    let old=load64(g+40);
+    if load64(g+56)!= -2 {
+        // Reuse the last walking plant. The other boot must start by
+        // pushing off the ground instead of jumping to full recovery.
+        let support=load64(g+32);
+        let ankle=boot(g,support)+40;
+        // A shorter walking step has already spent some of the first
+        // run contact. Count only the distance still ahead of the hip.
+        let entry=game_clamp((game_z(ankle)+runLead()+grade/4)*116,0,39000);
+        old=entry;if support>0 {old=old+180000;}
+        store64(g+48,entry);
         store64(g+56,-2);
     }
-    let phase=(old+step*(116+j%3*3))%360000;
+    let rate=game_max(5300,step*(116+j%3*3));
+    // In flight, braking cannot suspend the feet above the ground.
+    if step<35 {rate=8400;}
+    let phase=(old+rate)%360000;
     let s=fixed3_sin(angle);let c=fixed3_cos(angle);
+    if phase/180000!=old/180000 {store64(g+48,-1);}
+    let entry=load64(g+48);
     gr_copy(g,a,24);store64(g+24,angle);store64(g+40,phase);
     let side= -1;
     while side<=1 {
         let shift=(side+1)*90000;
-        let p=sprintPhase((phase+shift)%360000);
-        let before=sprintPhase((old+shift)%360000);
-        if start && !before {before=359999;}
-        runBoot(a,g,side,p,before,s,c,angle,0);
+        let p=sprintPhase((phase+shift)%360000,entry);
+        let before=sprintPhase((old+shift)%360000,entry);
+        runBoot(a,g,side,p,before,s,c,angle,0,grade);
         if p<before {
             gr_copy(g+376,g+128,32);gr_copy(g+128,boot(g,side),24);store64(g+152,tick);
         }
         side=side+2;
     }
-    store64(g+160,step);store64(g+168,-fixed3_cos(phase-39000)/1000);
-    store64(g+344,500-fixed3_cos(phase*2-86000)/2000);
-    store64(g+184,-fixed3_cos(phase+16300)/1000);
+    store64(g+160,approach(load64(g+160),step,5));store64(g+168,-fixed3_cos(phase-39000)/1000);
+    store64(g+344,500-fixed3_cos(phase*2-65000)/2000);
+    // The opposite hand reaches forward with the leading leg in
+    // flight, just before heel strike. Blend out of the walking swing.
+    let reach= -fixed3_cos(phase+52000)/1000;
+    store64(g+184,approach(load64(g+184),reach,218));
     return load64(g+152)==tick;
 }
 fn escortPose(f,a,yaw,walk,j,step){
@@ -89,28 +109,49 @@ fn escortPose(f,a,yaw,walk,j,step){
     let grip=easeFlight(t-42,44);
     let thrust=fileThrust(f);let evade=fileDodge(f);
     store64(f+88,bare);
+    // Drawing the knife and squaring up for a fight are different
+    // actions. Only the flanking pairs close into guard as they engage.
+    let carry=grip;
+    if j<4 {
+        carry=grip*(1000-easeFlight(approachTicks-338-j*13,74))/1000;
+        carry=game_min(carry,1000-easeFlight(load64(f+120),10));
+    }
+    let guard=grip-carry;
     axisQ(h,1,-yaw);
     let g=suitWalk(a);
-    let contact=0;
-    if marchAge && !approachTicks && (step>64 || (step>53 && load64(g+56)== -2)) {
-        contact=sprintFeet(a,g,-yaw,step,j);
+    let contact=0;let grade=0;
+    let fast=load64(g+56)== -2;
+    // Change gaits on a footfall. A hard stop can also catch the
+    // loaded leg before toe-off. Let a committed leap land first.
+    let brake=fast && step<35 && load64(g+40)%180000<65000;
+    if brake || (load64(g+56) && load64(g+152)==tick-1) {
+        fast=marchAge && !approachTicks && (step>64 || (step>53 && fast));
+    }
+    if fast {
+        let x=fixed3_sin(yaw)/2000;let z= -fixed3_cos(yaw)/2000;
+        grade=game_clamp(terrainAt(game_x(a)+x,game_z(a)+z)-terrainAt(game_x(a)-x,game_z(a)-z),-600,600);
+        contact=sprintFeet(a,g,-yaw,step,j,grade);
     }else{
-        contact=strideFeet(g,a,-yaw,j,1000,-1,141+grip*55/1000,74+grip*126/1000);
+        contact=strideFeet(g,a,-yaw,j,1000,-1,118+guard*78/1000,49+guard*151/1000);
     }
     let balance=load64(g+168);let swingUp=load64(g+344);let reach=load64(g+184);
     let breath=fixed3_sin(tick*(496+j*23)+j*132918)/1000;
-    let run=game_clamp((load64(g+160)-31)*32,0,1000);
+    let run=easeFlight(load64(g+160)-38,31);
     let coil=windThrust(f);let knock=checkHand(f);
-    let weight=walk*(27*swingUp-16400)/1000000;
-    let height=940+weight+breath/220-39*grip/1000-60*thrust/1000-38*evade/1000-run/22;
-    let shift=balance*37/1000+grip/59+thrust/23-evade/30-coil/31;
+    // Walk tall over the supporting boot. On a run the body compresses
+    // during contact, then rises in flight between the two strikes.
+    let travel=966-36*walk*(1000-swingUp)/1000000;
+    if fast {travel=914+55*swingUp/1000-game_max(0,game_abs(grade)-80)/6;}
+    let brace=901+walk*(27*swingUp-16400)/1000000-run/22;
+    let height=gaitMix(travel,brace,guard)+breath/300-60*thrust/1000-38*evade/1000;
+    let shift=balance*(23+14*guard/1000-run/116)/1000+guard/59+thrust/23-evade/30-coil/31;
     let pelvis=placePelvis(g,-1,shift,height,-thrust/13+evade/15+coil/22+knock/33);
     offsetPose(hip,a,h,game_x(pelvis),game_y(pelvis),game_z(pelvis));
-    let lean= -3180-walk*5-5*grip-12*thrust+11*evade-5*run+breath+6*knock;
-    let twist= -reach*walk*6/1000-10*grip+27*thrust-15*coil-11*knock;
+    let lean= -1760-walk*3-8*guard-12*thrust+11*evade-7*run+breath/2+6*knock;
+    let twist= -reach*walk*(6+run/250)/1000-10*guard+27*thrust-15*coil-11*knock;
     composeQ(spine,h,axisQ(tmp,0,lean));
     composeQ(spine,spine,axisQ(tmp,1,twist));
-    composeQ(spine,spine,axisQ(tmp,2,-balance*2-4*thrust+evade*4));
+    composeQ(spine,spine,axisQ(tmp,2,-balance*(720+guard)/1000-4*thrust+evade*4));
     attachPiece(a,0,hip,spine,0,980,0);
     attachPiece(a,13,hip,spine,0,980,0);
     // Let the shoulders turn under the eyes. Keep the neck seam closed.
@@ -122,15 +163,8 @@ fn escortPose(f,a,yaw,walk,j,step){
     let low= -17800-18*easeFlight(draw,320);
     let across=14000+reach*walk*4/1000;
     carryRifle(a,shoulder,spine,low,across,across/3,-9+swingUp*walk/90000,0,draw);
-    // Carry the point low on the march. Bring it to guard as the
-    // flanking pair closes. Reserves keep a walking arm swing.
-    let carry=grip;
-    if j<4 {
-        carry=grip*(1000-easeFlight(approachTicks-338-j*13,74))/1000;
-        carry=game_min(carry,1000-easeFlight(load64(f+120),10));
-    }
     let sway=walk*reach/1000;
-    fileArms(a,f,shoulder,spine,draw,grip,thrust,evade,carry,sway,bare);
+    fileArms(a,f,shoulder,spine,draw,grip,thrust,evade,carry,sway,bare,run);
     let hand=pieceAt(a,11);
     // Keep the grip at the palm through changes of the bracer's mass centre.
     let bracer=kit(11);

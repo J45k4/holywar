@@ -81,25 +81,35 @@ fn attachPiece(a,j,anchor,q,x,y,z){
 }
 // Running has a flight phase. Start each stance at the heel and keep
 // that foot in the same patch of mud while the body passes over it.
-fn runBoot(a,g,side,phase,old,s,c,angle,deck){
+fn runLead(){return 270;}
+fn runBoot(a,g,side,phase,old,s,c,angle,deck,grade){
     let p=boot(g,side);
-    let z= -319+phase/175;
+    let z= -runLead()+phase/175;let width=71;
     let rise=0;let roll=0;
     let strike=phase<old;
     if phase>=126000 {
         let arc=(phase-126000)*180000/234000;
         let lift=fixed3_sin(arc);let back=fixed3_cos(arc);
-        z=41+(360*back+151*fixed3_sin(2*arc))/1000000;
-        rise=lift*(210+79*back/1000000)/1000000;
-        roll= -26000-31*(easeFlight(arc,41700)-easeFlight(arc-41700,67200))+35*easeFlight(arc-44300,92500);
+        // Kick the heel behind the hip before driving the knee forward.
+        // Leave the contact positions and speed at both ends unchanged.
+        let recovery=lift*lift/1000000;
+        width=width+lift/59000;
+        z=360-runLead()+(360*back+151*fixed3_sin(2*arc)+recovery*(60+back/18000))/1000000;
+        rise=(lift*(210+79*back/1000000)+recovery*(77+back/17400))/1000000;
+        roll= -32000-25*(easeFlight(arc,41700)-easeFlight(arc-41700,67200))+41*easeFlight(arc-44300,92500);
     }else{
-        roll=9000-9*easeFlight(phase,26000)-26*easeFlight(phase-83000,43000);
+        roll=9000-9*easeFlight(phase,26000)-32*easeFlight(phase-76000,50000);
     }
     if strike || old<0 || phase>=126000 {
-        stepSite(p,a,s,c,side*103,z,angle-side*2580);
+        // Land closer on a descent. On a climb, plant further forward
+        // so the rear leg can still push off without overextending.
+        stepSite(p,a,s,c,side*width,z-grade/4,angle-side*2580);
     }
     let y=game_y(a);
     if !deck {y=terrainAt(game_x(p),game_z(p));}
+    // Let the airborne heel recover towards the runner, even on a
+    // steep hill. Follow the terrain fully at takeoff and landing.
+    if grade && rise>60 {y=gaitMix(y,game_y(a),easeFlight(rise-60,225)*2/3);}
     store64(p+8,y+rise);store64(p+32,roll);
     ankleFromSole(p,a,s,c,angle,1000,-1);
     if strike && !deck {wetStep(a,p);}
@@ -158,22 +168,24 @@ fn runningPose(a,angle,phase){
     }else {beginStride(g,a,angle,0);}
     let s=fixed3_sin(angle);let c=fixed3_cos(angle);
     gr_copy(g,a,24);store64(g+24,angle);store64(g+40,phase);store64(g+56,-1);
-    runBoot(a,g,-1,phase,old,s,c,angle,deck);
-    runBoot(a,g,1,(phase+180000)%360000,other,s,c,angle,deck);
+    runBoot(a,g,-1,phase,old,s,c,angle,deck,0);
+    runBoot(a,g,1,(phase+180000)%360000,other,s,c,angle,deck,0);
     let beat=fixed3_cos(phase-56000)/1000;
-    let arc=fixed3_cos(phase*2-114600)/1000;
-    let swingArm=fixed3_cos(phase+16300)/1000;
-    let pelvis=placePelvis(g,-1,-beat/46,885-arc/30,0);
+    let arc=fixed3_cos(phase*2-92000)/1000;
+    // Both hands are on the rifle. Turn the shoulders against the
+    // stride, with a shorter swing than the free arm on the march.
+    let swingArm= -fixed3_cos(phase+16300)/1000;
+    let pelvis=placePelvis(g,-1,-beat/61,939-arc/38,0);
     offsetPose(hip,a,heading,game_x(pelvis),game_y(pelvis),0);
-    composeQ(spine,heading,axisQ(tmp,0,-13540+arc*2));
-    composeQ(spine,spine,axisQ(tmp,1,-swingArm*9));
-    composeQ(spine,spine,axisQ(tmp,2,beat*3));
+    composeQ(spine,heading,axisQ(tmp,0,-10300-arc));
+    composeQ(spine,spine,axisQ(tmp,1,-swingArm*6));
+    composeQ(spine,spine,axisQ(tmp,2,beat));
     attachPiece(a,0,hip,spine,0,980,0);
     attachPiece(a,13,hip,spine,0,980,0);
     let neck=shoulder+24;
     offsetPose(neck,hip,spine,0,549,-14);
-    composeQ(swing,spine,axisQ(tmp,1,swingArm*7));
-    composeQ(swing,swing,axisQ(tmp,0,10820-arc));
+    composeQ(swing,spine,axisQ(tmp,1,swingArm*5));
+    composeQ(swing,swing,axisQ(tmp,0,8200+arc));
     attachPiece(a,1,neck,swing,0,1529,-14);
     offsetPose(shoulder,hip,spine,0,410,0);
     carryRifle(a,shoulder,spine,-3460+arc*4+swingArm*3,20900+swingArm*6,5840+beat*4,-20+beat/60,arc/56,0);

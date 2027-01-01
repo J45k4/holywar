@@ -126,25 +126,25 @@ def main():
     def blue_eyes(im,box):
         return sum(b>g+22 and b>r+33 and b>75 for r,g,b in colors(region(im,box)))
     cast=read("check-enfeil")
-    for x,y in ((109,234),(304,203),(557,155),(796,227),(991,213),(1148,239)):
+    for x,y in ((130,214),(326,172),(598,132),(788,205),(984,191),(1152,223)):
         box=((x-24)/1280,(y-6)/720,(x+24)/1280,(y+6)/720)
         assert blue_eyes(cast,box)>=5, f"Missing blue eyes at {x},{y}"
     # Check the playing model as well as the editor. The wet curls rise
     # above the close-fitting scalp but leave sky above the loose tips.
-    crown=region(cast,(.41,.14,.459,.164))
-    sky=region(cast,(.411,.048,.464,.085))
+    crown=region(cast,(.444,.1,.493,.125))
+    sky=region(cast,(.443,.028,.496,.065))
     assert sum(max(rgb)<116 for rgb in colors(crown))>.58*crown.width*crown.height, "Missing raised crown"
     assert sum(min(rgb)>110 for rgb in colors(sky))>.55*sky.width*sky.height, "Cropped hair silhouette"
     def patch(box):
         return colors(region(cast,box))
-    assert sum(r>140 and r>b+28 and g>b+11 for r,g,b in patch((.404,.462,.458,.544)))>950, "Missing palm"
-    assert sum(min(rgb)>154 for rgb in patch((.337,.389,.382,.441)))>1250, "Missing pale shoulder"
-    assert sum(r>g+26 and r>b+21 and r>77 for r,g,b in patch((.144,.488,.166,.54)))>92, "Missing veteran crest"
-    assert sum(78<r<176 and b>76 for r,g,b in patch((.07,.277,.104,.298)))>320, "Missing silver curls"
-    assert sum(r>130 and g>110 and r>b+12 for r,g,b in patch((.005,.605,.037,.66)))>520, "Missing medic wraps"
-    assert sum(r>93 and r>b+35 and g>b+11 for r,g,b in patch((.59,.451,.64,.553)))>210, "Missing copper clasps"
-    assert sum(r>85 and r>b+46 and g>b+25 for r,g,b in patch((.816,.506,.851,.569)))>535, "Missing recruit bands"
-    assert sum(r>65 and r>g+30 and r>b+18 for r,g,b in patch((.861,.391,.923,.446)))>940, "Missing scout scarf"
+    assert sum(r>140 and r>b+28 and g>b+11 for r,g,b in patch((.442,.404,.496,.485)))>950, "Missing palm"
+    assert sum(min(rgb)>154 for rgb in patch((.368,.335,.413,.385)))>1250, "Missing pale shoulder"
+    assert sum(r>g+26 and r>b+21 and r>77 for r,g,b in patch((.162,.446,.184,.494)))>92, "Missing veteran crest"
+    assert sum(78<r<176 and b>76 for r,g,b in patch((.089,.25,.123,.271)))>320, "Missing silver curls"
+    assert sum(r>130 and g>110 and r>b+12 for r,g,b in patch((.019,.582,.052,.637)))>520, "Missing medic wraps"
+    assert sum(r>93 and r>b+35 and g>b+11 for r,g,b in patch((.59,.407,.64,.512)))>210, "Missing copper clasps"
+    assert sum(r>85 and r>b+46 and g>b+25 for r,g,b in patch((.815,.463,.85,.525)))>535, "Missing recruit bands"
+    assert sum(r>65 and r>g+30 and r>b+18 for r,g,b in patch((.858,.357,.922,.415)))>940, "Missing scout scarf"
 
     # The same cabin and door geometry must survive both GL hosts. Count
     # overhead lights apart from the door and amber sparks apart from the HUD.

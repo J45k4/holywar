@@ -166,6 +166,7 @@ fn checkBlades(samples,bytes){
     if initBlades(samples,bytes-1) || !initBlades(samples,bytes) {return 38;}
     let draw=checkBladeDraw();if draw {return draw;}
     let route=checkWreckRoute();if route {return route;}
+    let travel=checkTravel();if travel {return travel;}
     let march=checkMarch();if march {return march;}
     let flank=checkOuterFile();if flank {return flank;}
     resetGame(TITLE);

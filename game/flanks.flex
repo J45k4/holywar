@@ -53,7 +53,7 @@ fn checkHand(f){
     if t<0 || t>=load64(f+120) {return 0;}
     return easeFlight(t,7)-easeFlight(t-7,23);
 }
-fn fileArms(a,f,shoulder,spine,draw,grip,thrust,evade,carry,sway,bare){
+fn fileArms(a,f,shoulder,spine,draw,grip,thrust,evade,carry,sway,bare,run){
     let coil=windThrust(f);let knock=checkHand(f);
     let side= -1;
     while side<=1 {
@@ -78,6 +78,10 @@ fn fileArms(a,f,shoulder,spine,draw,grip,thrust,evade,carry,sway,bare){
         let lowX=side*(246+game_abs(swing)/55);
         let lowY= -538+game_abs(swing)/39-47*(side<0)-swing/53;
         let lowZ= -102+142*swing/1000;
+        // Fold the elbows and drive the hands in opposition to the
+        // thighs when running. The low knife clears the passing knee.
+        lowY=lowY+run*(151-78*swing/1000)/1000;
+        lowZ=lowZ+run*(-26+116*swing/1000)/1000;
         x=gaitMix(lowX,x,guard);y=gaitMix(lowY,y,guard);z=gaitMix(lowZ,z,guard);
         if side>0 {
             let unsheathe=fixed3_sin(bare*180)/1000;

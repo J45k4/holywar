@@ -11,6 +11,64 @@ fn checkGuides(){
     }
     return 0;
 }
+// Exercise the actual squad through a start, acceleration, braking and
+// halt. On the level approach a drawn blade should still allow an
+// upright stride with the knees tracking under the hips.
+fn checkTravel(){
+    resetGame(TITLE);beginVanguard();
+    if escortCount!=6 {return 212;}
+    let joints=alloc(48);let i=0;
+    while i<240 {
+        let mask=1;
+        if i>=65 && i<133 {mask=33;}
+        if i>=197 {mask=0;}
+        walkTicks(mask,1);
+        let j=0;
+        while j<escortCount {
+            let a=escortSuit(j);let g=suitWalk(a);
+            // A change of gait must never reset either boot mid-air.
+            let l=pieceAt(a,4);let r=pieceAt(a,7);
+            if distance(l,l+56)>320 || distance(r,r+56)>320 {return 196;}
+            if (i>=35 && i<65) || (i>=100 && i<133) {
+                if (load64(g+56)== -2)!=(mask==33) {return 197;}
+                l=pieceAt(a,2);r=pieceAt(a,5);
+                offsetPose(joints,l,l+24,0,220,0);
+                if game_y(joints)-game_y(a)<900 {return 198;}
+                offsetPose(joints,l,l+24,0,-220,0);
+                offsetPose(joints+24,r,r+24,0,-220,0);
+                if acrossRoad(joints+24)-acrossRoad(joints)>250 {return 199;}
+            }
+            j=j+1;
+        }
+        i=i+1;
+    }
+    // Sample one rifle stride on level ground. At full extension the
+    // shoulder opposite the leading boot should be in front.
+    let runner=trooper(0);let chest=pieceAt(runner,0);let sides=0;
+    i=0;
+    while i<40 {
+        game_vector(runner,0,0,-36100-i*56);
+        runningPose(runner,0,(i*56*175)%360000);
+        let split=game_z(pieceAt(runner,7))-game_z(pieceAt(runner,4));
+        if game_abs(split)>650 {
+            turnVector(joints,chest+24,400,0,0,1);
+            if split*game_z(joints)>=0 || game_y(suitWalk(runner)+320)<900 {return 200;}
+            sides=sides|(1+(split>0));
+        }
+        i=i+1;
+    }
+    if sides!=3 {return 200;}
+    // Let go of both keys at speed. Once the squad has braked, nobody
+    // should kick off into an extra airborne stride at a standstill.
+    resetGame(TITLE);beginVanguard();
+    walkTicks(33,83);walkTicks(0,30);
+    i=0;
+    while i<escortCount {
+        if load64(suitWalk(escortSuit(i))+56)== -2 {return 197;}
+        i=i+1;
+    }
+    return 0;
+}
 // Sample the terrain between the real eye and a point on a guard. This
 // would fail if a timer, fog change or spawn were doing the revealing.
 fn screened(a,above){

@@ -910,27 +910,32 @@ try {
             incoming.heads.every(s=>Math.abs(s)===1) && incoming.splashes.length>=1,JSON.stringify(incoming))
   await key("KeyD",true)
   await key("ArrowDown",true)
-  // Sample the free flight as well as the landing. The last attitude
-  // of a loose rifle depends on which edge hits the crater first.
+  // The runner's pose at impact affects when the loose rifle turns
+  // through 120 degrees relative to the chest. Sample both the flight
+  // and the landing, while the two pieces are still well separated.
   await frames(9,1000/30)
   const tumble=await rendered()
-  assert.ok(tumble.broken && tumble.spread>2*incoming.spread && tumble.alignment<.5,JSON.stringify(tumble))
+  assert.ok(tumble.broken && tumble.spread>2*incoming.spread && tumble.alignment<incoming.alignment,JSON.stringify(tumble))
   await frames(3,1000/30)
   await key("ArrowDown",false)
   const splash=await rendered()
   assert.equal(splash.tick,142)
   const path=splash.splashes.map(v=>v[1])
   assert.ok(splash.broken && splash.spread>.85 && splash.pressure>.1,JSON.stringify(splash))
+  assert.ok(Math.min(tumble.alignment,splash.alignment)<.5,"The detached rifle did not tumble independently")
   assert.ok(splash.sweep===2 && splash.hp===100 && splash.x>1.5 && splash.heads.length>=14 &&
             path.length>=10 && Math.max(...path)-Math.min(...path)>4 &&
             splash.splashes.every(v=>Math.abs(v[0])<.45),JSON.stringify(splash))
   await snapshot("splash")
-  await frames(9,1000/30)
+  await frames(3,1000/30)
+  const bounce=await rendered()
+  await frames(6,1000/30)
   const shock=await rendered()
   assert.ok(shock.pressure>.7 && shock.hp===100 && shock.tilt<0,JSON.stringify(shock))
   // Distances close as the torso follows the rifle into the trench.
   // Their relative rotation must keep changing after the first bounce.
-  assert.ok(shock.broken && shock.spread>2*incoming.spread && shock.spread<splash.spread &&
+  assert.ok(bounce.broken && bounce.spread>2*incoming.spread && bounce.spread<splash.spread,JSON.stringify(bounce))
+  assert.ok(shock.broken && shock.spread>incoming.spread && shock.spread<bounce.spread &&
             splash.alignment<.7 && Math.abs(shock.alignment-splash.alignment)>.16,JSON.stringify(shock))
   console.log("The tracer broke the suit apart and the nearby burst kicked the view without damage")
   await key("KeyD",false)
