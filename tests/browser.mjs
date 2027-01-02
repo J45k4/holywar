@@ -83,7 +83,7 @@ async function frames(n,step=0) {
 async function rendered() {
   return evaluate(`(()=>{
     const frame=window.testBlock(0,1023)
-    const traffic=window.testBlock(2,952)
+    const traffic=window.testBlock(2,958)
     const hulls=window.testBlock(3,1022)
     const line=window.testBlock(6,997)
     const [lost,cannonHits,shardHits,airDents]=hulls
@@ -159,6 +159,7 @@ async function rendered() {
             legs:Array.from({length:6},(_,j)=>Array.from(line.subarray((923+j)*4,(924+j)*4))),
             plates,bodies,peak,landed,poses,age:frame[22],eye:frame[1],
             aboard,hatch,runOut,altitude,hit,side,ships,missiles,deflections,strikes,
+            breakers:[952,955].map(row=>Array.from(traffic.subarray(row*4,row*4+10))),
             lost,cannonHits,shardHits,airDents,aircraft,deck,thrown,offboard,riderHits,bores,losses,deckHoles,
             launches:traffic[60],rockets:traffic[61],blocks:frame[38],shot:frame[39],
             spire:Array.from(frame.subarray(996*4,996*4+3)),
@@ -553,6 +554,13 @@ try {
   const approach=await rendered()
   assert.equal(approach.state,1)
   assert.equal(approach.ships,7)
+  // Both shield breakers are active as the squad steps off the ramp.
+  for(const [x,y,z,charge,u,v,w,elapsed,power,strain] of approach.breakers) {
+    assert.ok(charge>0 && power>0 && strain>0 && elapsed>0)
+    assert.ok(z-w>30 && v>y && Math.abs(x)>2)
+    const [cx,,cz]=approach.spire
+    assert.ok(Math.abs(Math.hypot(u-cx,w-cz)-approach.fieldRadius)<.003)
+  }
   assert.ok(approach.missiles.some(m=>m.source===0 && m.phase===2 && m.bounce===0))
   assert.ok(approach.missiles.filter(m=>m.phase===2 && m.bounce<m.age).length>=2)
   assert.ok(approach.missiles.every(m=>m.source!==1 || m.age>approach.aircraft[1].elapsed))

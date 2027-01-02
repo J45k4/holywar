@@ -79,6 +79,14 @@ fn battleLighting(e,eye,calm,fx,fy,fz){
                        flashOutput(load64(mark+24),280,740));
             i=i+1;
         }
+        i=firstBreaker;
+        while i<firstGunner {
+            let b=breaker(i);let hit=b+24;
+            offerFlash(eye,game_x(b),game_y(b),game_z(b),0xffb258,4600,250,load64(b+48)/4);
+            offerFlash(eye,game_x(hit),game_y(hit),game_z(hit),0xff9a32,12100,860,
+                       load64(b+56)*4/5+load64(b+80)/3);
+            i=i+1;
+        }
     }
     if blastTicks && age<126 {
         let t=game_max(0,126-age);

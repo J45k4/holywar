@@ -121,8 +121,9 @@ fn meshVertex(position: vec3f, normal: vec3f, paint: vec4f, joint: f32, instance
     let n = normal;
     let p = position;
     output.coverage = 1.0;
-    if drawData.variant.x%12 == 1 {
+    if suitMesh() {
         let actor=i32(instance_index);
+        if drawData.variant.x==5 {actor+=6;}
         if drawData.variant.x>=12 {
             actor=drawData.variant.x/12-1;
             output.group=1;
@@ -130,6 +131,10 @@ fn meshVertex(position: vec3f, normal: vec3f, paint: vec4f, joint: f32, instance
         // The last four suits exchange the rifle for a launcher and a
         // spare tube. Both follow the physical weapon and pack if dropped.
         output.kit = fieldKit(actor);
+        if drawData.variant.x==5 && output.kind==4 {
+            let charge = traffic[breakerSlot(i32(instance_index))].w;
+            output.pigment *= 0.21 + 1.77*charge;
+        }
         let outfit = wearKit(output.kit, output.kind, p, output.group, actor);
         output.kind = outfit.mat; p = outfit.point;
         if !outfit.visible {

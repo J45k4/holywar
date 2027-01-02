@@ -14,7 +14,7 @@ fn ventQuads(){
 fn damagePacket(){return damageBuffer;}
 fn shipVectors(){return 2+3*airParts+48+1;}
 fn damageBytes(){return 1022*16;}
-fn airBytes(){return (16+39*missileSlots)*16;}
+fn airBytes(){return (16+39*missileSlots+3*(firstGunner-firstBreaker))*16;}
 fn airPacket(){return airBuffer;}
 fn airRounds(){return visibleMissiles;}
 fn airQuads(){return 288*fleetSize()+288*visibleMissiles;}
@@ -106,6 +106,19 @@ fn drawAir(camera){
     render_float(airBuffer,count,1);render_float(airBuffer+4,visibleMissiles,1);
     render_float(airBuffer+8,shieldHits,1);render_float(airBuffer+12,missileHits,1);
     render_float(airBuffer+240,firedMissiles,1);render_float(airBuffer+244,footShots,1);
+    // Keep these outside the sorted missile list. Each stream has a
+    // persistent owner, including while its impact mark cools down.
+    i=firstBreaker;
+    while i<firstGunner {
+        let b=breaker(i);let row=airBuffer+(16+39*missileSlots+3*(i-firstBreaker))*16;
+        airVector(row,b,load64(b+48),1000);
+        airVector(row+16,b+24,battleMillis(load64(b+72)),1000);
+        render_float(row+32,load64(b+56),1000);
+        render_float(row+36,load64(b+80),1000);
+        render_float(row+40,battleMillis(load64(b+64)),1000);
+        render_float(row+44,pressureAtSuit(b),1000);
+        i=i+1;
+    }
 }
 fn drawDamage(count){
     if !damageBuffer {

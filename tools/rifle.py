@@ -4,105 +4,18 @@ Side profiles use the supplied 512 x 256 silhouette, measured from the
 upper left. Across the body X is right. The rig faces down -Z in metres.
 The butt, rear grip and hand rest line up with game/arms.flex.
 """
-from math import hypot
 from pathlib import Path
 from armour import bracer
 from shapes import Shapes
+from profiles import Prop, IRON, SOFT, CELL, LIGHT, BLACK, STEEL
 
 UNIT=.00180
-IRON, SOFT, CELL, LIGHT=1,2,3,4
-BLACK=0x11161a
 RUBBER=0x20262a
 SLATE=0x303940
 PLATE=0x434e57
 LIP=0x647078
-STEEL=0x899498
 SILVER=0xb6bdbb
 GREEN=0x283c36
-
-
-def vertex(x,u,v):
-    return x*UNIT,(104-v)*UNIT,(206-u)*UNIT
-
-
-def turn(a,b,c):
-    return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
-
-
-def triangles(loop):
-    """Clip the ears of the inset outline, including the cut in the nose."""
-    ids=list(range(len(loop)))
-    while len(ids)>3:
-        for i,b in enumerate(ids):
-            a,c=ids[i-1],ids[(i+1)%len(ids)]
-            if turn(loop[a],loop[b],loop[c])<=0:
-                continue
-            if any(min(turn(loop[j],loop[k],loop[p]) for j,k in ((a,b),(b,c),(c,a)))>=0
-                   for p in ids if p not in (a,b,c)):
-                continue
-            yield a,b,c
-            ids.pop(i)
-            break
-        else:
-            raise ValueError(f'Invalid bevel on {loop}')
-    yield tuple(ids)
-
-
-def inset(loop,edge):
-    normals=[]
-    for (u,v),(x,y) in zip(loop,loop[1:]+loop[:1]):
-        d=hypot(x-u,y-v)
-        normals.append(((v-y)/d,(x-u)/d))
-    for i,(u,v) in enumerate(loop):
-        (a,b),(c,d)=normals[i-1],normals[i]
-        t=edge/(1+a*c+b*d)
-        yield u+(a+c)*t,v+(b+d)*t
-
-
-class Rifle(Shapes):
-    joint=12
-    section_name='Stock'
-
-    def panel(self,loop,half,col,edge=.7,x=0,mat=IRON):
-        """Extrude a side profile. Separate bevel faces catch glancing light."""
-        if sum(turn((0,0),a,b) for a,b in zip(loop,loop[1:]+loop[:1]))<0:
-            loop=loop[::-1]
-        rim=list(inset(loop,edge)) if edge else loop
-        rings=[(x-half,rim),(x+half,rim)]
-        if edge:
-            rings[1:1]=[(x-half+edge,loop),(x+half-edge,loop)]
-        verts=[vertex(w,u,v) for w,row in rings for u,v in row]
-        n=len(loop)
-        last=len(verts)-n
-        faces=[]
-        for a,b,c in triangles(rim):
-            faces.extend(((a,b,c),(c+last,b+last,a+last)))
-        for start in range(0,last,n):
-            for i in range(n):
-                a,b=start+i,start+(i+1)%n
-                faces.extend(((a,a+n,b),(b,a+n,b+n)))
-        self.solid(verts,faces,col,mat,self.joint,.91)
-
-    def skin(self,loop,base,depth,col,edge=.22,mat=IRON):
-        for side in (-1,1):
-            self.panel(loop,depth/2,col,min(edge,depth*.4),side*(base+depth/2),mat)
-
-    def line(self,a,b,width,base,col,depth=.48,mat=IRON):
-        u,v=a
-        x,y=b
-        t=width*.5/hypot(x-u,y-v)
-        h,k=(v-y)*t,(x-u)*t
-        self.skin([(u+h,v+k),(x+h,y+k),(x-h,y-k),(u-h,v-k)],base,depth,col,0,mat)
-
-    def pin(self,u,v,x,r,colour=STEEL,mat=IRON):
-        for side in (-1,1):
-            self.tube(vertex(side*(x-.3),u,v),vertex(side*(x+.48),u,v),
-                      r*UNIT,colour,mat,10,edge=.00032)
-            self.tube(vertex(side*(x+.44),u,v),vertex(side*(x+.60),u,v),
-                      r*.49*UNIT,BLACK,mat,6)
-
-    def top(self,u,v,x,length,height,width,col,edge=.48,mat=IRON):
-        self.box(vertex(x,u,v),tuple(d*UNIT for d in (width,height,length)),col,edge*UNIT,mat)
 
 
 def stock(s):
@@ -214,16 +127,16 @@ def crown(s):
     s.top(143,76.98,0,21,.58,5.5,RUBBER,.18)
     for side in (-1,1):
         x=side*5.31
-        s.tube(vertex(x,152,77.5),vertex(x,152,76.84),1.53*UNIT,STEEL,count=12,edge=.00032)
-        s.tube(vertex(x,152,76.93),vertex(x,152,76.7),1.1*UNIT,BLACK,count=8)
+        s.tube(s.point(x,152,77.5),s.point(x,152,76.84),1.53*UNIT,STEEL,count=12,edge=.00032)
+        s.tube(s.point(x,152,76.93),s.point(x,152,76.7),1.1*UNIT,BLACK,count=8)
         s.top(152,76.63,x,.41,.27,1.54,LIP,.08)
         s.top(168,75.58,side*10,10,.88,2.2,PLATE)
     for u in (141,144,147,150):
         s.top(u,76.65,0,1.3,.38,4.6,SLATE,.14)
     for u in (241,296,305,335,347,412,425,465):
         for side in (-1,1):
-            s.tube(vertex(side*4,u,79.7),vertex(side*4,u,78.99),1.27*UNIT,LIP,count=8)
-            s.tube(vertex(side*4,u,79.09),vertex(side*4,u,78.88),.69*UNIT,BLACK,count=6)
+            s.tube(s.point(side*4,u,79.7),s.point(side*4,u,78.99),1.27*UNIT,LIP,count=8)
+            s.tube(s.point(side*4,u,79.09),s.point(side*4,u,78.88),.69*UNIT,BLACK,count=6)
     for u in (283,288,293,392,397,402,407):
         s.top(u,79.16,0,1.48,.5,9,RUBBER,.12)
 
@@ -258,7 +171,10 @@ def magazine(s):
 
 def model(s=None):
     if s is None:
-        s=Rifle()
+        s=Prop()
+    s.unit=UNIT
+    s.origin=(206,104)
+    s.section_name='Stock'
     stock(s)
     body(s)
     crown(s)

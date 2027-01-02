@@ -107,12 +107,17 @@ function geometry(layer){
   const mesh=new DataView(game.memory.buffer).getBigInt64(Number(node)+40,true)
   return Number(game.ep_geometry(game.engine_pass_packet(scene),mesh))
 }
-const rifle=geometry(37), sleeve=geometry(64)
+const rifle=geometry(37), sleeve=geometry(64), breaker=geometry(65)
 for(const id of [60,61,62,63])assert.equal(geometry(id),rifle)
 assert.notEqual(sleeve,rifle)
-assert.equal(copies(60),8)
+assert.notEqual(breaker,rifle)
+assert.equal(copies(60),6)
+assert.equal(copies(65),2)
 assert.equal(copies(63),copies(32))
 const prop=readFileSync("assets/rifle.mesh")
+const projector=readFileSync("assets/breaker.mesh")
+const mount=offset=>Array.from({length:3},(_,k)=>BigInt(projector.readInt16LE(offset+2*k)))
+const support=mount(28), trigger=mount(34)
 const elements=prop.readUInt32LE(8)
 // Reconstruct each palm from the forearm's bind pose (tools/kit_pose.py).
 // Sample both arm chains independently of the IK solver's scratch targets.
@@ -122,7 +127,7 @@ function checkGrip(suit,j,x,y,z,gx,gy,gz){
   const weapon=game.pieceAt(suit,12n)
   game.offsetPose(palm,arm,arm+24n,x-game.game_x(rest),y-game.game_y(rest),z-game.game_z(rest))
   game.offsetPose(grip,weapon,weapon+24n,gx,gy,gz)
-  assert(game.distance(palm,grip)<10n,`Palm on joint ${j} lost contact with the rifle`)
+  assert(game.distance(palm,grip)<10n,`Palm on joint ${j} lost contact with the weapon`)
 }
 assert.equal(new Set(rigs.map(game.hairRig)).size,10)
 // The last two passengers need a further second to saturate after the ramp.
@@ -155,10 +160,16 @@ for(let t=0;t<1060;t++){
   }
   if(t%5!==0)continue
   for(let i=0n;i<8n;i++){
-    const suit=game.showWeapon()?game.trooper(i):game.crewMember(i)
+    const field=game.showWeapon()
+    const suit=field?game.trooper(i):game.crewMember(i)
     if(game.down(suit))continue
-    checkGrip(suit,10n,24n,1272n,-451n,-32n,-24n,-107n)
-    checkGrip(suit,11n,166n,1251n,-302n,23n,-60n,99n)
+    if(field && i>=6n){
+      checkGrip(suit,10n,24n,1272n,-451n,...support)
+      checkGrip(suit,11n,166n,1251n,-302n,...trigger)
+    }else{
+      checkGrip(suit,10n,24n,1272n,-451n,-32n,-24n,-107n)
+      checkGrip(suit,11n,166n,1251n,-302n,23n,-60n,99n)
+    }
   }
   for(const g of drapes.values()){
     let prev=game.strand_particle(g,0n,0n)
@@ -244,11 +255,15 @@ try {
           catch(error) {throw Error(String(error.stdout)+String(error.stderr))}
         }
       },
-      props:0, rifleDraws:[],
+      props:0, rifleDraws:[], breakerDraws:[],
       mesh(id,format,vertices,indices){
         if(id===rifle){
           ++this.props
           assert(prop.subarray(256).equals(Buffer.concat([vertices,indices])))
+        }
+        if(id===breaker){
+          ++this.props
+          assert(projector.subarray(256).equals(Buffer.concat([vertices,indices])))
         }
       },range(){},end(){},
       block(slot,data) {
@@ -268,6 +283,10 @@ try {
           assert.equal(count,elements)
           this.rifleDraws.push([this.depth,instances])
         }
+        if(mesh===breaker) {
+          assert.equal(count,projector.readUInt32LE(8))
+          this.breakerDraws.push([this.depth,instances])
+        }
       },
       scene() { assert(this.depth); this.depth=false }
     }
@@ -276,10 +295,11 @@ try {
     assert.equal(device.surfaces,8)
     assert.deepEqual([device.lights,device.skies,device.depth],[1,1,false])
     assert(device.casters>=2)
-    assert.equal(device.props,1)
-    assert.deepEqual(device.rifleDraws,[[true,8],[false,8],[false,1]])
+    assert.equal(device.props,2)
+    assert.deepEqual(device.rifleDraws,[[true,6],[false,6],[false,1]])
+    assert.deepEqual(device.breakerDraws,[[true,2],[false,2]])
   }
-  console.log("Both backends share one complete rifle upload across the squad, shadow and first-person draws")
+  console.log("Both backends share one rifle mesh across player and squad, and one shield breaker across both carriers and shadows")
   console.log("Linked 25 WebGL2 shader pairs, checked WebGPU entries and verified lighting and shadow packets")
 } finally {
   rmSync(work,{recursive:true,force:true})

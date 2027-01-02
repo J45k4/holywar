@@ -125,7 +125,11 @@ uniform landings: array<vec4f, 192> binding(1);
 // 16 onward: 24 flights with tip + damageState, velocity + age, field contact +
 // age, normal + soil age, up to 32 samples, original tip + source id
 // launch velocity + roll, damaged nozzle axis + throttle. Slots 0..5 are ships, 8..11 are shoulder launchers.
-uniform traffic: array<vec4f, 952> binding(2);
+// 952..957 two breakers: tip + charge, contact + elapsed,
+// power + strain + time since contact + load at the player's suit.
+uniform traffic: array<vec4f, 958> binding(2);
+fn breakerSlot(id: i32) -> i32 {return 952 + 3*id;}
+fn suitMesh() -> bool {return drawData.variant.x%12 == 1 || drawData.variant.x == 5;}
 
 // Damage totals, 11 mass centres, then per transport a contact and
 // damage damageState, 11 rigid poses with velocity, two 24-sample plumes and shadow bounds.

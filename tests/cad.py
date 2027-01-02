@@ -14,9 +14,53 @@ sys.path.insert(1,str(Path(__file__).resolve().parents[1]/'cad'))
 import import_infantry as infantry
 import enfeil_squad
 import enfeil_rifle
+import shield_breaker
 from enfeil import IRON, CAP, PLAIT, MARK, CLOTH, LOCK, LEATHER, TAIL
 from armour import DESERT, HOUSE, SCARF
 from kit_pose import cad, placement, reconstruct
+
+
+def check_prop(root,app,name,export,sections):
+    prop=root/name
+    prop.mkdir()
+    _,file=export(prop,app)
+    data=file.read_bytes()
+    assert struct.unpack_from('<4sII',data)==(b'glTF',2,len(data))
+    end=20+struct.unpack_from('<I',data,12)[0]
+    doc=json.loads(data[20:end])
+    assert {node['name'] for node in doc['nodes']}==sections
+    mesh=(prop/(name+'.mesh')).read_bytes()
+    vertices=struct.unpack_from('<I',mesh,4)[0]
+    if name=='breaker':
+        assembly=infantry.assemblies(prop)[0]['data']
+        assert assembly['viewHome']=='Overview' and assembly['cameraViews']==shield_breaker.VIEWS
+        assert len(assembly['instances'])==322
+        assert {mat for mat, in struct.iter_unpack('<27xB4x',mesh[256:256+vertices*32])}=={1,2,3,4}
+        assert {j for j, in struct.iter_unpack('<28xf',mesh[256:256+vertices*32])}=={12}
+        header=struct.unpack_from('<4s13h',mesh,16)
+        assert header[0]==b'BRK1' and header[4]>0
+        # The collision box contains all shell panels. The beam exits
+        # on a luminous face at the foremost point of the actual mesh.
+        points=list(struct.iter_unpack('<3f15xB4x',mesh[256:256+vertices*32]))
+        for axis,limit in zip(zip(*points),header[1:4]):
+            assert limit-2<max(map(abs,axis))*1000<=limit
+        tip=header[11:14]
+        assert tip==(0,0,round(min(p[2] for p in points)*1000))
+        assert any(p[3]==4 and round(p[2]*1000)==tip[2] for p in points)
+    assert doc['accessors'][0]['count']==vertices
+    # The GLB changes colour encoding and regroups triangles by finish.
+    # The points, normals, winding and set of faces must stay identical.
+    binary=memoryview(data)[end+8:]
+    stride=doc['bufferViews'][0]['byteStride']
+    for i in range(vertices):
+        assert binary[i*stride:i*stride+24]==mesh[256+i*32:280+i*32]
+    faces=Counter()
+    for part in doc['meshes']:
+        for p in part['primitives']:
+            a=doc['accessors'][p['indices']]
+            start=doc['bufferViews'][a['bufferView']]['byteOffset']+a['byteOffset']
+            faces.update(struct.iter_unpack('<3I',binary[start:start+4*a['count']]))
+    assert faces==Counter(struct.iter_unpack('<3I',mesh[256+vertices*32:]))
 
 
 def check_infantry(root,app):
@@ -91,30 +135,11 @@ def check_infantry(root,app):
         assert .54<max(shoulders)-min(shoulders)<.62, f'Shoulder span on {name}'
         assert .15<max(surface(13,2))<.2, f'Backplate on {name}'
     print('Six infantry assemblies, both STEP exports and six game meshes match the saved project')
-    prop=root/'rifle'
-    prop.mkdir()
-    _,file=enfeil_rifle.export(prop,app)
-    data=file.read_bytes()
-    assert struct.unpack_from('<4sII',data)==(b'glTF',2,len(data))
-    end=20+struct.unpack_from('<I',data,12)[0]
-    doc=json.loads(data[20:end])
-    assert {node['name'] for node in doc['nodes']}=={'Stock','Grip','Receiver','Shroud','Spine','Sights','Cell'}
-    mesh=(prop/'rifle.mesh').read_bytes()
-    vertices=struct.unpack_from('<I',mesh,4)[0]
-    assert doc['accessors'][0]['count']==vertices
-    # The GLB changes colour encoding and regroups triangles by finish.
-    # The points, normals, winding and set of faces must stay identical.
-    binary=memoryview(data)[end+8:]
-    stride=doc['bufferViews'][0]['byteStride']
-    for i in range(vertices):
-        assert binary[i*stride:i*stride+24]==mesh[256+i*32:280+i*32]
-    faces=Counter()
-    for part in doc['meshes']:
-        for p in part['primitives']:
-            a=doc['accessors'][p['indices']]
-            start=doc['bufferViews'][a['bufferView']]['byteOffset']+a['byteOffset']
-            faces.update(struct.iter_unpack('<3I',binary[start:start+4*a['count']]))
-    assert faces==Counter(struct.iter_unpack('<3I',mesh[256+vertices*32:]))
+    check_prop(root,app,'rifle',enfeil_rifle.export,
+               {'Stock','Grip','Receiver','Shroud','Spine','Sights','Cell'})
+    check_prop(root,app,'breaker',shield_breaker.export,
+               {'Shoulder pad','Mantle','Flank armour','Carry arch','Hand well',
+                'Support grip','Split crown','Keel','Emitter'})
     # Export the role selection through the real PuppyCAD reader as well.
     # Placed verifies that every instance becomes a closed, positive solid.
     work=root/'enfeil'

@@ -584,6 +584,9 @@ fn main() {
     file=syscall(2,"assets/squad.mesh",0,0,0,0,0);
     if file<0 || syscall(0,file,squadHeader(),256,0,0,0)!=256 {return 147;}
     syscall(3,file,0,0,0,0,0);
+    file=syscall(2,"assets/breaker.mesh",0,0,0,0,0);
+    if file<0 || syscall(0,file,breakerHeader(),256,0,0,0)!=256 {return 147;}
+    syscall(3,file,0,0,0,0,0);
     file=syscall(2,"assets/lander.mesh",0,0,0,0,0);
     if file<0 || syscall(0,file,landerHeader(),256,0,0,0)!=256 {return 147;}
     syscall(3,file,0,0,0,0,0);

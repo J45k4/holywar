@@ -8,7 +8,7 @@ trap 'rm -rf "$session"' EXIT
 record_with_sound() {
     local name=$1 filter=vflip sound=anull rate=30 size=1600x900 quality=17
     shift
-    if [[ $name == Distant || $name == Descent || $name == Assault || $name == Boarding || $name == Crossing || $name == Rain-Spire || $name == Slow-Blade ]]; then
+    if [[ $name == Distant || $name == Descent || $name == Assault || $name == Shield-Breaker || $name == Boarding || $name == Crossing || $name == Rain-Spire || $name == Slow-Blade ]]; then
         size=1920x1080
         rate=60
         # Soften the cut into and out of the rain. Keep the mixer's timing.
@@ -27,6 +27,9 @@ record_with_sound() {
             sound=afade=t=in:d=0.1,afade=t=out:st=17.7:d=0.3,volume=-2.5dB
         elif [[ $name == Descent ]]; then
             sound=afade=t=in:d=0.025,afade=t=out:st=15.1:d=0.4
+        elif [[ $name == Shield-Breaker ]]; then
+            quality=19
+            sound=afade=t=in:d=0.025,afade=t=out:st=7.65:d=0.35,volume=-2.5dB
         elif [[ $name == Boarding ]]; then
             sound=afade=t=in:d=0.025,afade=t=out:st=10.6:d=0.4
         elif [[ $name == Assault ]]; then
@@ -89,6 +92,10 @@ fi
 if [[ -z "${1:-}" || "${1:-}" == assault ]]; then
     record_with_sound Assault assault
     if [[ "${1:-}" == assault ]]; then exit 0; fi
+fi
+if [[ -z "${1:-}" || "${1:-}" == breaker ]]; then
+    record_with_sound Shield-Breaker breaker
+    if [[ "${1:-}" == breaker ]]; then exit 0; fi
 fi
 if [[ -z "${1:-}" || "${1:-}" == boarding ]]; then
     record_with_sound Boarding boarding

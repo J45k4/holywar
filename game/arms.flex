@@ -39,8 +39,12 @@ fn carryRifle(a,shoulder,spine,pitch,across,roll,rise,kick,draw){
         loosen(stowed,rot,draw);gr_copy(rot,stowed,32);
     }
     game_vector(centre,x,y,z);
+    mountWeapon(a,shoulder,spine,centre,rot);
+}
+fn mountWeapon(a,shoulder,spine,centre,rot){
     let p=pieceAt(a,12);
-    gr_copy(p+56,p,56);offsetPose(p,shoulder,spine,x,y,z);
+    gr_copy(p+56,p,56);
+    offsetPose(p,shoulder,spine,game_x(centre),game_y(centre),game_z(centre));
     composeQ(p+24,spine,rot);
     if game_abs(game_z(p)-game_z(p+56))>3000 {gr_copy(p+56,p,56);}
 }

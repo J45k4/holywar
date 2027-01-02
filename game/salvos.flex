@@ -115,7 +115,7 @@ fn launch(i,t){
 }
 fn clearSalvos(){
     // Isolated tracer and equipment replays start with a quiet sky.
-    airActive=0;resetMissiles();resetDeflections();
+    airActive=0;resetMissiles();resetDeflections();resetBreakers();
     resetSound();
     if !rounds {
         rounds=alloc(5*slots*roundBytes);strikes=alloc(85*32);splashInfo=alloc(5*8);

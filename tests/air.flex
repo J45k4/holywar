@@ -48,6 +48,125 @@ fn checkShield(){
     if shieldHits || missileHits!=1 || game_x(m)<=fieldRadius || game_y(m) {return 6;}
     return 0;
 }
+// Transform the rest palms from the sleeve and the grip marks from the
+// prop independently. Both hands should stay on through the whole cycle.
+fn breakerHands(a,at){
+    let p=pieceAt(a,12);let k=0;
+    while k<2 {
+        let arm=pieceAt(a,10+k);let rest=kit(10+k);
+        let x=24;let y=1272;let z= -451;
+        if k {x=166;y=1251;z= -302;}
+        offsetPose(at,arm,arm+24,x-game_x(rest),y-game_y(rest),z-game_z(rest));
+        onBreaker(at+24,p,p+24,breakerKit+56+k*24);
+        if distance(at,at+24)>9 {return 0;}
+        k=k+1;
+    }
+    return 1;
+}
+// Arrive in time for the third ground volley. Keep the same input,
+// projectors, battlefield clock and shell trajectories in the control run.
+fn crossingTime(assisted){
+    resetGame(LIVE);walkTicks(0,62);
+    let steps=0;
+    while state==LIVE && localTick()<630 {
+        if !assisted {
+            store64(breaker(6)+80,0);store64(breaker(7)+80,0);
+        }
+        if fieldOffset()<=fieldHalfWidth {steps=steps+1;}
+        else if steps && spireDistance()<fieldRadius && hp==100 {return steps;}
+        dodgeTick();
+    }
+    return 0;
+}
+fn checkBreakers(){
+    resetRange();
+    let left=breaker(6);let right=breaker(7);
+    let a=trooper(6);
+    if suitBox(a,12)!=breakerKit || suitBox(trooper(7),12)!=breakerKit ||
+       suitBox(trooper(8),12)!=launchKit || suitBox(trooper(5),12)!=kit(12) {return 107;}
+    // The charge starts at the emitter. The report and its more distant
+    // impact should then arrive as two spatially distinct sounds.
+    tick= -52;poseBreaker(6,a);pressField(6);
+    if !airArrival(left) || load64(left+56) {return 108;}
+    resetSound();tick= -16;poseBreaker(6,a);pressField(6);
+    let near=soundTravelSamples(left);let far=soundTravelSamples(left+24);
+    if near>=far || sa_pending(mixer)!=2 || far>4000 {return 109;}
+    soundBlock(near);if sa_active(mixer) {return 110;}
+    soundBlock(far-near);
+    if sa_active(mixer)!=1 || sa_pending(mixer)!=1 {return 111;}
+    soundBlock(1);if sa_active(mixer)!=2 || sa_pending(mixer) {return 112;}
+
+    resetRange();
+    let peak=0;let both=0;let tip=alloc(24);let axis=alloc(24);let palms=alloc(48);
+    // Include the lowered carry, charge and recoil, not just the shot.
+    while tick<192 {
+        moveSpire();stepSquad();
+        if !breakerHands(trooper(6),palms) || !breakerHands(trooper(7),palms) {return 123;}
+        tick=tick+1;
+    }
+    resetRange();
+    while tick<56 {
+        moveSpire();stepSquad();
+        let i=firstBreaker;
+        while i<firstGunner {
+            let b=breaker(i);let hit=b+24;let p=pieceAt(trooper(i),12);
+            pressField(i);
+            if load64(b+56) {
+                offsetPose(tip,p,p+24,0,0,-521);
+                if distance(tip,b) || game_abs(fieldGap(game_x(hit),game_y(hit),game_z(hit)))>55000 {return 113;}
+                // In weapon space the contact must lie directly beyond the face.
+                turnVector(axis,p+24,game_x(hit)-game_x(tip),game_y(hit)-game_y(tip),
+                           game_z(hit)-game_z(tip),-1);
+                if game_abs(game_x(axis))+game_abs(game_y(axis))>9 || game_z(axis)> -30000 {return 114;}
+            }
+            i=i+1;
+        }
+        if load64(left+56) && load64(right+56) {both=both+1;}
+        game_freecam_set(sight,spireX,1300,spireZ+fieldRadius,0,0);
+        let relief=breakerRelief();
+        if relief>peak {
+            peak=relief;
+            // Exercise the movement controller itself in the loaded cells.
+            let z=spireZ+fieldRadius;
+            game_place(player,spireX,0,z);store64(player+48,1);
+            walkPlayer(1,0);
+            if z-game_z(player)!=10+relief {return 124;}
+        }
+        game_freecam_set(sight,spireX,1300,spireZ-fieldRadius,0,0);
+        if breakerRelief() {return 115;}
+        tick=tick+1;
+    }
+    if peak<2 || peak>4 || both!=22 || firedMissiles || shieldHits || transits || collapsed {return 116;}
+    game_freecam_set(sight,spireX,1300,spireZ+fieldRadius+1000,0,0);
+    fire();if shotKind!=BLOCKED || rifleBlocks!=1 {return 117;}
+    // Losing a carrier extinguishes its stream. Its final imprint fades
+    // with the moving shield. An armed charge stops the next volley.
+    store64(trooper(7)+32,tick);
+    pressField(7);
+    if load64(right+48) || load64(right+56) || !load64(right+80) {return 118;}
+    fuse=fuseDuration;
+    while tick<213 {tick=tick+1;moveSpire();pressField(6);pressField(7);}
+    if load64(left+56) || load64(left+80) || load64(right+80) {return 119;}
+    let z=spireZ+fieldRadius;
+    game_place(player,spireX,0,z);store64(player+48,1);
+    game_freecam_set(sight,spireX,1300,z,0,0);
+    walkPlayer(1,0);if z-game_z(player)!=10 {return 125;}
+    // Drop a transport across a clear beam. Both the intact bulkhead
+    // and its free rigid panels block the shot without moving the mark.
+    resetRange();resetFleet();
+    let q=axisQ(alloc(32),1,0);let target=alloc(24);
+    game_vector(tip,0,1900,42000);
+    if !breakerTarget(tip,q,target) {return 120;}
+    let contact=game_z(target);let deck=lander(0);
+    game_vector(deck,0,0,29000);axisQ(deck+24,1,0);
+    if breakerTarget(tip,q,target) || game_z(target)!=contact {return 121;}
+    damageHull(0,0,deck,100,2,7);
+    if !shipLost(0) || breakerTarget(tip,q,target) || game_z(target)!=contact {return 122;}
+    let unaided=crossingTime(0);let aided=crossingTime(1);
+    if aided<125 || unaided-aided<12 || unaided-aided>40 {return 126;}
+    resetRange();
+    return 0;
+}
 fn checkRicochet(){
     resetRange();resetFleet();
     let m=releaseMissile(0,1,1600,20600,1840,39);
@@ -250,6 +369,7 @@ fn checkBayDamage(){
 }
 fn checkAir(){
     let result=checkShield();if result {return result;}
+    result=checkBreakers();if result {return result;}
     result=checkRicochet();if result {return result;}
     result=checkHulls();if result {return result;}
     result=checkPassengers();if result {return result;}

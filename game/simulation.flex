@@ -322,6 +322,7 @@ fn walkPlayer(held,press) {
     // and strafing still follow the player's aim inside the shield.
     let gap=fieldOffset();
     let limit=10+sprint*2/1000-ADS*2/1000;
+    if !collapsed && gap<=fieldHalfWidth+200 {limit=limit+breakerRelief();}
     if !collapsed && gap<=fieldHalfWidth {speed=limit;}
     if f && r {speed=speed*707/1000;}
     let yaw=game_freecam_yaw(sight);

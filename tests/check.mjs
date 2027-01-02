@@ -9,6 +9,7 @@ const e = instance.exports
 const header = Number(e.spireHeader())
 new Uint8Array(e.memory.buffer,header,256).set(readFileSync("assets/spire.mesh").subarray(0,256))
 new Uint8Array(e.memory.buffer,Number(e.squadHeader()),256).set(readFileSync("assets/squad.mesh").subarray(0,256))
+new Uint8Array(e.memory.buffer,Number(e.breakerHeader()),256).set(readFileSync("assets/breaker.mesh").subarray(0,256))
 new Uint8Array(e.memory.buffer,Number(e.landerHeader()),256).set(readFileSync("assets/lander.mesh").subarray(0,256))
 // Wasm helpers take word arguments and return zero-extended binary32 bits.
 const bits=new DataView(new ArrayBuffer(4))

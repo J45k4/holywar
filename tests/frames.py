@@ -28,6 +28,27 @@ def colors(image):
     return image.getdata()
 
 
+def check_beams(play,rest,host):
+    # The browser sprint widens the view. Follow each projected beam
+    # between the carrier and the field, well away from both flares.
+    lines=((.33,.456,.819,.782),(.595,.75,.669,.791))
+    if host=="web":
+        lines=((.33,.456,.794,.76),(.595,.75,.649,.755))
+    for x1,x2,y1,y2 in lines:
+        def coverage(im):
+            xs=range(round(x1*im.width),round(x2*im.width))
+            white=amber=0
+            for x in xs:
+                y=round((y1+(y2-y1)*(x/im.width-x1)/(x2-x1))*im.height)
+                samples=[im.getpixel((x,j)) for j in range(y-6,y+7)]
+                white+=any(r>240 and g>195 and b>85 for r,g,b in samples)
+                amber+=any(r>216 and r>g+19 and g>b+20 for r,g,b in samples)
+            return white/len(xs),amber/len(xs)
+        core,edge=coverage(play)
+        assert core>.9 and edge>.58, f"Missing shield breaker beam at {x1} on {host}"
+        assert coverage(rest)[0]<.5, f"Shield breaker beam stayed on at {x1} on {host}"
+
+
 def check_sheets():
     sheets=sorted(Path("build/Enfeil-Sheets").glob("0[1-6]-*.png"))
     assert len(sheets)==6
@@ -146,6 +167,15 @@ def main():
     assert sum(r>85 and r>b+46 and g>b+25 for r,g,b in patch((.815,.463,.85,.525)))>535, "Missing recruit bands"
     assert sum(r>65 and r>g+30 and r>b+18 for r,g,b in patch((.858,.357,.922,.415)))>940, "Missing scout scarf"
 
+    # Follow the bronze casing from low ready to a lit, shouldered shot.
+    ready,shot=read("check-breaker-ready"),read("check-breaker")
+    assert sum(36<=r<110 and r>b+7 for r,g,b in colors(region(ready,(.58,.674,.68,.77))))>3900, \
+        "Missing lowered shield breaker"
+    assert sum(r>213 and g>165 and b<169 for r,g,b in colors(region(shot,(.655,.395,.745,.439))))>95, \
+        "Missing charge lights on the raised shield breaker"
+    assert sum(min(rgb)>220 for rgb in colors(region(shot,(.874,.376,.959,.487))))>4200, \
+        "Missing close shield breaker discharge"
+
     # The same cabin and door geometry must survive both GL hosts. Count
     # overhead lights apart from the door and amber sparks apart from the HUD.
     for host in ("check","web"):
@@ -183,6 +213,7 @@ def main():
         # The port transport stays airborne while the starboard transport
         # loses thrust and breaks up. Two rockets burst left of the shield.
         play,shield,missiles=(read(f"{host}-{name}") for name in ("play","shield","missiles"))
+        check_beams(play,missiles,host)
         salvo=read(f"{host}-salvo")
         assert electric(salvo,(.08,.2,.34,.6))>salvo.width*salvo.height*.00065, f"Missing port transport in {host}"
         starboard=(.67,.14,.96,.58)
@@ -373,7 +404,7 @@ def main():
     parked,crash=map(read,("check-parked","check-crash"))
     pod=(.335,.18,.59,.69)
     assert fireball(crash,pod)>fireball(parked,pod)+1500, "Missing fragment strike on the parked ship"
-    print("Rendered transport, guards, disembarkation, hull strike, perforations, cabin smoke, open hatch, transport breakups, shield deflections and crossings, missile impacts, HUD, terrain, tracer, splash, charge, rising blast, crown, crater, broken spire, heavy impact, waiting ranks, blade draw, quick-cut deflection, parry, slow thrust and victory passed")
+    print("Rendered transport, guards, disembarkation, hull strike, perforations, cabin smoke, open hatch, transport breakups, shield breakers, deflections and crossings, missile impacts, HUD, terrain, tracer, splash, charge, rising blast, crown, crater, broken spire, heavy impact, waiting ranks, blade draw, quick-cut deflection, parry, slow thrust and victory passed")
 
 
 if __name__=="__main__":

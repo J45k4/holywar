@@ -92,6 +92,10 @@ The 24 kHz mono bank in `assets/transport.wav` contains a five-second engine loo
 
 Transports launch from their wing rails while airborne. Touchdown cuts off further launches. Four soldiers with shoulder launchers fire from the ground, including while you descend. Each rocket leaves the actual muzzle, with recoil and backblast at the launch site. Arming the bomb ends supporting fire. Missiles already in flight keep moving.
 
+Two [shield breaker carriers](game/breakers.flex) brace on either side of the ramp. Follow their amber beams to the foot of the shield. The carriers stagger their shots so the two hot patches meet just ahead of you. Step into the overlap as the beams sweep down. Amber seams ripple through the red cells while the field lets you move up to 0.24 m/s faster. The shield still turns bullets and rockets away. You need to get under the spire and plant the bomb.
+
+Each beam starts at the emitter on the moving model and ends at the near surface of the shield. A transport or a loose hull panel can block the shot. When a carrier goes down or the bomb is armed, the beam cuts out and the heat fades with the moving shield. The charge, discharge and impact travel from their own positions at the usual speed of sound.
+
 The spire is **104 m tall and 16.4 m wide**. Its keel hovers about 10 m above the mud, putting the crown about 114 m up. The blue field reaches the ground and runs 5 m beyond the waist. The five 1.9 m gun barrels, shield, sound sources and planting zone move with the hull.
 
 Each cannon opens a [small gap in the shield](view/firing-gap.png) where its shell crosses. Look for a bright ring that follows the burst and closes in about 0.15 seconds of battlefield time. Only that outgoing shell gets through. Rifle fire aimed into the ring still ricochets. Even inside the curtain the rifle cannot disable a gun.
@@ -196,9 +200,9 @@ The shared foot and arm solvers are in [footwork.flex](game/footwork.flex) and [
 
 ## Squad physics
 
-[Watch the rifle and autocannon hits at half speed](view/Breakup.mp4). The eight runners, four rocket troops and 56 transport passengers wear articulated, breakaway suits. A rifle shot stops at the first piece it hits. A cannon tracer can break a suit apart and continue to the mud. Shots through gaps in the pose can miss.
+[Watch the rifle and autocannon hits at half speed](view/Breakup.mp4). The six runners, two shield breaker carriers, four rocket troops and 56 transport passengers wear articulated, breakaway suits. A rifle shot stops at the first piece it hits. A cannon tracer can break a suit apart and continue to the mud. Shots through gaps in the pose can miss.
 
-The render mesh, moving hit boxes and rigid bodies use the same fourteen poses per soldier. `tools/squad.py` writes the centres, half extents and masses into the mesh header. Each part inherits the soldier's motion. The shoulder launcher has its own bounds and an 8.6 kg mass. The projectile applies an impulse at the hit point. Thirteen connections release with equal and opposite impulses, sending the helmet, pack, weapon and armored sections in different directions. The release energy is a game effect. The tests check that the breakup adds no net momentum beyond the shot.
+The render mesh, moving hit boxes and rigid bodies use the same fourteen poses per soldier. `tools/squad.py` writes the centres, half extents and masses into the mesh header. Each part inherits the soldier's motion. The shoulder launcher and shield breaker have separate bounds and masses of 8.6 kg and 9.2 kg respectively. The projectile applies an impulse at the hit point. Thirteen connections release with equal and opposite impulses, sending the helmet, pack, weapon and armored sections in different directions. The release energy is a game effect. The tests check that the breakup adds no net momentum beyond the shot.
 
 Flexscript solves gravity, spin, collisions, friction and bounce at 120 Hz, increasing to 240 or 480 Hz for fast pieces. The model represents armor and equipment as rigid boxes. Each ejected soldier tumbles independently against the terrain. Once a suit breaks apart, its pieces enter a shared physics world with room for all 68 suits. Plates from different soldiers can knock each other aside or stack. The eight corners of each box test the crater surface. Hard landings throw up small splashes.
 
@@ -272,6 +276,8 @@ The spire tests check for open edges, lost volume, incorrect inertia, changes to
 
 The shield checks span both directions of travel, moving-wall impacts, a rifle shot aimed into a firing gap, a deflected fragment landing in the mud, the delayed fall of an ejected passenger, and a one-second breath hold. They also check the stereo filter, pause, mute and redeployment. The browser test reads both clocks from the live render packet and measures seven seconds from arming to detonation.
 
+The [shield breaker tests](tests/air.flex) track both hands across a firing cycle, trace the beams to the moving field and measure walking speed while the hit areas overlap and after they fade. They also sprint the same route with and without the charge and check that a transport or a detached panel interrupts a beam. The frame checks follow both beams between their endpoints on the native and browser renderers.
+
 The [motion tests](tests/motion.flex) check that everyone has drawn a blade at the rally point. They cross the landing zone boundary, check foot contact on slopes and trace sightlines to every guard from both sides of the crest. They also test blocking, a slow reach, a missed cut and an empty magazine without firing a shot. The tests check sightlines to the standards, sample the flat ground across both wings and verify a ricochet, quick cut and slow thrust on a guard in the last company. The tests also measure grounded boots, the knife’s position in the palm, shield coverage and weight transfer. They repeat the shield calculation within a tick to catch accidental extra steps. The mission tests hold **W** through the collapse and check the draw before control returns. In WebGL, the tests follow the lead soldiers’ paths and footfalls, check the positions of the waiting ranks and count distinct soldier IDs in the GPU buffers at the crest.
 
 The blade tests move the sword arm through a fixed ray and follow a ripple through the same motion. They check a straight approach with no camera steering, crossing a squadmate’s path, a retreat, a missed block when looking away, a parry on uneven ground, a fast cut and a slow thrust. Turning away mid-thrust has to break contact and stop the sound. The tests also check squad strikes, the dropped sword’s length and ground contacts, and a fresh drill after defeat. Both renderers must show the blue field, the ivory knife and the red pressure point. The native capture also checks the gold flash at the parry.
@@ -293,6 +299,8 @@ Use `./tests/check.sh --all --gpu` to play through the mission on both hardware 
 ./tools/record.sh drop
 ./run.sh --capture build/assault.png assault 64 1920 1080
 ./tools/record.sh assault
+./run.sh --capture build/breaker.png breaker 181 1280 720
+./tools/record.sh breaker
 ./run.sh --capture build/inside-03.png boarding 105 1920 1080
 ./tools/record.sh boarding
 ./run.sh --capture view/encounter.png clean 13 1920 1080
@@ -333,7 +341,9 @@ Use `./tests/check.sh --all --gpu` to play through the mission on both hardware 
 ./tools/record.sh
 ```
 
-The recording script uses FFmpeg to mux a deterministic input replay and the stereo game mix into [Rain-Spire.mp4](view/Rain-Spire.mp4). It writes audio directly to a file. The 43.05-second assault recording runs from orbit to the spire collapse at 1080p60. The `blades` replay starts one second before ignition. For stills, count ticks on the full 108-second timeline. The 52-second movie keeps seconds 0–13 and 69–108. The `drill` capture counts ticks from the rally point on the practice field. It uses the same movement, block, thrust and damage rules as the mission. For a still in `demo` mode, ticks count from deployment on the ground. The 11-second `boarding` replay follows the same deployment from cameras on ships 07, 03, 05 and 04. Pass `drop`, `assault`, `boarding`, `crossing`, `blades`, `demo`, `wreck`, `distant`, `mud`, `breakup`, `compare`, `dodge`, `flyby` or `burst` to `./tools/record.sh` to regenerate one clip. [Tracer.mp4](view/Tracer.mp4) isolates one ordinary round and follows it at quarter speed without audio.
+The recording script uses FFmpeg to mux a deterministic input replay and the stereo game mix into [Rain-Spire.mp4](view/Rain-Spire.mp4). It writes audio directly to a file. The 43.05-second assault recording runs from orbit to the spire collapse at 1080p60. The `blades` replay starts one second before ignition. For stills, count ticks on the full 108-second timeline. The 52-second movie keeps seconds 0–13 and 69–108. The `drill` capture counts ticks from the rally point on the practice field. It uses the same movement, block, thrust and damage rules as the mission. For a still in `demo` mode, ticks count from deployment on the ground. The 11-second `boarding` replay follows the same deployment from cameras on ships 07, 03, 05 and 04. Pass `drop`, `assault`, `breaker`, `boarding`, `crossing`, `blades`, `demo`, `wreck`, `distant`, `mud`, `breakup`, `compare`, `dodge`, `flyby` or `burst` to `./tools/record.sh` to regenerate one clip. [Tracer.mp4](view/Tracer.mp4) isolates one ordinary round and follows it at quarter speed without audio.
+
+The eight-second `breaker` replay follows the opening volley from the ramp to both carriers and the impact on the shield. It writes `view/Shield-Breaker.mp4` at 1080p60 with stereo audio. See the [PuppyCAD export instructions](cad/README.md#shield-breaker) for the model and the game mesh.
 
 Run `./cad/infantry.sh` to export the saved soldiers and update both crew meshes, the squad, the player's gloves and the rifle. To rebuild just the rifle and first-person arms, run `python3 tools/rifle.py`. Run `python3 cad/enfeil_rifle.py` to export the standalone PuppyCAD and GLB models. The [infantry notes](cad/README.md) cover the editable parts, poses, STEP export and offline viewer.
 

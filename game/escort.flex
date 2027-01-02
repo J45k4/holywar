@@ -29,7 +29,7 @@ fn rallySquad(){
         let best= -1;let nearest=999999;let i=0;
         while i<combatants() {
             let a=trooper(i);
-            let rifle=i<firstGunner || (i>=unitCount && load64(manifestAt(i-unitCount))==DEPLOYED);
+            let rifle=i<firstBreaker || (i>=unitCount && load64(manifestAt(i-unitCount))==DEPLOYED);
             if rifle && !down(a) && !load64(escortMap+i*8) {
                 let d=planarDistance(a,player);
                 let u=acrossRoad(a);

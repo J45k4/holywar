@@ -34,6 +34,16 @@ fn fieldFragment(pixel: FieldVertex) -> vec4f {
             heat += edge*(0.071 + 0.18*pulse + 0.53*flecks) + 0.19*flecks;
             let weight = mix(0.56, 1.0, abs(pixel.shellSide))*smoothstep(0.035, 0.18, distance(eye(), pixel.pos));
             glow = contact*weight*(fieldRed()*heat + vec3f(1.0, 0.32, 0.19)*edge*flecks*0.25);
+            // Inside the red layer, trace only the seams carrying the
+            // paired load that eases the player's next step.
+            let pair = min(traffic[breakerSlot(0)+2].w,traffic[breakerSlot(1)+2].w);
+            if pair >= 0.25 {
+                let path = sin(33.0*pixel.angle - 2.3*helmetTime()) + 3.1*texel.b;
+                let run = cos(7.7*pixel.pos.y + 3.9*helmetTime() + path + pixel.shellSide);
+                let arc = smoothstep(0.25,0.96,run + 0.43*shimmer);
+                let current = edge*(0.13 + 1.02*arc) + 0.18*flecks;
+                glow += vec3f(1.0,0.635,0.112)*current*pair*contact*weight;
+            }
         }
     }
     if pixel.shellSide != 0.0 {
@@ -73,6 +83,31 @@ fn fieldFragment(pixel: FieldVertex) -> vec4f {
             let energy = exp(-t*2.86)*(1.0 - smoothstep(0.59, 0.94, t))*(1.0 - smoothstep(2.0, 4.5, d - r));
             light += vec3f(0.112, 0.501, 1.0)*energy*(front*1.34 + 0.42*after + edge*(0.23 + 1.09*mesh));
             light += vec3f(0.72, 0.915, 1.0)*energy*(sq(front)*0.42 + exp(-d*0.53)*1.32);
+        }
+    }
+    // A projector holds pressure on the same cells. The hot patch remains
+    // on the moving curtain while a blue recoil wave runs out past it.
+    if !collapsed() {
+        for i in 0..2 {
+            let slot = breakerSlot(i);
+            let load = traffic[slot+2];
+            if load.y <= 0.0 {continue;}
+            let hit = traffic[slot+1];
+            let d = distance(pixel.pos,hit.xyz);
+            if d > 12.0 {continue;}
+            let r = d + 0.28*(texel.g-0.5);
+            let columns = floor(2.0*PI()*u[8].w*1.64 + 0.5);
+            let uv = vec2f(pixel.angle*columns/(2.0*PI()),pixel.pos.y*1.64);
+            let edge = grid(uv);
+            let front = 1.0 + 2.92*load.y;
+            let band = exp(-1.85*abs(r-front));
+            let stress = (1.0-smoothstep(0.4,front+1.85,r))*load.y;
+            let pulse = 0.73 + 0.27*cos(7.7*r - 32.0*hit.w + 3.2*texel.b);
+            let wave = exp(-3.1*abs(r-12.0*hit.w))*exp(-1.92*hit.w);
+            let seal = exp(-2.33*abs(r-4.1-9.0*load.z))*smoothstep(0.0,0.064,load.z);
+            light += vec3f(0.186,0.478,0.86)*(wave+seal*load.y)*(0.43+edge);
+            light += vec3f(1.0,0.369,0.058)*(stress*(0.046+0.6*edge*pulse)+0.182*load.y*band);
+            light += vec3f(1.0,0.796,0.425)*load.x*(1.71*exp(-d*3.1)+0.21*edge*band);
         }
     }
     // Short, tighter ripples distinguish rifle fire from a heavy ricochet.

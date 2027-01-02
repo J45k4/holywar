@@ -180,6 +180,50 @@ fn lineLight(output: FireVertex, i: i32) -> FireVertex {
     return output;
 }
 
+// A central ray and two fine, winding filaments. Pin both ends to the
+// measured emission and contact points, even when viewing from the side.
+fn filament(start: vec3f, end: vec3f, f: f32, phase: f32) -> vec3f {
+    let a = phase + 21.3*f;
+    let width = sin(f*PI())*(0.105 + 0.051*sin(phase + f*14.0));
+    let right = normalize(cross(end-start,vec3f(0.0,1.0,0.0)));
+    let up = normalize(cross(right,end-start));
+    return mix(start,end,f) + width*(right*cos(a) + up*sin(a));
+}
+
+fn breakerLight(output: FireVertex, id: i32, j: i32) -> FireVertex {
+    let slot = breakerSlot(id);
+    let source = traffic[slot];
+    if source.w <= 0.0 {return output;}
+    let hit = traffic[slot+1];
+    let power = traffic[slot+2].x;
+    let amber = vec3f(1.0,0.471,0.102);
+    let white = vec3f(1.0,0.854,0.542);
+    let t = hit.w;
+    if j == 0 {return blob(output,source.xyz,0.14+source.w*0.23,white*source.w*3.1,0);}
+    if j == 1 {return blob(output,source.xyz,0.58+source.w*0.52,amber*source.w*0.68,2);}
+    if power <= 0.0 {return output;}
+    if j == 2 {return streak(output,source.xyz,hit.xyz,0.089,white*1.93*power,4);}
+    if j == 3 {return streak(output,source.xyz,hit.xyz,0.38,amber*0.54*power,4);}
+    if j == 4 {return blob(output,hit.xyz,0.93,white*2.7*power,0);}
+    if j == 5 {return blob(output,hit.xyz,3.8,amber*(0.42+0.59*exp(-9.0*t))*power,2);}
+    if j < 46 {
+        let u = f32((j-6)%20)/20.0;
+        let phase = -t*24.0 + select(0.0,PI(),j>=26);
+        let a = filament(source.xyz,hit.xyz,u,phase);
+        let b = filament(source.xyz,hit.xyz,u+0.05,phase);
+        return streak(output,a,b,0.021,amber*power*0.73,4);
+    }
+    // Hot fragments shed back off the stressed cells into the rain.
+    let key = f32(j+82*id);
+    let age = fract(t*2.7 + hash(key));
+    let angle = hash(key*7.7)*6.283;
+    let reach = 0.86 + 1.72*hash(key*8.6);
+    let v = reach*vec3f(sin(angle),cos(angle),0.18+0.69*hash(key*1.6));
+    let pt = hit.xyz + v*age - vec3f(0.0,age*age*1.22,0.0);
+    return streak(output,pt,pt+(v-vec3f(0.0,2.44*age,0.0))*0.082,0.019,
+                  amber*power*1.47*(1.0-age),1);
+}
+
 fn fireVertex(vertex_index: u32) -> FireVertex {
     let output = FireVertex(vec4f(0.0), vec2f(0.0), 0, vec3f(0.0));
     let k = i32(vertex_index)%6;
@@ -465,6 +509,11 @@ fn fireVertex(vertex_index: u32) -> FireVertex {
             }
             output = armorStrike(output, unitPose, spark, seed);
             return output;
+        }
+        // Braced carriers use their boot-spray quads for the projector.
+        // When hit they follow the same breakup path as every other suit.
+        if id == 6 || id == 7 {
+            return breakerLight(output,id-6,j%66);
         }
         if id >= 8 {
             return output;

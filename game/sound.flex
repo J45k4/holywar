@@ -87,13 +87,41 @@ fn airEffects(){
     store64(clips+24*8,sa_clip(deflectWave,21600,24000,-1));
     store64(clips+25*8,sa_clip(slam,28200,24000,-1));
 }
+// A rising coil whine, then a short electrical snap over a pulsing,
+// low discharge. The shield's own dispersive crack travels separately.
+fn breakerSounds(){
+    let up=alloc(14400*2);let arc=alloc(19200*2);
+    let whine=0;let bass=0;let buzz=0;let noise=0;let body=0;
+    let seed=42739;let t=0;
+    while t<19200 {
+        seed=seed*6364136223846793005+1442695040888963407;
+        let n=seed>>48;
+        noise=noise+(n-noise)/3;body=body+(noise-body)/15;
+        if t<14400 {
+            let rise=t*t/207360;
+            whine=whine+as_step(114+rise+body/190);
+            let coil=as_sin(whine)/4+as_sin(whine*207/100)/7+noise/3;
+            game_short(up+2*t,as_limit(coil*rise*game_min(300,14400-t)/300000));
+        }
+        bass=bass+as_step(62+as_decay(t,3400)/6+body/320);
+        buzz=buzz+as_step(175+as_decay(t,18100)/3+body/93);
+        let chop=780+as_sin(as_step(29)*t)/154;
+        let core=as_sin(bass)/4+as_sin(buzz+body*180000)/7+noise/2+body*2;
+        let crack=(n+noise+body*3)*as_decay(t,3300)/1000;
+        let level=crack+core*chop*game_min(3000,19200-t)/3000000;
+        game_short(arc+2*t,as_limit(level*game_min(t,28)/28));
+        t=t+1;
+    }
+    store64(clips+42*8,sa_clip(up,14400,24000,-1));
+    store64(clips+43*8,sa_clip(arc,19200,24000,-1));
+}
 fn initSound(data,bytes) {
     if mixer {return 1;}
     // Keep the WAVE resident. All seven one-shots borrow slices of its PCM
     // data, so a busy volley needs no allocation or decoding.
     let bank=sa_wav(data,bytes,-1);
     if !bank || load64(bank+16)!=24000 || load64(bank+8)!=54000 {return 0;}
-    as_audio_init(24000);mixer=sa_create(24000,32);pcm=alloc(4096*4);clips=gr_zero(alloc(42*8),42*8);
+    as_audio_init(24000);mixer=sa_create(24000,32);pcm=alloc(4096*4);clips=gr_zero(alloc(44*8),44*8);
     let i=0;
     // Three 250 ms wet strikes, three 250 ms flybys, one 750 ms wreck splash.
     while i<7 {
@@ -105,7 +133,7 @@ fn initSound(data,bytes) {
     if !sa_propagation(mixer,sa_sound_speed(mixer),768) {return 0;}
     transient(1,9000);transient(3,4740);transient(4,4100);
     transient(5,2100);transient(6,23800);transient(7,6200);
-    initCannons();airEffects();initBreachSound();
+    initCannons();airEffects();initBreachSound();breakerSounds();
     sa_range(mixer,16000,160000);sa_room(mixer,150,430);listen();
     return 1;
 }

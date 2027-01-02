@@ -80,7 +80,7 @@ fn initScene(e){
     battleScene=e;sceneValid=1;
     battleLens=engine_fps_create(e);battleHead=engine_group(e,0);battleEyes=engine_group(e,battleHead);
     if !battleHead || !battleEyes || !battleLens || !engine_fps_attach(battleLens,battleEyes,0) {return 0;}
-    sceneLayers=gr_zero(alloc(65*8),65*8);
+    sceneLayers=gr_zero(alloc(66*8),66*8);
     exteriorGroup=engine_group(e,0);deckGroup=engine_group(e,0);weaponGroup=engine_group(e,0);
     if !exteriorGroup || !deckGroup || !weaponGroup {return 0;}
     let clouds=asset("assets/storm.rgba");
@@ -94,8 +94,9 @@ fn initScene(e){
     if !loadPortraits(roster,fileSize) {return 0;}
     let tower=modelAsset("assets/spire.mesh",spireHeader(),120000);
     let squad=modelAsset("assets/squad.mesh",squadHeader(),2300);
+    let projector=modelAsset("assets/breaker.mesh",breakerHeader(),1000);
     let carrier=modelAsset("assets/lander.mesh",landerHeader(),15000);
-    if !tower || !squad || !carrier || !startEngine() {return 0;}
+    if !tower || !squad || !projector || !carrier || !startEngine() {return 0;}
     let bay=modelAsset("assets/bay.mesh",0,12000);
     let wall=modelAsset("assets/bulkhead.mesh",0,12000);
     let crew=modelAsset("assets/crew.mesh",0,2300);
@@ -125,8 +126,9 @@ fn initScene(e){
     let empty=gr_zero(alloc(96),96);
     wreckGeometry=engine_geometry(e,ENGINE_XYZ_NORMAL_RGBA_TAG,empty,3,0,0,0,120000);
     addLayer(world,6,mesh,wreckGeometry,solid,4);
-    addLayer(world,7,mesh,squad,solid,1);setInstances(7,12);
-    addLayerAt(world,60,7,mesh,rifle,culled,1);setInstances(60,firstGunner);
+    addLayer(world,7,mesh,squad,solid,1);setInstances(7,unitCount);
+    addLayerAt(world,60,7,mesh,rifle,culled,1);setInstances(60,firstBreaker);
+    addLayerAt(world,65,7,mesh,projector,culled,5);setInstances(65,firstGunner-firstBreaker);
     addLayer(world,8,air,carrier,culled,0);
     addLayer(world,9,air,modelAsset("assets/missile.mesh",0,2800),culled,1);
     makeDeck(world,transport,10,0,bay,wall,crew,rifle);
@@ -148,7 +150,7 @@ fn initScene(e){
        !engine_shadow_shader(e,layer(16),guardDepth) || !engine_shadow_shader(e,layer(17),guardDepth) ||
        !engine_shadow_shader(e,layer(8),engine_pipeline(e,shipShadow,engine_shadow_depth)) ||
        !engine_shadow_shader(e,layer(60),kitDepth) || !engine_shadow_shader(e,layer(10),deckDepth) ||
-       !engine_shadow_shader(e,layer(61),deckDepth) {return 0;}
+       !engine_shadow_shader(e,layer(61),deckDepth) || !engine_shadow_shader(e,layer(65),kitDepth) {return 0;}
 
     procedural(world,24,engine_pipeline(e,screenVertex,blastFragment),3,glass);
     procedural(world,25,engine_pipeline(e,sprayVertex,sprayFragment),6*8192,glass);

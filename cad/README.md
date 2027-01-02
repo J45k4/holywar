@@ -46,6 +46,23 @@ The [prop generator](../tools/rifle.py) extrudes the side profiles, bevels the e
 
 Run `python3 cad/enfeil_rifle.py` to write `build/Enfeil-Rifle.pcad` and `build/Enfeil-Rifle.glb`. The exporter checks the game mesh byte for byte and opens the saved assembly in PuppyCAD to verify its 297 closed solids. The GLB keeps the game's Y-up coordinates, normals and colours and groups the parts into seven named sections. Edit the profiles in the generator to change all three outputs together.
 
+## Shield breaker
+
+The [shield breaker](../tools/breaker.py) is an exterior game prop. Its tapered shell, pale shoulder collar, open carry arch, recessed hand well, support grip and amber emitter use the same [profile tools](../tools/profiles.py) as the rifle.
+
+Run both commands from the repository root after changing the design.
+
+```sh
+python3 tools/breaker.py
+python3 cad/shield_breaker.py
+```
+
+The first command writes `assets/breaker.mesh`. The two palm positions, emitter centre, mass and collision bounds travel with the mesh. The [carrier poses](../game/breakers.flex) use the same attachment points to aim, brace, recoil and lower the prop.
+
+The second command checks the mesh byte for byte and exports `build/Enfeil-Shield-Breaker.pcad` and `build/Enfeil-Shield-Breaker.glb`. PuppyCAD reopens all 322 closed solids. The GLB preserves the same surface geometry in nine named sections with a separate emissive finish. Run `python3 tests/cad.py` to check the assembly and compare its GLB with the game mesh.
+
+Open the assembly in PuppyCAD and use **Views** to switch between **Overview**, **Profile**, **Emitter**, **Grip**, **Crown** and **Handle**. To start directly on the overview, run `puppycad --view-mode build/Enfeil-Shield-Breaker.pcad`.
+
 ## Geometry and animation
 
 * Keep the occurrence IDs when changing a part. They store the joint, equipment layer, smoothing threshold and mount number. Occurrence names can change and must remain unique within each assembly. Shared occurrences use the same transform across assemblies.

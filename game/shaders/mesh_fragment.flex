@@ -25,6 +25,7 @@ fn equipment(pixel: MeshVertex, n: vec3f, v: vec3f, grad: SurfaceGrad) -> vec3f 
     let finish = mix(0.49 - 0.22*sheen, 0.73, cloth) - 0.08*bead;
     let c = engine_display(engine_mapped_radiance(pixel.worldPos,n,wetN,dye*0.89,finish,
                            0.54*(1.0 - cloth),0.09 + 0.56*bead,0.91,0.0));
+    if drawData.variant.x==5 && pixel.kind==4 {return pixel.pigment;}
     if drawData.variant.x == 2 {
         c *= 0.77 + 0.30*smoothstep(-0.046, 0.06, surface.y);
         c += fieldRed()*immersion()*(0.061 + 0.33*rim + 0.17*bead + 0.19*pow(abs(r.x), 5.0));
@@ -161,7 +162,7 @@ fn meshFragment(pixel: MeshVertex) -> vec4f {
         return color;
     }
     let base = vec3f(0.0);
-    if drawData.variant.x%12 != 1 {
+    if !suitMesh() {
         base = enamel(pixel, n, pixel.worldPos);
     }
     if drawData.variant.x == 0 && !collapsed() {
@@ -176,7 +177,7 @@ fn meshFragment(pixel: MeshVertex) -> vec4f {
             base += vec3f(0.118, 0.486, 1.0)*spill*(0.13 + 0.81*sat(dot(n, normalize(delta))));
         }
     }
-    if drawData.variant.x%12 == 1 {
+    if suitMesh() {
         if d < 0.58 {
             discard;
         }

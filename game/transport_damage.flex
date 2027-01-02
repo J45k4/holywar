@@ -198,9 +198,9 @@ fn linerEntry(i,u,v){
     }
     return first;
 }
-// A rifle stops at its first contact.
-fn clipTransportShot(from,to){
-    if !airActive {return 0;}
+// Share the intact hull test without modifying the rifle's trace depth
+// when a shield breaker checks its line of sight.
+fn transportEntry(from,to){
     let u=airScratch;let v=u+24;
     let first=1000001;let i=0;
     while i<shipCount {
@@ -216,6 +216,11 @@ fn clipTransportShot(from,to){
         }
         i=i+1;
     }
+    return first;
+}
+fn clipTransportShot(from,to){
+    if !airActive {return 0;}
+    let first=transportEntry(from,to);
     if first>1000000 {return 0;}
     game_vector(to,axisAt(from,to,first),axisAt(from+8,to+8,first),axisAt(from+16,to+16,first));
     traceDepth=traceDepth*first/1000000;

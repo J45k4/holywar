@@ -87,3 +87,45 @@ fn enfeilPortrait(){
     // Keep the taller crown and loose tips inside the portrait.
     captureFocal=3210;hud= -1;
 }
+
+// One continuous deployment. The observer visits the two braced suits
+// and the cells they load, without moving the carriers or spawning fire.
+fn breakerView(){
+    let t=tick;
+    if t<73 {return 0;}
+    if !spectator {spectator=game_freecam(0,0,0,0,0,1);}
+    hud= -1;
+    if t<201 {
+        let f=easeFlight(t-52,166);
+        let a=trooper(firstBreaker);
+        let yaw=225000+48*f;let radius=2260-f/3;
+        let x=game_x(a)+135-radius*fixed3_sin(yaw)/1000000;
+        let z=game_z(a)-425+radius*fixed3_cos(yaw)/1000000;
+        let lift=easeFlight(t-114,52);
+        let y=game_y(a)+1510+f/4;
+        game_freecam_set(spectator,x,y,z,yaw,-9030+lift*2-f*6);
+        captureFocal=3560;
+    }else if t<295 {
+        let f=easeFlight(t-188,140);
+        let a=trooper(firstBreaker+1);
+        game_freecam_set(spectator,game_x(a)+1180-f/4,game_y(a)+1560+f/4,
+                         game_z(a)+1670-f/2,-18100+f*2,7400-f*5);
+        captureFocal=1920;
+    }else if t<396 {
+        let f=easeFlight(t-266,152);
+        game_freecam_set(spectator,-13300+2*f,2290+2*f,56500-f,42800-f*3,2630);
+        captureFocal=1530;
+    }else{
+        let f=easeFlight(t-390,105);
+        game_freecam_set(spectator,9400-6*f,2260+f,24400+f*3,-33000+f*20,12900-f*9);
+        captureFocal=1830;
+    }
+    listen();
+}
+fn breakerTick(){
+    if tick<72 {
+        steer(0,12800,12);
+        setInput(0);simulate();
+    }else {assaultTick();}
+    breakerView();
+}

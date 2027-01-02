@@ -17,7 +17,10 @@ fn initLaunchers(){
     return 1;
 }
 fn suitBox(a,j){
-    if j==12 && a>=trooper(firstGunner) && a<trooper(unitCount) {return launchKit;}
+    if j==12 && a>=trooper(firstBreaker) && a<trooper(unitCount) {
+        if a<trooper(firstGunner) {return breakerKit;}
+        return launchKit;
+    }
     return kit(j);
 }
 fn firstRocket(i){
@@ -86,6 +89,8 @@ fn releaseRocket(i){
     return igniteMissile(m,i);
 }
 fn infantrySupport(){
+    let b=firstBreaker;
+    while b<firstGunner {pressField(b);b=b+1;}
     if state!=LIVE || blastTicks || fuse {return 0;}
     let i=firstGunner;
     while i<unitCount {

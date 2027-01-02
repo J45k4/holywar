@@ -4,6 +4,7 @@
 import "../flexscript/libs/game/physics.flex";
 import "breakup.flex";
 import "launchers.flex";
+import "breakers.flex";
 import "footwork.flex";
 import "arms.flex";
 
@@ -45,7 +46,7 @@ fn initSquad(){
     }
     infantry=gr_zero(alloc(suitCount()*suitBytes()),suitCount()*suitBytes());
     poseScratch=alloc(512);hitSpot=alloc(24);
-    if !initLaunchers() {return 0;}
+    if !initLaunchers() || !initBreakers() {return 0;}
     initDebris();
     return 1;
 }
@@ -116,6 +117,7 @@ fn runBoot(a,g,side,phase,old,s,c,angle,deck,grade){
 }
 fn runTrooper(i,a){
     if i>=firstGunner {return poseLauncher(i,a);}
+    if i>=firstBreaker {return poseBreaker(i,a);}
     let side= -1;if i%2 {side=1;}
     let seed=(i*347+131)%1000;
     let speed=3100+seed;
@@ -124,7 +126,6 @@ fn runTrooper(i,a){
     if i==1 {z=49000;}
     if i==2 {z=39100;}
     if i==3 {x=19900;z=38000;}
-    if i==6 {z=41500;}
     // Outside the opening ramp the assault is already moving. Run the
     // same gait up to the exact first battlefield pose from negative time.
     let when=tick;

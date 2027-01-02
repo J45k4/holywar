@@ -9,7 +9,7 @@ fn fireFragment(pixel: FireVertex) -> vec4f {
         power = exp(-pixel.uv.y*pixel.uv.y*(select(6.0, 4.0, pixel.style == 1)));
         if pixel.style == 1 {
             power *= 1.0 - pow(abs(pixel.uv.x), 5.0);
-        } else {
+        } else if pixel.style != 4 {
             power *= 1.0 - smoothstep(0.38, 1.0, abs(pixel.uv.x));
         }
     }
